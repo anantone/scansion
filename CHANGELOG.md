@@ -1,5 +1,38 @@
 # Journal des modifications
 
+## Non publié
+
+Les numéros de règle renvoient à `docs/scansion_rules.txt`, renuméroté dans cette version ; les entrées des versions précédentes emploient l'ancienne numérotation.
+
+### Couches rythmiques (`Scansion::Accents`)
+
+- **temps et mesures** (3.5, nouveau `lib/scansion/temps.rb`) : `Analysis#beats`, `#measures`, `#render_temps` (ˈ accent de groupe, ' autre temps, | groupe, / coupe de mesure ; les accents de mot sans temps ne sont pas marqués). Chaque accent de groupe est un temps ; entre deux, un temps toutes les deux syllabes, comptées à rebours. Une mesure finit sur son temps, sa coupe peut tomber dans un mot (« souf / fles »). Accord avec les lots corrigés : 8 coupes sur 9 faites dans un mot, 17 accents tapés sur 19.
+- **groupes rythmiques = groupes de sens (Delattre)** (3.3, les deux régimes) : un mot plein avec ses déterminants, nombres, clitiques, auxiliaire ou modal, adverbe et négation. Coupent : le complément en de, l'objet après un verbe, la fin de la négation (« n'est pas | oubliée ») ; deux mots pleins en contemporain seulement. Un groupe d'une syllabe rejoint son voisin à travers la plus faible frontière (`Group#force`). Accord avec les lots 1 à 3 : vers entièrement d'accord 249 -> 290 sur 585, jonctions 89,0 % -> 93,2 %.
+- **graphies** : `Analysis#graphies` et `Result#graphies` donnent, pour chaque syllabe, ses phones et les lettres qui les écrivent (`Scansion::Graphie`, positions dans le texte d'origine) ; `nil` pour un vers non aligné.
+
+### Comptage
+
+- mode contemporain : **règle du e caduc** (1.2 b, nouveau `lib/scansion/e_caduc.rb`, appliquée par `process_line`). Le e final se compte devant une voyelle (avec liaison), devant 3 consonnes ou une consonne géminée, et devant 2 consonnes sauf dans un -re singulier ou si les groupes en deviennent moins réguliers ; jamais devant une pause, en fin de vers, devant le t euphonique ni après un marqueur d'oralité. Diérèse du « u » + a/e interne (actuel, suave). Désaccords de compte avec les lots corrigés : 163 -> 122.
+- tirage 3.2 : seulement vers le mètre dominant du poème (le tirage sans cible est retiré, la règle 1.2 b le remplace ; `MAX_PULL_SYLLABES`, `PULL_CONTEMPORAIN` supprimés).
+- mode classique : le e se compte devant une pause comme ailleurs (1.5 a), dans toutes les passes ; licence d'élision des noms propres en -es et de « certes » (3.4 c, `elide_words:`).
+- -Cre (1.7) : e dit devant toute consonne en contemporain (« sombre nuit ») ; -que/-gue devant une labiale ; `EXCEPTIONS_E_PRONONCE` réduit à guerre et tonnerre.
+- h aspiré (1.8) : liste de radicaux (`H_ASPIRÉ` : haut, haï, hont, hurl…) ; le e final se dit devant lui dans les deux régimes.
+- diérèses : « u » restauré lu /y/ (nuée -> ny-e) ; diérèse obligatoire après consonne + l/r (cruel -> kʁy-ɛl, 2.8 h) ; synérèse de rien, riant (2.8 e).
+- lot 3 : pronom « y » glide en contemporain (il-ja, 1.11 b) ; monosyllabe à e stable en hiatus (« c'est ce à quoi », 1.3) ; -te devant le t euphonique (existe-t-il, 1.10 b) ; liaison f -> v (neuf ans, 1.13).
+- nombres lus en lettres dans un vers (« depuis 30 ans », « le 17è » ; nouveau `lib/scansion/nombres.rb`) ; dates, titres, fractions, appels de note restent muets (2.1 f).
+- pauses précédées d'une espace (« hélas ! il ») reconnues comme pauses (1.5, 1.13).
+
+### Alignement
+
+- 72 % de vers non alignés en moins (samples 73 -> 14, *Châtiments* 276 -> 115, Racine 775 -> 98, oupoco 629 -> 264). Nouveaux `lib/scansion/entree_espeak.rb` (entrée d'espeak-ng : t euphonique, « qu' » familier, relecture des vers lus à l'anglaise, 2.1) et `lib/scansion/regles_alignement.rb` (règles de l'aligneur, 2.3 à 2.10) ; décompte et découpage dans `lib/scansion/syllabes.rb`.
+- lectures corrigées : pays -> pe-i (2.7 f), sied -> sje et vécus -> ve-ky (réécritures pour espeak, 2.1 e), comment -> kɔ-mɑ̃ (2.9 a), asseoir -> a-swaʁ (2.6 e), noms anglais Peter, LinkedIn (2.1 e).
+- découpage : la consonne de liaison est l'attaque de la syllabe suivante (« est autre » -> ɛ-totʁ, « les yeux » -> le-zjø) ; les comptes ne changent pas.
+
+### Divers
+
+- `docs/scansion_rules.txt` renuméroté et regroupé par principe (sections 0 à 6).
+- plus d'avertissement « circular require » ni « duplicated range » sous `ruby -w`.
+
 ## 3.1.0
 
 - `Accents::Token` porte la position de chaque token dans le vers : `char_debut` et `char_fin`, indices du premier/dernier caractère dans `Analysis#text` (bornes incluses, comme `debut`/`fin` pour les syllabes) — `text[t.char_debut..t.char_fin] == t.surface`. Les positions sont celles du texte d'origine : `tokenize` masque ce que `normalize_input` remplace (entités HTML, chiffres) par autant d'espaces (`MASQUE_NORMALISATION`), ce qui donne les mêmes tokens. Permet aux outils en aval (éditeur, surlignage) de replacer les mots, syllabes et accents dans le texte. Ajout rétrocompatible (Struct `keyword_init`) ; analyses inchangées (rendu et tokens identiques sur les 105 samples). Specs : 206 exemples, 0 échec
@@ -85,13 +118,6 @@
 - `mark_syllables` : un segment voyelle fusionné par glide (« yi » dans « nyiɛ ») compte bien comme noyau — la césure retombe entre « nuit » et « est » (« Prince ! il faut en finir, — cette nuit est glacée, » -> …-nyi-ɛ-gla-se, 12 segments = 12 syllabes, plus de warning de drift). Aucun changement de décompte sur oupoco/chatiments/racine
 - famille « muet/muette/muets/muettes » : le « ue » vaut /y.ɛ/ (hiatus), même hors diérèse — « brisée, muette de souffrance » -> bʁi-ze-mu-ɛ-tə dó-su-fʁɑ̃s (8 syllabes). Bilan : oupoco 12: 52626→52697, 11: 1676→1637 ; chatiments 12: 4578→4583, 11: 164→160
 - 30 nouveaux exemples RSpec (133 au total, 0 échec) ; `docs/scansion_rules.txt` mis à jour (1.4c, 1.5c bis, 1.5d, y-glide)
-- `cluster_re_pronounced?` étendu aux finales -ce/-ge/-que/-gue (pluriel -s/-x accepté) : en contexte classique, leur e final est COMPTÉ — Pâques -> pâ-ques, algue -> al-gue, vagues -> va-gues, jonque -> jon-que, Cantique -> can-ti-que, calices -> ca-li-ces, rouges -> rou-ges, douce -> du-sə, grâce -> grâ-sə, ombrage -> om-bra-gə (la branche « curseur épuisé » restaure aussi le schwa quand espeak l’a avalé)
-- nouveau ciblage `ent_words` : en re-scan ciblé mot à mot, le -ent de 3e personne du pluriel est prononcé ɑ̃ (t'arrivent -> ta-ʁi-vɑ̃, surgissent -> syʁ-ʒi-sɑ̃, marquent -> maʁ-kɑ̃), sans liaison du t ; jamais en passe globale
-- diérèses ciblées supplémentaires (uniquement via `dierese_words`, jamais en diérèse globale — « nuage » reste 1 syllabe) : « u+a » interne (suaves -> su-a-ves, muaient -> mu-a-ient, mortuaires -> mor-tu-aires) et « ou+i » (épanoui -> é-pa-nou-i, épanouit -> é-pa-nou-it) ; `DIERESE_WORD` élargi (`ua`, `oui` n’importe où)
-- « y » suivi d’une voyelle = glide /j/ : nouveaux prédicats `y_glide?`/`liaison_initial?` — il BLOQUE l’élision du mot précédent (peintre Yosen -> pein-tʁə, 2 syllabes) mais la liaison d’une consonne finale a bien lieu (les yeux -> lez-jø)
-- réparation de deux regex `/s\z/` (double backslash, ne matche jamais) en `/s\z/`
-- Bilan sonnets_oupoco.txt : 12: 48398→51067, 11: 5838→3181, 8: 7018→7280, 7: 1197→934, 10: 3702→3764, 9: 494→420, 5: 162→150 ; chatiments.txt : 12: 4205→4432, 11: 527→304. Replis (~) : 2539 (3,7 %). Liste « 11 syllabes à e muet final » : 2251→1053 lignes (rapports/…_v2…v4)
-- 16 nouveaux exemples RSpec (119 au total, 0 échec) ; `docs/scansion_rules.txt` mis à jour (1.4c, 1.5c bis, 1.5d, y-glide)
 
 ## 0.1.4 - 2026-11-21
 

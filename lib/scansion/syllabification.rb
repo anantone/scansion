@@ -13,6 +13,12 @@
 require 'open3'
 require_relative 'version'
 require_relative 'classique'
+require_relative 'nombres'
+require_relative 'e_caduc'
+require_relative 'graphies'
+require_relative 'entree_espeak'
+require_relative 'regles_alignement'
+require_relative 'syllabes'
 
 # Module principal du gem scansion : scansion (syllabification) des vers
 # français — phonétisation espeak-ng via phonemizer_ffi, alignement
@@ -22,14 +28,14 @@ require_relative 'classique'
 # Scansion.detect_mode, Scansion.espeak.
 module Scansion
   SCHWA = 'ə'
-  # Mètres de vers reconnus (tirage contextuel, règles 2.5/2.6).
+  # Mètres de vers reconnus (tirage contextuel, règles 3.1/3.2).
   METRES = [6, 8, 10, 12].freeze
-  # Mots d'une ligne potentiellement soumis à diérèse (règles 1.4c) : « i » suivi
+  # Mots d'une ligne potentiellement soumis à diérèse (règle 1.12) : « i » suivi
   # d'une voyelle (sauf hier), « u » suivi de é/è/eu ou d'un a final, « ou » suivi de a.
   MOT_DIERESE = /i[aàâäeéèêoôöœu]|u[éè]|ueu|ua|oui|oua/
 
   PHONEME_VOYELLE = /[aeiouyɛɔəɑøœæɒʌɪ]/
-  LETTRE_VOYELLE = /[aeiouyàâäéèêëîïoôöùûüœ]/
+  LETTRE_VOYELLE = /[aeiouyàâäéèêëîïôöùûüœ]/
   # lettres voyelles par lesquelles un mot SUIVANT peut commencer, pour le
   # test du « e oral » dans elidable_final_e? (remet à -> ʁəmɛta n'est pas
   # une élision)
@@ -79,12 +85,20 @@ module Scansion
 
   # lettres dont la consonne finale fait liaison devant un mot à initiale
   # vocalique (elle reste donc l'ATTAQUE de la syllabe suivante :
-  # les amis -> lɛ-za-mi)
-  LETTRES_LIAISON = %w[s x z d g b n m].freeze
+  # les amis -> lɛ-za-mi ; est autre -> ɛ-totʁ ; ils chantent ici ->
+  # il-ʃɑ̃t-ti-si)
+  # Lettre finale -> sons de liaison possibles (dévoisement compris).
+  # « ui » en deux voyelles après consonne + l/r (règle 2.8 h, lexicale) :
+  # fluide, fluidité, superfluide, druide, druidesse.
+  UI_VOYELLE = /(?:fl|dr)ui(?:d)/
+
+  LETTRES_LIAISON = { 's' => %w[z s], 'x' => %w[z s], 'z' => %w[z s], 'd' => %w[t d],
+                      't' => %w[t], 'g' => %w[k g], 'b' => %w[p b], 'n' => %w[n],
+                      'm' => %w[m n], 'f' => %w[v] }.freeze
 
   # consonne finale prononcée avec sa valeur de liaison devant une voyelle
   # (les amis -> lɛzami, quand il -> kɑ̃til, grand ami -> gʁɑ̃tami...)
-  LIAISON_FINALE = { 's' => 'z', 'z' => 's', 'd' => 't', 'g' => 'k', 'b' => 'p' }.freeze
+  LIAISON_FINALE = { 's' => 'z', 'z' => 's', 'd' => 't', 'g' => 'k', 'b' => 'p', 'f' => 'v' }.freeze
 
   # Monosyllabes grammaticaux à « e fixe » (schwa stable, NON caduc) : jamais
   # élidés devant une consonne, même en mode contemporain — « le passé » ->
@@ -94,32 +108,37 @@ module Scansion
 
   # Déterminants en -es/-x dont le e de liaison reste prononcé devant une
   # voyelle même en mode contemporain (« les yeux » -> le-zjø, « mes yeux »
-  # -> me-zjø) ; pour les autres noms/adjectifs en -es (« jambes ouvertes »)
-  # le e de liaison n'est PAS compté en mode contemporain (règle 1.5d étendue).
+  # -> me-zjø) ; pour les autres noms/adjectifs en -es (« jambes ouvertes »),
+  # la lecture de base du mode contemporain ne compte pas le e de liaison :
+  # la règle 1.2 b (Scansion::ECaduc) l'ajoute ensuite.
   PLURAL_ES_DETS = %w[les des mes tes ses ces nos vos leurs].freeze
 
   # dévoisement final tel que le rend espeak-ng (Austerlitz -> ...lits)
   ASSOURDISSEMENT_FINAL = { 'z' => 's', 'd' => 't', 'b' => 'p', 'g' => 'k', 'v' => 'f' }.freeze
 
-  # Petite liste de mots fréquents à h aspiré (correspondance par préfixe :
-  # « hisser » couvre aussi hissera, hissons, hissé...). Un mot à h aspiré
+  # Mots fréquents à h aspiré, par RADICAL (correspondance par préfixe :
+  # « hiss » couvre hisser, hissera, hissé ; « haut » couvre haute,
+  # hauteur, hautain ; « haï » couvre haïr, haïssez). Les radicaux évitent
+  # les mots à h muet voisins (héros mais pas héroïne ni héroïque, huit mais
+  # pas huître, hors mais pas horizon). Un mot à h aspiré
   # est PHONÉTIQUEMENT à initiale vocalique (le h est muet : « hasard » ->
   # /a-zaʁ/) mais BLOQUE l'élision/la liaison du mot précédent :
   # « le hasard » -> lə-a-zaʁ, jamais *la-zaʁ ; « se hisser » -> sə-i-se,
   # jamais *sise. À contraster avec le h muet : « l'homme » -> lɔm (élision).
   # Voir h_aspiré? / elides_before?.
-  H_ASPIRÉ = %w[haie haine hache honte héros hérisson harpe halle
-                hurler heaume hocher hibou hisser hasard].freeze
+  H_ASPIRÉ = %w[haie hai haï hache hachur haillon halle halte hamac hameau hanche hangar hant happ
+                harangu harass harcel hardi hareng hargn haricot harnais harpe hasard hât hauss haut
+                heaume hennir hennis hériss hernie héron héros hêtre heurt hibou hideu hideur hiérarch
+                hiss hoch hollandais homard hont hoquet horde hors hotte houle houspill housse hue hué
+                huit hurl hutte].freeze
 
-  # Exceptions à la règle « -Cr- + e muet » (docs/scansion_rules.txt 1.5d) :
-  # dans ces mots, le e final EST prononcé devant une consonne
-  # (astre -> as-tʁə, entendre -> ɑ̃-tɑ̃-dʁə, entre -> ɑ̃-tʁə,
-  # être -> ɛ-tʁə, guerre -> gɛ-ʁə, maître -> mɛ-tʁə, moindre -> mwɛ̃-dʁə,
-  # œuvre -> œ-vʁə, ventre -> vɑ̃-tʁə...), contrairement à arbre -> aʁbʁ,
-  # mettre -> mɛtʁ, fièvre -> fjɛvʁ. Devant une voyelle ou en fin de vers,
-  # l'élagage normal s'applique toujours (élision / non compté).
-  EXCEPTIONS_E_PRONONCE = %w[astre battre croître entendre entre être guerre hydre
-                             maître moindre œuvre ombre peindre tonnerre ventre].freeze
+  # Exceptions lexicales (docs/scansion_rules.txt 1.7 c) : le e final de ces
+  # mots en -rre est prononcé devant une consonne, aussi en contemporain
+  # (guerre -> gɛ-ʁə, tonnerre -> tɔ-nɛ-ʁə). Les mots en -Cre (astre, entre,
+  # être, ombre…) n'y figurent plus : la règle générale 1.7 b leur donne
+  # leur e devant toute consonne. Devant une voyelle, une pause ou en fin de
+  # vers, l'élagage normal s'applique (élision / non compté).
+  EXCEPTIONS_E_PRONONCE = %w[guerre tonnerre].freeze
 
   # Résultat de la scansion d'un vers (voir Scansion.process_line /
   # Scansion.process_lines) :
@@ -131,9 +150,12 @@ module Scansion
   #                  sur la sortie brute d'espeak-ng, voir #fallback?) ;
   # - +dierese+    : nombre de diérèses appliquées ;
   # - +word_spans+ : pour chaque mot, { word:, first:, last: } = indices de ses
-  #                  syllabes dans +phones+ (nil en repli non aligné).
+  #                  syllabes dans +phones+ (nil en repli non aligné) ;
+  # - +graphies+   : pour chaque syllabe de +phones+, ses morceaux phonétiques
+  #                  (Graphie) avec les lettres de +text+ qui les écrivent
+  #                  (nil en repli non aligné).
   Result = Struct.new(:text, :raw, :phones, :syllables, :aligned, :dierese,
-                      :word_spans, keyword_init: true) do
+                      :word_spans, :graphies, keyword_init: true) do
     # true si le vers est retombé sur la sortie brute d'espeak-ng (pas d'alignement)
     def fallback? = !aligned
   end
@@ -146,12 +168,14 @@ module Scansion
   # que les segments sont épuisés) ou false (alignement impossible → le vers
   # entier retombe sur espeak brut).
   Aligner = Struct.new(
-    :word, :segs, :out, :i, :cursor, :n,
+    :word, :segs, :out, :tags, :i, :cursor, :n,
     :prev_cons, :prev_vowel_phone, :run_split,
     :next_vowel_initial, :next_word, :prev_fragment, :dierese,
     :dierese_words, :cluster_words, :ent_words, :count_mute_e, :e_words,
     keyword_init: true
   ) do
+    include ReglesAlignement
+
     # Diérèse active pour le mot courant : en mode ciblé (dierese_words
     # renseigné — nil = diérèse globale, [] = aucune), seuls les mots listés
     # sont coupés en deux syllabes.
@@ -179,10 +203,16 @@ module Scansion
       ent_words ? ent_words.include?(word) : false
     end
 
+    # tags (parallèle à out) : pour chaque paire émise, les lettres
+    # [début, fin exclue] du mot consommées par le step qui l'a émise.
     def run
       while i < n
+        i0 = i
+        k0 = out.size
         r = step
         return false if r == false
+
+        (out.size - k0).times { tags << [i0, [i, n].min] } # un digramme final peut avancer i après n
         break if r == :done
       end
       true
@@ -248,7 +278,7 @@ module Scansion
 
     # Une lettre voyelle face à la tête de segment courante.
     # -es pluriel non déterminant en mode contemporain : PAS de restauration du
-    # schwa de liaison (règle 1.5d étendue, voir Scansion.plural_es_contemporain?)
+    # schwa de liaison (règle 1.3, pluriels, voir Scansion.plural_es_contemporain?)
     def plural_es_skip?
       Scansion.plural_es_contemporain?(word, dierese, count_mute_e, e_words)
     end
@@ -267,7 +297,10 @@ module Scansion
         vowel_muet_hiatus(ch, head) ||
         vowel_dierese_u(ch, head) ||
         vowel_dierese_ou(ch, head) ||
+        vowel_i_synerese(ch, head) ||
+        vowel_u_after_liquid_cluster(ch, head) ||
         vowel_nucleus(ch, head, head_vowel) ||
+        vowel_after_y_glide(head) ||
         vowel_glide(ch, head) ||
         vowel_e(ch, head) ||
         vowel_digraph_second_letter ||
@@ -301,7 +334,7 @@ module Scansion
 
       # pluriel en -es devant une voyelle : le e muet est prononcé avec
       # liaison du s (« nouvelles amours » -> nu-vɛ-lə-za-muʁ), sauf en mode
-      # contemporain pour les non-déterminants (règle 1.5d étendue)
+      # contemporain pour les non-déterminants (règle 1.3, pluriels)
       if word[i..].to_s == 'es' && next_vowel_initial &&
          Scansion.plural_mute_e?(word) &&
          !plural_es_skip?
@@ -377,8 +410,12 @@ module Scansion
     # vaut que ʒ ; pages -> paʒ) — quand il est suivi d'une voyelle, ou
     # d'un s/x final après une voyelle (mais c'est garde son e : c initial)
     def vowel_softening_e(ch)
+      # (le e final compté d'un -ce/-ge classique ne concerne que le e FINAL :
+      # le e interne de vengeance, Georges reste muet)
+      # Mais un e qu'espeak-ng a prononcé (douceâtre -> « əa ») garde son ə.
       return unless ch == 'e' && i >= 1 && %w[c g].include?(word[i - 1]) &&
-                    !Scansion.cluster_re_pronounced?(word, cluster_on?) &&
+                    !(Scansion.e_muet_tail?(word, i) && Scansion.cluster_re_pronounced?(word, cluster_on?)) &&
+                    segs[cursor].to_s[0] != SCHWA &&
                     (Scansion.vowel_letter?(word[i + 1]) ||
                      (i >= 2 && word[i - 2].match?(LETTRE_VOYELLE) &&
                       Scansion.e_muet_tail?(word, i)))
@@ -396,7 +433,7 @@ module Scansion
                     head[0].match?(/[yɥ]/) &&
                     head.each_char.count { |c| c.match?(PHONEME_VOYELLE) } >= 2
 
-      out << ['u', true]
+      out << ['y', true]
       segs[cursor] = head[1..] # garder le « ɛ », absorber le glide
       self.i += 1
       self.prev_vowel_phone = true
@@ -409,9 +446,12 @@ module Scansion
     # exténuée -> ex-té-nu-ée, majestueux -> ma-jes-tu-eux, et passé simple
     # en -ua : ruas -> ru-as). Limité à ces cas pour ne pas scinder les
     # « ue »/« ua » internes (ruelle -> ʁɥɛl, nuage -> nyaʒ, 1 syllabe).
-    # Le glide est absorbé sans être émis : la voyelle restaurée « u » tient
-    # lieu de noyau, et la suite de la voyelle (le « e » de « é », le « a »
-    # de « rua ») reste dans le segment courant.
+    # Le glide est absorbé sans être émis : la voyelle restaurée /y/ tient
+    # lieu de noyau (nuée -> ny-e), et la suite de la voyelle (le « e » de
+    # « é », le « a » de « rua ») reste dans le segment courant.
+    # En mode ciblé (dierese_words : re-scan classique, diérèse u du vers
+    # contemporain), aussi « u » + a/e/ê interne : suaves -> sy-av,
+    # perpétuelle -> pɛʁ-pe-ty-ɛl, puant -> py-ɑ̃.
     # le glide peut aussi être « w » (dénoué -> de-nwe : le « ou » vaut /u/
     # et le « é » qui suit forme hiatus dé-nu-é en vers classique)
     def vowel_dierese_u(ch, head)
@@ -419,12 +459,12 @@ module Scansion
                     (word[i + 1].to_s.match?(/[éè]/) ||
                      word[(i + 1)..].to_s.match?(/\Aa(?:[sx])?\z/) ||
                      word[(i + 1)..].to_s.start_with?('eu') ||
-                     (dierese_words && word[i + 1] == 'a')) && # u+a en mode ciblé (suaves)
+                     (dierese_words && word[i + 1].to_s.match?(/[aeê]/))) && # ciblé : suaves, actuel
                     head[0].match?(/[yɥw]/) &&
                     (head.each_char.count { |c| c.match?(PHONEME_VOYELLE) } >= 2 ||
                      (segs[cursor + 1] && segs[cursor + 1][0].match?(PHONEME_VOYELLE)))
 
-      out << ['u', true] # voyelle restaurée : diérèse
+      out << [head[0] == 'w' ? 'u' : 'y', true] # voyelle restaurée : diérèse
       absorb_glide(head)
       self.i += 1
       self.prev_vowel_phone = true
@@ -532,7 +572,12 @@ module Scansion
       # une suite glide+voyelle de 2 noyaux devant un mot suivant à initiale
       # vocalique ne peut pas être avalée entière : la 2e voyelle appartient
       # au mot suivant (étendue où -> « yu » = y de étendue + u de où)
-      swallow_run = next_vowel_initial && run_vowels > digraph.to_i
+      # — seulement si le mot s'arrête là (rien ou une terminaison muette
+      # après ses lettres voyelles) : cruel à, perpétuelle expansion gardent
+      # toute la suite « yɛ », le l les sépare du mot suivant
+      after = word[i..].to_s[/\A#{LETTRE_VOYELLE.source}+/o].to_s.length + i
+      swallow_run = next_vowel_initial && run_vowels > digraph.to_i &&
+                    (after == n || Scansion.silent_tail_from?(word, after))
       { digraph: digraph, run_vowels: run_vowels, glide_run: glide_run,
         boundary_run: boundary_run, swallow_run: swallow_run }
     end
@@ -581,7 +626,8 @@ module Scansion
       # le mot se termine juste après le digramme, ou en milieu de mot
       # avant une consonne (mais ou entendre garde la voyelle du mot
       # suivant : mot suivant à initiale vocalique)
-      if digraph && rest.length == 1 && rest.match?(PHONEME_VOYELLE) &&
+      # « ay » + i n'est pas un écho (pays -> pe-i : voir ay_vowel_i?)
+      if digraph && !ay_vowel_i?(rest) && rest.length == 1 && rest.match?(PHONEME_VOYELLE) &&
          (word[(i + 2)..].to_s.match?(/\A(?:s|x)?\z/) ||
           (!Scansion.vowel_letter?(word[i + 2]) && word[i + 2])) &&
          !next_vowel_initial
@@ -594,6 +640,7 @@ module Scansion
         out << [consumed, false]
         segs[cursor] = rest
         self.run_split = true
+        return 1 if ay_vowel_i?(rest)
       end
       digraph ? 2 : 1
     end
@@ -694,7 +741,7 @@ module Scansion
       return unless ch == 'e'
 
       e_final_after_vowel || e_after_cr_cluster || e_after_y_glide(head) ||
-        e_plural_es_skipped || restore_schwa
+        e_plural_es_skipped || e_before_vowel_letter(head) || restore_schwa
     end
 
     # le e FINAL après une lettre voyelle appartient au groupe voyelle
@@ -703,7 +750,8 @@ module Scansion
     def e_final_after_vowel
       return unless i.positive? && word[i - 1].match?(LETTRE_VOYELLE) &&
                     Scansion.e_muet_tail?(word, i) &&
-                    !Scansion.cluster_re_pronounced?(word, cluster_on?)
+                    !Scansion.cluster_re_pronounced?(word, cluster_on?) &&
+                    !Scansion.re_e_kept_before?(word, next_word, cluster_on?)
 
       silent_e
     end
@@ -721,7 +769,7 @@ module Scansion
                     Scansion.e_muet_tail?(word, i) &&
                     !Scansion.cr_e_pronounced?(word) &&
                     !Scansion.cluster_re_pronounced?(word, cluster_on?) &&
-                    !Scansion.re_e_before_r_or_labial?(word, next_word, cluster_on?)
+                    !Scansion.re_e_kept_before?(word, next_word, cluster_on?)
 
       silent_e
     end
@@ -742,10 +790,12 @@ module Scansion
     end
 
     # -es pluriel non déterminant en mode contemporain : pas de restauration
-    # (règle 1.5d étendue : « jambes ouvertes » -> ʒɑ̃b-zuvɛʁt, sans schwa
-    # de liaison)
+    # (règle 1.3, pluriels : « jambes ouvertes » -> ʒɑ̃b-zuvɛʁt, sans schwa
+    # de liaison) — sauf un e que re_e_kept_before? garde (autres
+    # professeurs -> o-tʁə-pʁo-fɛ-sœʁ)
     def e_plural_es_skipped
-      return unless word[i..].to_s == 'es' && plural_es_skip?
+      return unless word[i..].to_s == 'es' && plural_es_skip? &&
+                    !Scansion.re_e_kept_before?(word, next_word, cluster_on?)
 
       silent_e
     end
@@ -792,14 +842,17 @@ module Scansion
       self.prev_vowel_phone = false
       exp = expected_phone(ch, head)
       consonant_silent_sc(ch) ||
+        consonant_sch(ch, head) ||
         consonant_silent_h(ch, head, exp) ||
         consonant_tail_before_next_onset(head) ||
         consonant_silent_in_cluster(ch, head) ||
+        consonant_silent_letter(ch, head) ||
         consonant_silent_l_before_s(ch, head) ||
         consonant_x(ch, head) ||
         consonant_ll_glide(ch, head) ||
         consonant_initial_t_in_liaison(ch, head, head_vowel) ||
         consonant_nasal_onset_of_next(ch, head, exp) ||
+        consonant_double_before_same_onset(ch, head) ||
         consonant_match(ch, head, exp) ||
         consonant_final_liaison(ch, head) ||
         consonant_st_x_liaison(ch, head) ||
@@ -822,6 +875,10 @@ module Scansion
       # s initial sonorisé en z devant une consonne voisée quand espeak-ng
       # l'a fait (sveltesse -> zvɛltɛs)
       exp = 'z' if ch == 's' && i.zero? && head[0] == 'z'
+      # s sonorisé en z au contact d'une consonne voisée, quand espeak-ng
+      # l'a fait (disgrâce, Lesbos, desdites, disjointes, subsiste, transi)
+      exp = 'z' if ch == 's' && head[0] == 'z' &&
+                   (word[i + 1].to_s.match?(/[bdgjvmnlr]/) || (i.positive? && word[i - 1].match?(/[bn]/)))
       # le mot c' devant une voyelle -> s (c'est, c'était...)
       exp = 's' if ch == 'c' && word == 'c' && next_vowel_initial
       # -tion/-tieux -> sjon (dilatation, captieux), mais question -> kɛstjɔ̃
@@ -858,19 +915,6 @@ module Scansion
       true
     end
 
-    # terminaison muette : le segment unique est le phone initial du mot
-    # suivant (noms célestes -> nɔ̃selɛst, est son -> ɛsɔ̃, nœud de ->
-    # nødə, vieux sperme -> vjøspɛʁm). Mais quand espeak-ng a dupliqué le
-    # phone (cher raison -> ʁʁɛz), chaque mot prend le sien.
-    def consonant_tail_before_next_onset(head)
-      return unless Scansion.silent_tail_from?(word, i) && next_word &&
-                    Scansion.expected_consonant(next_word[0].to_s, next_word[1].to_s) == head[0] &&
-                    !(segs[cursor + 1] && segs[cursor + 1][0] == head[0])
-
-      self.i = n
-      true
-    end
-
     # consonne muette dans un groupe :
     #  - g après n devant une consonne (longtemps -> lɔ̃tɑ̃)
     #  - p après m (compte -> kɔ̃t)
@@ -879,6 +923,7 @@ module Scansion
     #  - r devant l quand espeak l'a supprimé (waterloo -> wɔ-tə-lu)
     def consonant_silent_in_cluster(ch, head)
       silent = (ch == 'g' && i.positive? && word[i - 1] == 'n' && !%w[ɲ n g ʒ].include?(head[0])) ||
+
                (ch == 'p' && i.positive? && word[i - 1] == 'm' && head[0] != 'p') ||
                (ch == 'p' && word[i + 1] == 't' && head[0] == 't') ||
                (ch == 't' && word[i + 1] == 'm' && head[0] != 't') ||
@@ -938,21 +983,6 @@ module Scansion
       true
     end
 
-    # une nasale en coda que le mot suivant commence aussi par cette nasale
-    # peut être l'initiale du mot suivant (quand nous -> kɑ̃-nu : le n
-    # appartient à « nous ») : si la nasale suit une voyelle, que le reste du
-    # mot courant est une terminaison muette et que la tête est suivie d'une
-    # voyelle, ne pas consommer ici (sinon « nous nous » perdrait son n)
-    def consonant_nasal_onset_of_next(ch, head, exp)
-      return unless next_word && next_word[0] == ch && head[0] == exp &&
-                    ch.match?(/[nm]/) && i.positive? && word[i - 1].match?(LETTRE_VOYELLE) &&
-                    word[(i + 1)..].to_s.match?(FINALES_MUETTES) &&
-                    segs[cursor + 1] && segs[cursor + 1][0].match?(PHONEME_VOYELLE)
-
-      self.i = n
-      true
-    end
-
     # la tête est le phone attendu (aussi wagon -> vagɔ̃, et dévoisement
     # final : Austerlitz -> ...lits)
     def consonant_match(ch, head, exp)
@@ -967,12 +997,13 @@ module Scansion
     end
 
     # liaison d'une consonne finale devant une voyelle (les amis -> lɛzami,
-    # fronts étoilés -> fʁɔ̃zetwal, quand il -> kɑ̃til, grand ami...)
+    # fronts étoilés -> fʁɔ̃zetwal, quand il -> kɑ̃til, grand ami, neuf ans
+    # -> nœvɑ̃...)
     # pluriel en -es : le e muet est prononcé avant la liaison
     # (« nouvelles amours » -> nu-vɛ-lə-za-muʁ) — sauf en mode
-    # contemporain pour les non-déterminants (règle 1.5d étendue)
+    # contemporain pour les non-déterminants (règle 1.3, pluriels)
     def consonant_final_liaison(ch, head)
-      return unless next_vowel_initial && word[i..].to_s.match?(/[sdzgb]\z/) &&
+      return unless next_vowel_initial && word[i..].to_s.match?(/[sdzgbf]\z/) &&
                     head[0] == LIAISON_FINALE[word[i..][-1].to_s]
 
       out << [SCHWA, true] if word[i..].to_s.end_with?('es') &&
@@ -1033,9 +1064,14 @@ module Scansion
     # (comment il -> « ɑ̃i » = ɑ̃ de comment + i de il) : on ne garde que la
     # nasale et on laisse le reste dans le segment courant.
     def consonant_nasal_vowel(ch, head)
+      # n/m fermant : fin de mot muette (NB : depuis i+1, pas i — soyons,
+      # diligently...) ou consonne (croyance, prévoyante : -oyan- -> waj-ɑ̃)
+      # une nasale s'écrit voyelle + n/m : le 2e m de « comment » n'en ferme
+      # pas (sinon « ent » restait seul et restaurait un ə : kɔ-mɑ̃-ə)
       return unless %w[n m].include?(ch) && head.match?(/̃/) &&
-                    head[0].match?(/[ɑɛɔœ]/) &&
-                    word[(i + 1)..].to_s.match?(FINALES_MUETTES) # NB : depuis i+1, pas i (soyons, diligently...)
+                    head[0].match?(/[ɑɛɔœ]/) && i.positive? && Scansion.vowel_letter?(word[i - 1]) &&
+                    (word[(i + 1)..].to_s.match?(FINALES_MUETTES) ||
+                     (word[i + 1] && !Scansion.vowel_letter?(word[i + 1]) && word[i + 1] != 'h'))
 
       units = head.scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/)
       if next_vowel_initial && units.size > 1
@@ -1074,7 +1110,11 @@ module Scansion
     # -- petits prédicats sur les lettres (partagés avec Aligner) ------
 
     def vowel_letter?(ch) = ch.to_s.match?(LETTRE_VOYELLE)
-    def silent_tail_from?(word, i) = word[i..].to_s.match?(FINALES_MUETTES)
+
+    def silent_tail_from?(word, i)
+      word[i..].to_s.match?(FINALES_MUETTES) || (word[i..].to_s.match?(/\Als?\z/) && L_FINAL_MUET.include?(word))
+    end
+
     def e_muet_tail?(word, i) = word[(i + 1)..].to_s.match?(FINALE_E_MUET)
     def ent_tail?(word, i) = word[(i + 1)..].to_s.match?(FINALE_ENT)
 
@@ -1082,10 +1122,20 @@ module Scansion
     # à initiale vocalique, la tête n'est pas un schwa prononcé, et le mot a
     # déjà une voyelle à lui. Sert à empêcher un tel e de consommer le segment
     # voyelle de tête (la voyelle appartient au mot suivant).
+    # Le e de « -et(s) » (stylet, poignet, remet) n'est pas muet : le ɛ en
+    # tête est le sien (remet à -> ʁəmɛ-ta), même quand espeak-ng l'a fondu
+    # avec la voyelle du mot suivant en une seule suite (stylet infondable
+    # -> « ɛɛ̃ »).
     def final_e_before_vowel?(word, i, head, out, next_vowel_initial)
       word[i] == 'e' && next_vowel_initial && head[0] != SCHWA &&
         e_muet_tail?(word, i) &&
-        out.any? { |ph, _| ph[0].match?(PHONEME_VOYELLE) }
+        # e après une lettre voyelle devant la consonne de liaison
+        # (philosophies orientales -> fi-zo) : jamais prononcé — sauf après
+        # gu/qu, où le u est muet (langues anciennes)
+        !(i.positive? && vowel_letter?(word[i - 1]) && !word[0...i].end_with?('gu', 'qu') &&
+          !head[0].match?(PHONEME_VOYELLE)) &&
+        out.any? { |ph, _| ph[0].match?(PHONEME_VOYELLE) } &&
+        !(word[(i + 1)..].to_s.match?(/\Ats?\z/) && head[0].match?(/[eɛ]/))
     end
 
     # Forme longue (ajoute la garde du « e oral ») : le e muet est vraiment
@@ -1095,17 +1145,17 @@ module Scansion
     # pas produire : c'est la voyelle propre de ce mot (remet à -> ʁəmɛta) ;
     # un ɛ̃ nasal appartient au mot suivant (encore informe -> ...kɔʁɛ̃f...).
     # PAS non plus une élision pour les mots en -Cr- à e muet (sombre,
-    # mettre) : leur e est muet de toute façon, même devant un h aspiré
-    # (sombre héros -> sɔ̃-bʁe-ʁo, pas sɔ̃-bʁə-...) ; EXCEPTIONS_E_PRONONCE
-    # (voir cr_e_pronounced?) est exempté.
+    # mettre) : la branche -Cr- de step_vowel (e_after_cr_cluster) décide
+    # seule de leur e — muet, ou prononcé devant r, une labiale ou un h
+    # aspiré (sombre héros -> sɔ̃-bʁə-e-ʁo, voir re_e_kept_before?) ;
+    # EXCEPTIONS_E_PRONONCE (voir cr_e_pronounced?) est exempté.
     def elidable_final_e?(word, i, head, out, next_vowel_initial, next_word, dierese = false)
       return false unless final_e_before_vowel?(word, i, head, out, next_vowel_initial)
       return false if next_word && y_glide?(next_word) # pas d'élision devant /j/
       # un e FINAL en -Cr- (sombre, mettre — terminaison vide/x, PAS avant un
-      # s muet) est muet même devant un h aspiré (sombre héros ->
-      # sɔ̃-bʁe-ʁo), donc ne jamais le restaurer comme élision ; la branche
-      # -Cr- de step_vowel s'en charge. Les mots en -es (propres airs ->
-      # pʁɔ-pʁə-zɛʁ) gardent leur e via la règle 1.5. EXCEPTIONS_E_PRONONCE
+      # s muet) n'est jamais restauré comme élision : la branche -Cr- de
+      # step_vowel s'en charge (muet, ou prononcé devant r/labiale/h aspiré). Les mots en -es (propres airs ->
+      # pʁɔ-pʁə-zɛʁ) gardent leur e via la règle 1.3. EXCEPTIONS_E_PRONONCE
       # (voir cr_e_pronounced?) exempté.
       return false if cr_mute_final_e?(word, i, dierese)
       return false if %w[e ɛ].include?(head[0]) && !head.match?(/̃/) &&
@@ -1128,10 +1178,10 @@ module Scansion
       l.match?(/[bcdfghjklmnpqrstvwxz]/) || stem.end_with?('qu', 'gu')
     end
 
-    # En mode contemporain (pas de diérèse, e caduc non compté), le -es pluriel
-    # d'un nom/adjectif ne garde PAS son e de liaison devant une voyelle
-    # (« jambes ouvertes » -> ʒɑ̃b-zuvɛʁt) — sauf déterminants (« les yeux »
-    # -> le-zjø, PLURAL_ES_DETS).
+    # Lecture de base du mode contemporain (scan_line) : le -es pluriel d'un
+    # nom/adjectif ne garde PAS son e de liaison devant une voyelle
+    # (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt) — sauf déterminants (« les yeux »
+    # -> le-zjø, PLURAL_ES_DETS) ; la règle 1.2 b peut l'ajouter ensuite.
     def plural_es_contemporain?(word, dierese, count_mute_e, e_words = nil)
       !dierese && !count_mute_e && plural_mute_e?(word) &&
         !PLURAL_ES_DETS.include?(word.to_s.downcase) && !cr_e_pronounced?(word) &&
@@ -1151,7 +1201,7 @@ module Scansion
     # En contexte classique (dierese actif), le e final d'un mot en -Cre
     # (consonne + r + e : notre, vivre, âpre, spectre, meurtre, centre,
     # pauvre, ivre, ombre, sombre, décembre…) est COMPTÉ — no-tre, vi-vre,
-    # â-pʁə, mœʁ-tʁə… La règle 1.5d (e muet après -Cr- jamais compté) est une
+    # â-pʁə, mœʁ-tʁə… La règle 1.7 (e muet après -Cr- jamais compté) est une
     # règle de prononciation moderne : elle ne s'applique qu'en mode
     # contemporain (mode: :contemporain).
     # En contexte classique, le e final de tout mot en -re est COMPTÉ
@@ -1163,21 +1213,30 @@ module Scansion
       on && (w.end_with?('re') || w.match?(/[cgq]u?e\z/))
     end
 
-    # Règle 1.5d, exception : en mode contemporain (on == false), le e final
+    # Règle 1.7 b, exceptions : en mode contemporain (on == false), le e final
     # d'un mot en -re/-que/-gue reste PRONONCÉ quand le mot suivant commence
-    # par « r » ou une labiale (p b f v m) — pour éviter le double r ou le
-    # cluster ʁ+labiale (« votre part » -> vo-tʁə-paʁ, et non votʁ-paʁ).
-    def re_e_before_r_or_labial?(word, next_word, on)
-      return false if on
+    # - par une consonne, pour un vrai -Cre (consonne obstruante + r + e) :
+    #   le e tombé, trois consonnes se toucheraient (« sombre nuit » ->
+    #   sɔ̃-bʁə-nɥi, « votre destin » -> vo-tʁə-dɛs-tɛ̃) ;
+    # - par « r », après -rr- (« terre rouge » -> tɛ-ʁə-ʁuʒ ; mais « écriture
+    #   ramène » -> kʁi-tyʁ-ʁa-mɛn) ;
+    # - par une labiale (p b f v m), pour tout -re/-que/-gue (pas -ce/-ge) :
+    #   pas de cluster ʁ/k/g + labiale (« pure merveille » -> py-ʁə-mɛʁ-vɛj,
+    #   « vague pâle » -> va-gə-pal) ;
+    # - par un h aspiré, qui interdit élision et enchaînement (« sombre
+    #   héros » -> sɔ̃-bʁə-e-ʁo, règle 1.8).
+    # Jamais devant une voyelle (élision), ni devant une pause (+paused+) :
+    # « sombre, la nuit » -> sɔ̃bʁ-la-nɥi, « noires, mornes » -> nwaʁ-mɔʁn.
+    def re_e_kept_before?(word, next_word, on, paused: false)
+      return false if on || paused || next_word.nil?
       return false unless cluster_re_pronounced?(word, true)
 
       nw = next_word.to_s
-      return true if nw.match?(/\A[pbfvm]/i)
+      w = word.sub(/s\z/, '')
+      return true if h_aspiré?(nw) || (!vowel_initial?(nw) && w.match?(/[bcdfgkptv]re\z/))
+      return true if nw.match?(/\A[pbfvm]/i) && w.match?(/(?:re|[gq]ue)\z/)
 
-      # devant « r » : l'exception ne vaut que pour les vrais -Cre
-      # (consononne + r + e : « votre rang » -> vo-tʁə-ʁɑ̃) ; après une voyelle
-      # (-ure, -ère, -oire : « écriture ramène » -> kʁi-tyʁ-ʁa-mɛn) le e tombe
-      nw.match?(/\Ar/i) && word.sub(/s\z/, '').match?(/[bcdfghjklmnpqrstvwxz]re\z/)
+      nw.match?(/\Ar/i) && w.end_with?('rre')
     end
 
     # word[i] est un e strictement final (terminaison vide ou x) après un
@@ -1193,32 +1252,6 @@ module Scansion
 
     # -- phonétisation -------------------------------------------------
 
-    # Normalise la ligne d'entrée pour words_of ET espeak, afin que lettres et
-    # phones restent cohérents : entités HTML (&nbsp; etc.) et chiffres
-    # (espeak lit « 31 » comme « trente et un », words_of les ignore).
-    # Idempotent : scan_line normalise une fois et passe la ligne nettoyée en
-    # aval ; espeak normalise à nouveau seulement pour rester sûr comme point
-    # d'entrée autonome.
-    def normalize_input(line)
-      line.gsub(/&[a-zA-Z#0-9]+;/, ' ').gsub(/\d+/, ' ')
-    end
-
-    # Phonétise, en essayant dans l'ordre : le backend FFI en processus
-    # (gem phonemizer_ffi, appelle libespeak-ng directement — pas de
-    # fork/exec par mot, sortie identique octet par octet au gem, voir
-    # spec/scansion_spec), puis l'API du gem phonemizer (son nom de require),
-    # puis le CLI `phonemize` qu'il fournit, puis espeak-ng directement.
-    # Chaque stratégie renvoie nil en cas d'échec (LoadError compris), sauf le
-    # dernier recours qui laisse l'erreur d'espeak-ng se propager.
-    def espeak(line)
-      line = normalize_input(line)
-      raw = phonemizer_ffi(line)
-      raw = phonemizer_gem(line) if raw.nil?
-      raw = cli_phonemize_safe(line) if raw.nil?
-      raw = espeak_ng(line) if raw.nil?
-      clean_ipa(raw.to_s)
-    end
-
     # Le backend FFI, fourni par le gem phonemizer_ffi (dépendance du gem
     # scansion) : même API Phonemizer.phonemize, mais en processus, appelant
     # libespeak-ng directement. Mémoïsé comme indisponible après le premier
@@ -1228,7 +1261,8 @@ module Scansion
       return nil if @ffi_unavailable
 
       require 'phonemizer_ffi'
-      Phonemizer.phonemize(line, language: 'fr')
+      # marqueurs de langue gardés (clean_ipa les retire) : espeak les compte
+      Phonemizer.phonemize(line, language: 'fr', language_switch: :keep)
     rescue StandardError, LoadError
       @ffi_unavailable = true
       nil
@@ -1282,84 +1316,8 @@ module Scansion
     def clean_ipa(raw)
       raw.to_s.gsub(/\([a-z]{2,3}\)/i, '')
          .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
-         .gsub(/[\s"()_ˈˌ‿ːˑ|[[:punct:]]]/, '')
+         .gsub(/[\sˈˌːˑ[[:punct:]]]/, '') # " ( ) _ | ‿ sont dans [[:punct:]]
          .tr('ɡɹθðɪʌæɒ', 'gʁtdiaaɔ')
-    end
-
-    # Ce cluster de consonnes est-il une attaque de syllabe française valide ?
-    # consonne seule ; obstruente+liquide(+glide) ; obstruente+glide ;
-    # liquide+glide ; nasale+glide ; s+obstruente seulement dans les clusters
-    # de 3+ (respiration -> ʁɛs-pi..., mais abstinente -> ab-sti...)
-    def valid_onset?(chars, big = false)
-      return false if chars.empty?
-      return true if chars.size == 1
-
-      ob = 'ptkbdgvfʃzʒ'
-      li = 'lʁ'
-      gl = 'jɥw'
-      na = 'mn'
-      chars.match?(/\A[#{ob}][#{li}][#{gl}]?\z/) ||
-        chars.match?(/\A[#{ob}][#{gl}]\z/) ||
-        chars.match?(/\A[#{li}][#{gl}]\z/) ||
-        chars.match?(/\A[#{na}][#{gl}]\z/) ||
-        chars.match?(/\As[#{gl}]\z/) || # -sion -> sjɔ̃
-        (big && chars.match?(/\As[#{ob}][#{li}]?[#{gl}]?\z/))
-    end
-
-    # Insère un séparateur « - » à chaque frontière de syllabe dans une liste
-    # de segments phonétiques. barriers = [index, mot_précédent, pause_précédente]
-    # pour chaque début de mot. Règles :
-    #  - un cluster de consonnes chevauchant une frontière de mot est coupé
-    #    À la première frontière (la consonne finale du mot précédent devient
-    #    coda : mer en -> mɛʁ-ɑ̃, par moi -> paʁ-mwa, l'envol est -> vɔl-ɛ...);
-    #  - exception : une lettre de liaison devant un mot à initiale vocalique
-    #    reste l'attaque (les amis -> lɛ-za-mi), sauf si une pause la bloque
-    #    (inutiles, enfant -> til-ɑ̃), et les articles élidés l'/j' fusionnent
-    #    (l'abstinente -> lab-sti...);
-    #  - sinon, le tiret va devant le plus long cluster d'attaque VALIDE
-    #    (per-clus -> pɛʁ-kly, re-tourne -> ʁə-tuʁn).
-    # Une coda finale ne reçoit pas de séparateur ; un hiatus (pas de
-    # consonne) est coupé.
-    def mark_syllables(phones, barriers = [])
-      cuts = {}
-      prev_vowel = nil
-      word_starts = barriers.map { |b| b[0] }
-      phones.each_index do |k|
-        # même règle de noyau que count_syllables (syllable_nucleus?) : un
-        # glide y/ɥ suivi d'une voyelle du MÊME mot ne coupe pas ; devant
-        # le mot suivant, c'est un hiatus (tu es -> ty-ɛ)
-        next unless syllable_nucleus?(phones, k, word_starts)
-
-        if prev_vowel
-          cut = nil
-          inside = barriers.select { |b, _| b > prev_vowel && b < k }
-          if inside.any?
-            cut = inside.first[0]
-          elsif (info = barriers.find { |b, _| b == k })
-            prev_word = info[1].to_s
-            prev_paused = info[2]
-            unless %w[l j].include?(prev_word) ||
-                   (!prev_paused && LETTRES_LIAISON.include?(prev_word[-1].to_s))
-              cut = k # coda du mot précédent, coupure à la frontière
-            end
-          end
-          if cut.nil?
-            cluster = phones[(prev_vowel + 1)...k].map { |p| p[0] }.join
-            onset = cluster.size.downto(1).find do |len|
-              valid_onset?(cluster[-len..], cluster.size >= 3)
-            end || 0
-            cut = k - onset
-          end
-          cuts[cut] = true
-        end
-        prev_vowel = k
-      end
-      out = +''
-      phones.each_with_index do |ph, k|
-        out << '-' if cuts[k] && !out.empty?
-        out << ph
-      end
-      out
     end
 
     # Découpe l'IPA brute en segments suite-de-voyelles / consonne.
@@ -1399,19 +1357,20 @@ module Scansion
     # Aligne un mot orthographique sur segs à partir de cursor.
     # next_vowel_initial : si le mot suivant commence par une voyelle (ou un
     # h muet), ce qui indique qu'espeak-ng a élidé un schwa final.
-    # Renvoie [pairs, new_cursor] avec des paires [phone, restauré ?],
+    # Renvoie [pairs, new_cursor, tags] avec des paires [phone, restauré ?]
+    # et, pour chacune, les lettres [début, fin exclue] du mot qui l'écrivent ;
     # ou nil quand le mot ne peut pas être aligné sûrement.
     def align_word(word, segs, cursor, next_vowel_initial: false, next_word: nil,
                    prev_fragment: false, dierese: false, dierese_words: nil,
                    cluster_words: nil, ent_words: nil, count_mute_e: false, e_words: nil)
-      a = Aligner.new(word: word, segs: segs, out: [], i: 0, cursor: cursor,
+      a = Aligner.new(word: word, segs: segs, out: [], tags: [], i: 0, cursor: cursor,
                       n: word.size, prev_cons: nil, prev_vowel_phone: false,
                       run_split: false, next_vowel_initial: next_vowel_initial,
                       next_word: next_word, prev_fragment: prev_fragment,
                       dierese: dierese, dierese_words: dierese_words,
                       cluster_words: cluster_words, ent_words: ent_words,
                       count_mute_e: count_mute_e, e_words: e_words)
-      a.run ? [a.out, a.cursor] : nil
+      a.run ? [a.out, a.cursor, a.tags] : nil
     end
 
     # -- scansion ------------------------------------------------------
@@ -1463,9 +1422,16 @@ module Scansion
     # Pour chaque mot de la ligne, indique s'il est directement suivi d'une
     # pause graphique (, ; : ! ? … —). Le e muet d'un tel mot n'est pas
     # compté (rêche, -> ʁɛʃ), comme en fin de vers.
+    # Pour chaque mot de la ligne, indique s'il est attaché au précédent par
+    # un trait d'union (dis-je, est-ce, prends-le).
+    def hyphen_flags(line, words)
+      toks = line.downcase.gsub(/&[a-zA-Z#0-9]+;/, ' ').scan(/([^a-zà-ÿœ]*)([a-zà-ÿœ]+)/u)
+      toks.map { |lead, _w| lead.end_with?('-') }.first(words.size)
+    end
+
     def pause_flags(line, words)
       toks = line.downcase.gsub(/&[a-zA-Z#0-9]+;/, ' ')
-                 .scan(/([a-zà-ÿœ]+)([^a-zà-ÿœ\s]*)/u)
+                 .scan(/([a-zà-ÿœ]+)([^a-zà-ÿœ]*)/u)
       flags = toks.map { |_w, tail| tail.match?(/[.,;:!?…—]/) }
       flags.fill(false, words.size...flags.size) if flags.size < words.size
       flags.first(words.size)
@@ -1474,33 +1440,9 @@ module Scansion
     # Mètres de vers attendus, pairs (utilisés par le mode classique pour le
     # re-scan d'un vers hors mètre — Scansion::Classique.auto_line)
 
-    # Décompte des syllabes : chaque phone voyelle compte, SAUF un glide
-    # rendu « y » (ɥ) directement suivi d'une voyelle — fuyait -> f-yi-jɛ fait
-    # 2 syllabes, pas 3 (le y est le glide de « ui », pas un noyau)
-    # barriers = débuts de mots dans phones (voir mark_syllables) : un glide
-    # y/ɥ suivi d'une voyelle n'est un glide (non compté) que si la voyelle
-    # appartient AU MÊME mot (fuyait -> f-yi-jɛ = 2) ; entre deux mots c'est
-    # un hiatus et le y est le noyau /y/ compté (étendue où -> ...-dy-u = 2)
-    def count_syllables(phones, barriers = [])
-      word_starts = barriers.map { |b| b[0] }
-      phones.each_index.count { |k| syllable_nucleus?(phones, k, word_starts) }
-    end
-
-    # Le phone phones[k] est-il un noyau de syllabe ? Règle unique partagée
-    # par count_syllables et le calcul des word_spans (voir count_syllables) :
-    # une voyelle, sauf un glide y/ɥ suivi d'une voyelle du MÊME mot.
-    def syllable_nucleus?(phones, idx, word_starts)
-      ph = phones[idx]
-      return false unless ph[0].match?(PHONEME_VOYELLE)
-
-      nxt = phones[idx + 1]
-      !(%w[y ɥ].include?(ph[0]) && nxt && nxt[0].match?(PHONEME_VOYELLE) &&
-        !word_starts.include?(idx + 1))
-    end
-
     # Mètre dominant du contexte (vers voisins) — voir Scansion::Classique
     # (context_meter, auto_line, pull_to_meter). Sert en mode contemporain
-    # au tirage vers le mètre (règle 2.5).
+    # au tirage vers le mètre (règle 3.1).
     def context_meter(counts, idx, window: 5, threshold: 0.7)
       Classique.context_meter(counts, idx, window: window, threshold: threshold)
     end
@@ -1523,7 +1465,7 @@ module Scansion
       lines.map do |l|
         next nil if l.strip.empty?
 
-        r = scan_line(l, dierese: false, cache: cache, count_mute_e: true)
+        r = scan_line(l, dierese: false, cache: cache, count_mute_e: true, pause_e: true)
         r.aligned ? r : nil
       end
     end
@@ -1554,13 +1496,13 @@ module Scansion
     #   :contemporain sinon.
     # - :classique — 1re passe avec l'e muet compté devant une consonne,
     #   puis re-scan vers un mètre pair [6, 8, 10, 12] si le vers est hors
-    #   mètre (diérèse globale + e des -re comptés, pause_e alexandrine,
+    #   mètre (diérèse globale + e des -re comptés, e devant pause,
     #   puis ciblage mot à mot) — Scansion::Classique.auto_line. Priorité
     #   aux longueurs de vers classiques paires, à la césure et aux accents
-    #   de groupe. Aucun tirage 2.6.
+    #   de groupe. Aucun tirage 3.2.
     # - :contemporain — e caduc non compté devant une consonne, pas de
-    #   diérèse. Le tirage vers le mètre du poème (règle 2.5, dans
-    #   process_lines) et le tirage accentuel 2.6 (Scansion::Rythme, dans
+    #   diérèse. Le tirage vers le mètre du poème (règle 3.1, dans
+    #   process_lines) et le tirage accentuel 3.2 (Scansion::Rythme, dans
     #   Accents.analyze_line(s)) s'appliquent dans ce régime.
     #
     # @param line [String] un vers (ou une ligne de texte)
@@ -1571,7 +1513,7 @@ module Scansion
     # @return [Scansion::Result] résultat de la scansion
     def process_line(line, mode: :auto, cache: nil)
       if mode == :auto
-        r0 = scan_line(line, dierese: false, cache: cache, count_mute_e: true)
+        r0 = scan_line(line, dierese: false, cache: cache, count_mute_e: true, pause_e: true)
         mode = Classique.detect_mode([r0.aligned ? r0.syllables : nil])
       end
       validate_mode!(mode)
@@ -1581,10 +1523,13 @@ module Scansion
       # en mode classique (sinon elle pourrait tomber sur 10 et arrêter là) ;
       # en mode contemporain, l'e muet n'est pas compté.
       r = scan_line(line, dierese: false, cache: cache,
-                          count_mute_e: classique)
+                          count_mute_e: classique, pause_e: classique)
       # mode classique : re-scan vers un mètre pair si hors mètre
-      # (diérèses, e des -re, pause_e alexandrine, ciblage mot à mot)
+      # (diérèses, e des -re, ciblage mot à mot) ; la pause ne fait pas
+      # taire le e (pause_e, règle 1.5 a)
       r = Classique.auto_line(line, r, cache: cache) if classique
+      # mode contemporain : e caduc et diérèse u de la règle 1.2 b
+      r = ECaduc.apply(line, r, cache: cache) unless classique
       r
     end
 
@@ -1593,7 +1538,7 @@ module Scansion
     # Scansion.detect_mode : majorité de mètres pairs -> :classique), ou
     # :classique / :contemporain explicitement (cas limites).
     #
-    # En mode contemporain, la règle 2.5 s'applique (Scansion::Classique
+    # En mode contemporain, la règle 3.1 s'applique (Scansion::Classique
     # .pull_to_meter) : un vers hors mètre [6,8,10,12] est re-scanné avec l'e
     # caduc compté quand les vers voisins ont un mètre dominant M
     # (context_meter), retenu si le résultat fait exactement M —
@@ -1602,7 +1547,7 @@ module Scansion
     # @param lines [Array<String>] les vers du poème
     # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
     # @param cache [Hash, nil] cache partagé optionnel (aussi réutilisé par la
-    #   couche accents pour le tirage contemporain, règle 2.6)
+    #   couche accents pour le tirage contemporain, règle 3.2)
     # @return [Array<Scansion::Result>] un résultat par ligne (dans l'ordre)
     def process_lines(lines, mode: :auto, cache: nil)
       cache ||= {}
@@ -1614,7 +1559,7 @@ module Scansion
       validate_mode!(mode)
       lines.each_with_index.map do |l, i|
         r = process_line(l, mode: mode, cache: cache)
-        # règle 2.5 (Scansion::Classique) : mode contemporain seulement —
+        # règle 3.1 (Scansion::Classique) : mode contemporain seulement —
         # vers régulier hors mètre tiré vers le mètre dominant M voisin
         if mode == :contemporain && r.aligned && !METRES.include?(r.syllables)
           r = Classique.pull_to_meter(l, counts, i, cache: cache) || r
@@ -1632,32 +1577,31 @@ module Scansion
     #   mots, sans compter les e muets du vers ;
     # - e_words: [mots] — e final de ces seuls mots compté devant consonne,
     #   jusque dans l'aligneur (-es pluriel non déterminant, -Cre compris).
-    # mute_e_words (tirage 2.6, Scansion::Rythme) n'agit qu'à l'élagage : le
+    # mute_e_words (tirage 3.2, Scansion::Rythme) n'agit qu'à l'élagage : le
     # -es pluriel non déterminant n'y retrouve pas son e.
+    # - elide_words: [mots] — e final de ces mots en -es élidé devant une
+    #   voyelle (licence classique : Jean-Jacques au, certes ! il ; re-scan
+    #   classique 3.4 c).
     def scan_line(line, dierese: false, cache: nil, dierese_words: nil, cluster_words: nil,
                   ent_words: nil, pause_e: false, count_mute_e: false,
-                  mute_e_words: nil, e_words: nil)
+                  mute_e_words: nil, e_words: nil, elide_words: nil)
       opts = { dierese: dierese, dierese_words: dierese_words, cluster_words: cluster_words,
                ent_words: ent_words, pause_e: pause_e, count_mute_e: count_mute_e,
-               mute_e_words: mute_e_words, e_words: e_words&.map(&:downcase) }
+               mute_e_words: mute_e_words, e_words: e_words&.map(&:downcase), elide_words: elide_words }
       return compute_scan_line(line, **opts) unless cache
 
       key = [line, *opts.values]
       cache.key?(key) ? cache[key] : (cache[key] = compute_scan_line(line, **opts))
     end
 
-    def compute_scan_line(line, dierese: false, dierese_words: nil, cluster_words: nil,
-                          ent_words: nil, pause_e: false, count_mute_e: false,
-                          mute_e_words: nil, e_words: nil)
-      opts = { dierese: dierese, dierese_words: dierese_words, cluster_words: cluster_words,
-               ent_words: ent_words, pause_e: pause_e, count_mute_e: count_mute_e,
-               mute_e_words: mute_e_words, e_words: e_words }
+    # +opts+ : les options de scan_line (toutes présentes)
+    def compute_scan_line(line, **opts)
       # normalise une fois pour que words_of et espeak voient les mêmes lettres
       clean = normalize_input(line)
       words = words_of(clean)
       if words.empty?
         return Result.new(text: line, raw: '', phones: '',
-                          syllables: 0, aligned: true, dierese: 0)
+                          syllables: 0, aligned: true, dierese: 0, graphies: [])
       end
 
       raw = espeak(clean)
@@ -1670,12 +1614,15 @@ module Scansion
       end
 
       paused = pause_flags(clean, words)
-      prune_restored_schwas(words_out, paused, opts)
-      flat, barriers = flatten_words(words_out, words, paused)
-      Result.new(text: line, raw: raw, phones: mark_syllables(flat, barriers),
-                 syllables: count_syllables(flat, barriers), aligned: true,
+      glide_pronoun_y(words_out, words, paused, opts)
+      prune_restored_schwas(words_out, paused, opts, hyphen_flags(clean, words))
+      flat, barriers, noyaux = flatten_words(words_out, words, paused)
+      phones = mark_syllables(flat, barriers, noyaux)
+      Result.new(text: line, raw: raw, phones: phones,
+                 syllables: count_syllables(flat, barriers, noyaux), aligned: true,
                  dierese: count_dieresis(words_out),
-                 word_spans: word_spans_for(words, flat, barriers))
+                 word_spans: word_spans_for(words, flat, barriers, noyaux),
+                 graphies: Graphies.of_line(line, phones, words, words_out))
     end
 
     # Aligne chaque mot sur les segments d'espeak, dans l'ordre. Renvoie
@@ -1695,55 +1642,87 @@ module Scansion
                          count_mute_e: opts[:count_mute_e], e_words: opts[:e_words])
         return nil if res.nil?
 
-        words_out << { word: w, pairs: res[0] }
+        words_out << { word: w, pairs: res[0], tags: res[2] }
         cursor = res[1]
       end
       cursor == segs.size ? words_out : nil
     end
 
+    # elide_words (licence classique) : un -es dont le s fait liaison
+    # (Athènes et -> a-tɛ-nə-z…) perd son ə, la liaison reste.
+    def elide_before_liaison(wout, next_word, opts)
+      pairs = wout[:pairs]
+      return unless opts[:elide_words]&.include?(wout[:word]) && pairs.size >= 2 &&
+                    pairs[-2][0] == SCHWA && pairs.last[0] != SCHWA && elides_before?(next_word)
+
+      [pairs, wout[:tags]].each { |a| a.delete_at(-2) }
+    end
+
+    # Règle 1.10 : un -te devant le t euphonique garde son e, pour ne pas
+    # géminer le t (existe-t-il -> ɛg-zis-tə-til, chante-t-elle) ; ailleurs
+    # le e reste muet (aime-t-il -> ɛm-til).
+    def t_euphonic_geminate?(word, next_word) = next_word == 't' && word.to_s.match?(/te\z/)
+
+    # Règle 1.11 b, mode contemporain : le pronom « y » devant un mot à
+    # initiale vocalique, sans pause, est le glide /j/ (il y a -> il-ja, j'y
+    # allais -> ʒja-lɛ). En classique (passes à pause_e) et en diérèse, il
+    # reste voyelle (il y a -> il-i-a, 3 syllabes).
+    def glide_pronoun_y(words_out, words, paused, opts)
+      return if opts[:pause_e] || opts[:dierese]
+
+      words_out.each_with_index do |w, k|
+        next unless w[:word].casecmp?('y') && w[:pairs] == [['i', false]] && !paused[k] &&
+                    vowel_initial?(words[k + 1].to_s)
+
+        w[:pairs] = [['j', false]]
+      end
+    end
+
     # Élagage de scansion des schwas finaux restaurés par l'aligneur
     # (voir drop_final_schwa?). Modifie words_out en place.
-    def prune_restored_schwas(words_out, paused, opts)
+    def prune_restored_schwas(words_out, paused, opts, hyphened = [])
       words_out.each_with_index do |w, k|
         pairs = w[:pairs]
+        next_word = (words_out[k + 1] || {})[:word]
+        elide_before_liaison(w, next_word, opts)
         next unless pairs.last && pairs.last[0] == SCHWA
 
-        next_word = (words_out[k + 1] || {})[:word]
-        pairs.pop if drop_final_schwa?(w[:word], next_word, paused[k], opts)
+        [pairs, w[:tags]].each(&:pop) if drop_final_schwa?(w[:word], next_word, paused[k], opts,
+                                                           enclitic: hyphened[k] && w[:word] != 'le')
       end
     end
 
     # Le schwa final restauré de +word+ tombe-t-il ?
-    def drop_final_schwa?(word, next_word, paused, opts)
+    def drop_final_schwa?(word, next_word, paused, opts, enclitic: false)
       dierese = opts[:dierese]
       pause_e = opts[:pause_e]
       count_mute_e = opts[:count_mute_e]
-      cluster_words = opts[:cluster_words]
-      # un e final PRONONCÉ (EXCEPTIONS_E_PRONONCE, ou -Cre en contexte classique)
-      # reste compté même devant une pause : « ivre, complice » -> i-vʁə (2)
-      # Deux drapeaux VOLONTAIREMENT différents : `on` (= Aligner#cluster_on?)
-      # inclut count_mute_e, `on_pause` non. Un -Cre devant une pause n'est
-      # protégé qu'avec la diérèse (re-scan classique) : avec le seul
-      # count_mute_e (tirage contemporain), « ivre, » perd son e
-      # (spec « ivre, » -> ivʁ).
-      on = cluster_words ? cluster_words.include?(word) : (dierese || count_mute_e)
-      on_pause = cluster_words ? cluster_words.include?(word) : dierese
-      pronounced = opts[:mute_e_words]&.include?(word) || opts[:e_words]&.include?(word) ||
-                   cr_e_pronounced?(word) ||
-                   cluster_re_pronounced?(word, on_pause) ||
-                   re_e_before_r_or_labial?(word, next_word, on)
+      pronounced = final_e_pronounced?(word, next_word, paused, opts)
 
       return true if next_word.nil? # fin de vers : e muet non compté
       # élision devant une voyelle / un h muet (sauf pluriel -es/-eux : e
       # prononcé) — mode contemporain : le -es pluriel non déterminant ne
       # garde pas son e de liaison (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt)
+      # Mode contemporain : un monosyllabe à e stable écrit en entier devant
+      # une voyelle ne s'élide pas, c'est un hiatus (« c'est ce à quoi » ->
+      # sɛ-sə-a-kwa, « prends-le avec » -> pʁɑ̃-lə-a ; règle 1.3) — sauf
+      # le pronom postposé par un trait d'union, qui s'élide (« dis-je à »
+      # -> di-ʒa, « est-ce encore » -> ɛ-sɑ̃).
+      return false if elides_before?(next_word) && stable_schwa?(word) && !pause_e && !enclitic
       if elides_before?(next_word) &&
-         (!plural_mute_e?(word) ||
+         (!plural_mute_e?(word) || opts[:elide_words]&.include?(word) ||
           (!dierese && !pause_e && !count_mute_e && !PLURAL_ES_DETS.include?(word)))
         return true
       end
-      # devant une pause (, ; : ! ? …) ; pause_e : e compté (alexandrine)
-      return true if paused && !pronounced && !pause_e
+      # devant une pause (, ; : ! ? …) ; pause_e (mode classique) : e compté, la pause ne change rien (règle 1.5 a).
+      # Un monosyllabe à e stable (que, le, de) garde le sien : « Si bien
+      # que, par moments » -> si-bjɛ̃-kə-paʁ.
+      return true if paused && !pronounced && !pause_e && !stable_schwa?(word)
+      # devant un h aspiré, ni élision ni enchaînement : le e final se dit,
+      # quel que soit le régime (une haute idée -> y-nə-ot, une hache -> y-nə-aʃ,
+      # le haïssiez -> lə-a-i-sje) — sauf après une voyelle, où il se tait
+      # comme devant une consonne (vie hors -> vi-ɔʁ)
+      return vowel_letter?(word.sub(/s\z/, '')[-2]) if h_aspiré?(next_word)
 
       # mode contemporain (mode: :contemporain) : l'e CADUC n'est jamais compté
       # devant une consonne (« mes pères criaient » -> pɛʁ, 8 syllabes) ;
@@ -1754,36 +1733,60 @@ module Scansion
       !dierese && !pause_e && !count_mute_e && !pronounced && !stable_schwa?(word)
     end
 
+    # Le e final de +word+ est-il PRONONCÉ (EXCEPTIONS_E_PRONONCE, -Cre en
+    # contexte classique, ciblage mot à mot, exceptions de re_e_kept_before?) ?
+    # Il reste alors compté même devant une pause : « ivre, complice » -> i-vʁə (2).
+    # Deux drapeaux VOLONTAIREMENT différents : `on` (= Aligner#cluster_on?)
+    # inclut count_mute_e, `on_pause` non. Un -Cre devant une pause n'est
+    # protégé qu'avec la diérèse (re-scan classique) : avec le seul
+    # count_mute_e (tirage contemporain), « ivre, » perd son e
+    # (spec « ivre, » -> ivʁ).
+    def final_e_pronounced?(word, next_word, paused, opts)
+      cluster_words = opts[:cluster_words]
+      on = cluster_words ? cluster_words.include?(word) : (opts[:dierese] || opts[:count_mute_e])
+      on_pause = cluster_words ? cluster_words.include?(word) : opts[:dierese]
+      opts[:mute_e_words]&.include?(word) || opts[:e_words]&.include?(word) ||
+        t_euphonic_geminate?(word, next_word) || cr_e_pronounced?(word) || cluster_re_pronounced?(word, on_pause) ||
+        re_e_kept_before?(word, next_word, on, paused: paused)
+    end
+
     # Phones à plat du vers + barrières de mots [début dans flat, mot
     # précédent, pause après le mot précédent] (voir mark_syllables).
+    # Renvoie aussi les NOYAUX FORCÉS : indices des /y/ restaurés par une
+    # diérèse (nuée -> ny-e), noyaux même devant une voyelle (voir
+    # syllable_nucleus?).
     def flatten_words(words_out, words, paused)
       flat = []
       barriers = []
+      noyaux = []
       words_out.each_with_index do |w, k|
         barriers << [flat.size, words[k - 1], paused[k - 1]]
-        w[:pairs].each { |ph, _| flat << ph } # rubocop:disable Style/HashEachMethods -- pairs est un Array de [phone, bool]
+        w[:pairs].each do |ph, restored|
+          noyaux << flat.size if restored && ph == 'y'
+          flat << ph
+        end
       end
-      [flat, barriers]
+      [flat, barriers, noyaux]
     end
 
     # nombre de diérèses appliquées (voyelles i/u restaurées par l'aligneur)
     def count_dieresis(words_out)
       words_out.sum do |w|
-        w[:pairs].count { |ph, restored| restored && %w[i u].include?(ph) }
+        w[:pairs].count { |ph, restored| restored && %w[i u y].include?(ph) }
       end
     end
 
     # spans mot -> indices de syllabes (pour les outils en aval, ex.
     # scansion/accents) : même règle de noyau que count_syllables
     # (syllable_nucleus?), donc les spans ne peuvent pas dériver du compte
-    def word_spans_for(words, flat, barriers)
+    def word_spans_for(words, flat, barriers, noyaux = [])
       word_starts = barriers.map { |b| b[0] }
       syl = 0
       words.each_with_index.map do |w, k|
         start = barriers[k][0]
         fin = k + 1 < barriers.size ? barriers[k + 1][0] : flat.size
         first = syl
-        syl += (start...fin).count { |fk| syllable_nucleus?(flat, fk, word_starts) }
+        syl += (start...fin).count { |fk| syllable_nucleus?(flat, fk, word_starts, noyaux) }
         { word: w, first: first, last: syl - 1 }
       end
     end

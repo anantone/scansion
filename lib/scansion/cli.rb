@@ -33,7 +33,7 @@ module Scansion
           options[:mode] = :classique
         end
         opts.on('--contemporain',
-                'Forcer le mode contemporain : e caduc non compté, tirage 2.6') do
+                'Forcer le mode contemporain : e caduc non compté, tirage 3.2') do
           options[:mode] = :contemporain
         end
         opts.on('-s', '--syllables', 'Afficher seulement le décompte des syllabes') do

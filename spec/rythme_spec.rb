@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Tests RSpec pour lib/scansion/rythme.rb (Scansion::Rythme) — caractéristiques
-# rythmiques du vers (signature, score) et tirage accentuel (règle 2.6).
+# rythmiques du vers (signature, score) et tirage accentuel (règle 3.2).
 #
 # La couche espeak-ng (Scansion.espeak) est bouchonnée : la suite est
 # déterministe et tourne sans espeak-ng.
@@ -26,61 +26,42 @@ RSpec.describe Scansion::Rythme do
     end
   end
 
-  describe '.accent_pull (règle 2.6)' do
-    it 'tire « la substance de mort s’additionne au vécu » vers 12 (+e : [6,3,3] bat [8,3])' do
+  describe '.accent_pull (règle 3.2)' do
+    it 'sans cible, laisse le vers tel quel (la règle 1.2 b a déjà choisi ses e)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')
-      plain = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :contemporain)
-      expect(plain.syllables).to eq(11)
-      pulled = described_class.accent_pull('la substance de mort s’additionne au vécu', plain)
-      expect(pulled.syllables).to eq(12)
-      expect(pulled.phones).to include('stɑ̃-sə')
-    end
-
-    it 'ne tire pas quand aucune variante ne bat le plain' do
-      stub_espeak('mes pères criaient dessous mes pieds' => 'mepɛʁkʁijɛdəsumepje')
-      plain = Scansion.process_line('mes pères criaient dessous mes pieds', mode: :contemporain)
-      expect(plain.syllables).to eq(8)
-      pulled = described_class.accent_pull('mes pères criaient dessous mes pieds', plain)
-      expect(pulled.syllables).to eq(8)
-    end
-
-    it 'un tirage n’ajoute qu’une syllabe au plus (« derrière la tête le passé jouit » reste à 8)' do
-      stub_espeak('derrière la tête le passé jouit' => 'dɛʁjɛʁlatɛtləpaseʒwi')
-      plain = Scansion.process_line('derrière la tête le passé jouit', mode: :contemporain)
-      expect(plain.syllables).to eq(8)
-      pulled = described_class.accent_pull('derrière la tête le passé jouit', plain)
-      expect(pulled.syllables).to eq(8) # la variante +e ferait 10 : refusée (MAX_PULL_SYLLABES)
+      res = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :contemporain)
+      expect(described_class.accent_pull('la substance de mort s’additionne au vécu', res)).to equal(res)
     end
 
     it 'jamais de diérèse restaurée sur « dieu/dieux » (« des dieux » reste à djø)' do
       stub_espeak('la fureur des dieux et la folie des hommes' => 'lafyʁœʁdedjøzelafolidezɔm')
-      plain = Scansion.process_line('la fureur des dieux et la folie des hommes', mode: :contemporain)
-      pulled = described_class.accent_pull('la fureur des dieux et la folie des hommes', plain)
-      expect(pulled.syllables).to eq(11)
+      res = Scansion.process_line('la fureur des dieux et la folie des hommes', mode: :contemporain)
+      pulled = described_class.accent_pull('la fureur des dieux et la folie des hommes', res, target: 12)
       expect(pulled.phones).to include('de-djø')
     end
   end
 
   describe '.signature' do
     it 'calcule les tailles de groupes depuis une analyse scansion' do
-      stub_espeak('mes pères criaient dessous mes pieds' => 'mepɛʁkʁijɛdəsumepje')
-      a = Scansion::Accents.analyze_line('mes pères criaient dessous mes pieds', mode: :contemporain)
+      stub_espeak('les rois criaient dessous mes pieds' => 'leʁwakʁijɛdəsumepje')
+      a = Scansion::Accents.analyze_line('les rois criaient dessous mes pieds', mode: :contemporain)
       expect(described_class.signature(a)).to eq([2, 2, 4])
     end
   end
 
-  describe 'intégration dans Accents.analyze_line (tirage 2.6 en mode contemporain)' do
-    it 'applique le tirage dans analyze_line quand mode: :contemporain' do
+  describe 'intégration dans Accents.analyze_line (mode contemporain)' do
+    it 'analyze_line suit la lecture de process_line (règle 1.2 b, sans tirage sans cible)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')
       a = Scansion::Accents.analyze_line('la substance de mort s’additionne au vécu', mode: :contemporain)
-      expect(a.syllables.size).to eq(12)
+      r = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :contemporain)
+      expect(a.syllables.size).to eq(r.syllables)
     end
 
     it 'ne tire jamais en mode classique (mode: :classique)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')
       a = Scansion::Accents.analyze_line('la substance de mort s’additionne au vécu', mode: :classique)
       r = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :classique)
-      expect(a.syllables.size).to eq(r.syllables) # aucun tirage 2.6 ajouté
+      expect(a.syllables.size).to eq(r.syllables) # aucun tirage 3.2 ajouté
     end
   end
 end
@@ -91,7 +72,7 @@ RSpec.describe Scansion::Rythme, 'tirage vers le mètre dominant (cible de analy
              'une caresse qui produit', 'son propre effacement lacté']
     a = Scansion::Accents.analyze_lines(lines, mode: :contemporain)[1]
     expect(a.syllables.size).to eq(8)
-    expect(a.render).to include('sɛt-yn-pʁo-ˈmɛ-sə')
+    expect(a.render).to include('sɛ-tyn-pʁo-ˈmɛ-sə')
     expect(a.render).not_to include('yn-ə-pʁo')
   end
 

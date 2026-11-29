@@ -14,16 +14,16 @@
 #   - rhyme_key : clé de rime stricte de fin de vers (utilisée par detect_mode) ;
 #   - context_meter : mètre dominant chez les vers voisins ;
 #   - auto_line : re-scan d'un vers hors mètre pair en mode classique
-#     (diérèse globale, e des -re comptés, pause_e alexandrine, ciblage
+#     (diérèse globale, e des -re comptés, ciblage
 #     mot à mot) ;
 #   - pull_to_meter : tirage d'un vers contemporain régulier vers le mètre
-#     dominant du poème (règle 2.5, mode contemporain seulement).
+#     dominant du poème (règle 3.1, mode contemporain seulement).
 # Aucune règle de vers libre ne vit ici.
 
 module Scansion
   # Règles propres au vers classique/mesuré (voir l'en-tête du fichier) :
   # tirage vers le mètre, diérèses, e des -re comptés.
-  # Les règles du vers contemporain (e caduc, groupement, tirage 2.6) vivent
+  # Les règles du vers contemporain (e caduc, groupement, tirage 3.2) vivent
   # dans syllabification.rb, accents.rb et rythme.rb.
   module Classique
     module_function
@@ -93,7 +93,7 @@ module Scansion
     end
 
     # Mots d’une ligne candidats à un « +1 » en contexte classique : diérèse
-    # (règles 1.4c) OU e final compté d’un mot en -re (cluster_re_pronounced?).
+    # (règle 1.12) OU e final compté d’un mot en -re (cluster_re_pronounced?).
     def fix_candidate_words(line)
       Scansion.words_of(Scansion.normalize_input(line)).select do |w|
         next false if w == 'hier'
@@ -105,30 +105,20 @@ module Scansion
 
     # Re-scan (mode classique) d'un vers dont le compte brut (1re passe) ne
     # tombe pas sur un mètre pair : diérèse globale + e des -re comptés,
-    # pause_e alexandrine,
-    # e des -re seuls, puis ciblage mot à mot. On retient la première variante
+    # e des -re seuls, puis ciblage mot à mot (e compté devant pause partout). On retient la première variante
     # alignée qui tombe sur un mètre.
     def auto_line(line, first_pass, cache: nil)
       r = first_pass
       return r unless r.aligned && !Scansion::METRES.include?(r.syllables)
 
-      # 1) diérèse globale + e des -re comptés (contexte classique)
-      r2 = Scansion.scan_line(line, dierese: true, cache: cache)
+      # 1) diérèse globale + e des -re comptés (contexte classique) ; ici
+      #    comme partout en classique, la pause ne fait pas taire le e
+      #    (pause_e, règle 1.5 a)
+      r2 = Scansion.scan_line(line, dierese: true, pause_e: true, cache: cache)
       r = r2 if r2.aligned && Scansion::METRES.include?(r2.syllables)
-      # 1b) e muet prononcé devant une pause graphique (, ; : ! ? …),
-      #     UNIQUEMENT si le vers devient alexandrin (12) : en vers
-      #     irrégulier ou contemporain, la pause silencie le e muet
-      unless Scansion::METRES.include?(r.syllables)
-        r2b = Scansion.scan_line(line, dierese: false, pause_e: true, cache: cache)
-        r = r2b if r2b.aligned && r2b.syllables == 12
-      end
-      unless Scansion::METRES.include?(r.syllables)
-        r2c = Scansion.scan_line(line, dierese: true, pause_e: true, cache: cache)
-        r = r2c if r2c.aligned && r2c.syllables == 12
-      end
       # 2) e des -re comptés, aucune diérèse
       unless Scansion::METRES.include?(r.syllables)
-        r3 = Scansion.scan_line(line, dierese: true, dierese_words: [], cache: cache)
+        r3 = Scansion.scan_line(line, dierese: true, dierese_words: [], pause_e: true, cache: cache)
         r = r3 if r3.aligned && Scansion::METRES.include?(r3.syllables)
       end
       # 3) ciblage mot à mot : diérèse sur w seul (e des -re tous comptés),
@@ -138,7 +128,7 @@ module Scansion
           combos = [[w, nil, nil], [w, [w], nil]]
           combos << [w, nil, [w]] if w.end_with?('ent')
           combos.each do |dw, cw, ew|
-            r4 = Scansion.scan_line(line, dierese: true, dierese_words: dw,
+            r4 = Scansion.scan_line(line, dierese: true, dierese_words: dw, pause_e: true,
                                           cluster_words: cw, ent_words: ew, cache: cache)
             if r4.aligned && Scansion::METRES.include?(r4.syllables)
               r = r4
@@ -148,10 +138,33 @@ module Scansion
           break if Scansion::METRES.include?(r.syllables)
         end
       end
+      # 4) licence classique : un nom propre (ou « certes ») en -es élide son e
+      #    devant une voyelle (Jean-Jacques au, certes ! il) — règle 3.4 c
+      unless Scansion::METRES.include?(r.syllables)
+        elision_candidates(line).each do |w|
+          r5 = Scansion.scan_line(line, dierese: true, dierese_words: [], pause_e: true,
+                                        elide_words: [w], cache: cache)
+          next unless r5.aligned && Scansion::METRES.include?(r5.syllables)
+
+          r = r5
+          break
+        end
+      end
       r
     end
 
-    # Règle 2.5 — tirage contextuel vers le mètre : en mode plain, un vers hors
+    # Mots en -es qu'un poète classique peut élider devant une voyelle : noms
+    # propres (écrits avec majuscule dans le vers, hors premier mot ; words_of
+    # met en minuscules) et « certes ».
+    def elision_candidates(line)
+      words = Scansion.words_of(Scansion.normalize_input(line))
+      words.each_cons(2).with_index(1).filter_map do |(w, nxt), k|
+        w if w.match?(/(?:[^aeiouyéè]|[gq]u)es\z/) && Scansion.elides_before?(nxt) &&
+             (w == 'certes' || (k > 1 && line.match?(/(?<![[:alpha:]])#{Regexp.escape(w.capitalize)}(?![[:alpha:]])/)))
+      end
+    end
+
+    # Règle 3.1 — tirage contextuel vers le mètre : en mode plain, un vers hors
     # mètre est re-scanné avec l'e caduc compté (sans diérèse) quand les vers
     # voisins sont unanimes (>= 70 %) sur un mètre M ; retenu si le résultat
     # fait exactement M (« les gouttes du dernier envol » -> 8).

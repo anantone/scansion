@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 #
-# rythme.rb — caractéristiques rythmiques du vers et tirage accentuel (2.6).
+# rythme.rb — caractéristiques rythmiques du vers et tirage accentuel (3.2).
 #
 # La régularité rythmique n'est pas un jugement : c'est une caractéristique
 # mesurable du vers. Ce module la produit :
@@ -10,11 +10,12 @@
 #     répétition, et paires ADJACENTES de même taille >= 2, +1) :
 #       [3,3,3,3] -> 6 ; [2,2,3,3] -> 4 ; [2,4,4,2] -> 3 ; [6,3,3] -> 2 ;
 #       [1,1,3] -> 0 (taille 1 ignorée) ; [8,3] -> 0.
-#   - tirage accentuel (règle 2.6, vers contemporain uniquement) : compare la
-#     scansion plain aux variantes « e caduc compté » (+e, global ou mot à
-#     mot) et « diérèse » ; si l'une a un score strictement supérieur, elle
-#     tire le vers. Appliqué dans Scansion::Accents.analyze_line(s) en mode
-#     contemporain.
+#   - tirage vers le mètre dominant du poème (règle 3.2, vers contemporain
+#     uniquement) : parmi les variantes « e caduc compté » (+e, global ou mot
+#     à mot) et « diérèse », celles qui atteignent la cible ; la mieux notée
+#     tire le vers. Appliqué dans Scansion::Accents.analyze_lines. Le choix
+#     de chaque e caduc selon le rythme relève de la règle 1.2 b
+#     (Scansion::ECaduc).
 #
 # La QUANTIFICATION de ces caractéristiques (modéliser des aspects du poème
 # à partir de ces outils analytiques) n'est pas du ressort de scansion : elle
@@ -24,22 +25,11 @@
 #   require "scansion/rythme"
 
 require_relative 'syllabification'
-require_relative 'accents'
 
 module Scansion
   # Caractéristiques rythmiques d'un vers scansionné (voir l'en-tête).
   module Rythme
     module_function
-
-    # Un tirage ne peut ajouter qu'UNE syllabe au vers : au-delà, la variante
-    # change le mètre du vers plus qu'elle ne l'accorde (« derrière la tête le
-    # passé jouit » -> 8, pas 10).
-    MAX_PULL_SYLLABES = 1
-
-    # EXPÉRIMENTAL (tirage 2.6, vers contemporain) : le tirage peut combiner
-    # plusieurs e caducs et une diérèse, notés avec les groupes contemporains.
-    # Voir score_of(res, line, contemporain: true).
-    PULL_CONTEMPORAIN = false
 
     # Mots sur lesquels le tirage ne restaure jamais de diérèse (« des dieux »
     # -> de-djø, pas de-di-jø).
@@ -71,42 +61,19 @@ module Scansion
       base + bonus
     end
 
-    # Règle 2.6 — tirage accentuel d'un vers contemporain, sur le seul vers
-    # (pas de contexte voisin). Compare la scansion plain aux variantes
-    # « e caduc compté » et « diérèse » (globales ou mot à mot) ; si l'une a
-    # un score strictement supérieur au plain, elle tire le vers.
+    # Règle 3.2 — tirage d'un vers contemporain vers le mètre dominant du
+    # poème (+target+, transmis par analyze_lines) ; sans cible, ou si le
+    # vers l'atteint déjà, le vers reste tel quel (le rythme décide des e
+    # caducs dans la règle 1.2 b, Scansion::ECaduc).
     # @param line [String] le vers d'origine
-    # @param plain_res [Scansion::Result] scansion plain (mode :contemporain)
+    # @param plain_res [Scansion::Result] scansion du vers (mode :contemporain)
     # @param cache [Hash, nil] cache partagé optionnel (voir Scansion.scan_line)
-    # @param target [Integer, nil] nombre de syllabes cible (mètre dominant du
-    #   poème, transmis par analyze_lines) : variantes qui atteignent la cible
+    # @param target [Integer, nil] nombre de syllabes cible
     # @return [Scansion::Result] le Result retenu
     def accent_pull(line, plain_res, cache: nil, target: nil)
-      return plain_res unless plain_res.aligned
+      return plain_res unless plain_res.aligned && target && target > plain_res.syllables
 
-      # tirage vers la cible (mètre dominant du poème) : prioritaire
-      return pull_vers_cible(line, plain_res, target, cache: cache) if target && target > plain_res.syllables
-
-      # PULL_CONTEMPORAIN (expérimental) : variantes notées avec les groupes
-      # contemporains, tirage multi-e et combiné +e/diérèse autorisés
-      contemp = PULL_CONTEMPORAIN
-      max = contemp ? [MAX_PULL_SYLLABES, 3].max : MAX_PULL_SYLLABES
-      best = plain_res
-      best_score = score_of(plain_res, line, contemporain: contemp)
-      variantes(line, cache, combinee: contemp).each do |label, v|
-        next unless v.aligned
-
-        extra = v.syllables - plain_res.syllables
-        # mot à mot : exactement une syllabe de plus ; global : 1..max
-        next unless label.start_with?('+e:') ? extra == 1 : extra.between?(1, max)
-
-        s = score_of(v, line, contemporain: contemp)
-        next unless s > best_score # strictement meilleur que le plain
-
-        best = v
-        best_score = s
-      end
-      best
+      pull_vers_cible(line, plain_res, target, cache: cache)
     end
 
     # Tirage vers un nombre de syllabes cible (mètre dominant du poème) :
@@ -142,8 +109,7 @@ module Scansion
 
     # Score rythmique d'un Result : signature des groupes de son analyse
     # accentuelle (Scansion::Accents.analyze_result). `contemporain: true`
-    # note les groupes avec les règles du vers contemporain (expérimental,
-    # voir PULL_CONTEMPORAIN).
+    # note les groupes avec les règles du vers contemporain (3.3 f).
     def score_of(res, line, contemporain: false)
       score(signature(Scansion::Accents.analyze_result(res, line, contemporain: contemporain)))
     end
@@ -161,3 +127,8 @@ module Scansion
     end
   end
 end
+
+# Dépendance mutuelle (appels à l'exécution seulement) : chargée après la
+# définition du module, et seulement si l'autre fichier ne l'a pas déjà fait,
+# pour éviter l'avertissement « circular require ».
+require_relative 'accents' unless defined?(Scansion::Accents)

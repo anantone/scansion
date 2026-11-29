@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    scansion (3.0.0)
+    scansion (3.1.0)
       phonemizer_ffi (~> 0.1)
 
 GEM
@@ -115,7 +115,7 @@ CHECKSUMS
   rubocop (1.93.0)
   rubocop-ast (1.54.0)
   ruby-progressbar (1.13.0)
-  scansion (3.0.0)
+  scansion (3.1.0)
   tsort (0.2.0)
   unicode-display_width (3.3.0)
   unicode-emoji (4.3.0)

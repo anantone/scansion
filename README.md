@@ -37,7 +37,7 @@ gem "scansion"
 Ou installez depuis ce répertoire :
 
 ```bash
-gem build scansion.gemspec && gem install ./scansion-3.0.0.gem
+gem build scansion.gemspec && gem install ./scansion-3.1.0.gem
 ```
 
 
@@ -57,8 +57,10 @@ Au coin du feu, dans la langueur des rêveries!
 Options :
 
 - **par défaut (`:auto`)** — le régime est **détecté automatiquement** sur une 1re passe du texte (`Scansion.detect_mode`) : si au moins 70 % des vers (e muet compté) tombent sur un mètre pair [6, 8, 10, 12] **et** participent à des rimes strictes de fin de vers (`Classique.rhyme_key`) — la signature du vers classique rimé — tout le texte est traité en mode classique ; sinon en mode contemporain (comptes impairs, irrégularité de vers en vers). La décision est prise **une fois pour tout le poème/corpus**, jamais ligne à ligne.
-- `--classique` — force le **mode classique** : tout e muet est compté devant une consonne (« la table ronde » -> 3 syllabes) ; un vers hors mètre pair [6, 8, 10, 12] est re-scanné vers ce mètre (diérèses, e des -re, pause_e alexandrine, ciblage mot à mot) ; priorité aux longueurs de vers classiques paires, à la césure et aux accents de groupe. Aucun tirage 2.6.
-- `--contemporain` — force le **mode contemporain** : pas de diérèse, et l'e caduc n'est pas compté devant une consonne (« mes pères criaient dessous mes pieds » -> 8 syllabes) ; le « e fixe » des monosyllabes grammaticaux (le, de, me, te, se, que, ne, je, ce) reste toujours compté (« le passé » -> lə-pa-se). Tirage contextuel vers le mètre — si les vers voisins sont unanimes sur un mètre (6/8/10/12), un vers hors mètre y est tiré en comptant l'e caduc (« les gouttes du dernier envol » -> 8 dans un poème d'octosyllabes) — puis tirage accentuel 2.6 (`Scansion::Rythme`) selon la régularité des groupes rythmiques du vers. (Les deux options ne servent que dans les cas limites ; par défaut, `:auto` suffit.)
+- `--classique` — force le **mode classique** : tout e muet est compté devant une consonne, même après une pause (« la table ronde » -> 3 syllabes ; « Dites, sans » -> di-tə-sɑ̃) ; un vers hors mètre pair [6, 8, 10, 12] est re-scanné vers ce mètre (diérèses, e des -re, ciblage mot à mot) ; priorité aux longueurs de vers classiques paires, à la césure et aux accents de groupe. Aucun tirage 3.2.
+- `--contemporain` — force le **mode contemporain** : l'e caduc final suit la règle 1.2 b (compté devant une voyelle, devant 3 consonnes ou une géminée, devant 2 consonnes sauf -re singulier ou rythme dégradé ; jamais devant une pause ni en fin de vers : « la table ronde » -> 4, « mon père dormait » -> pɛʁ) ; diérèse seulement pour « u » + a/e interne (actuel -> ak-ty-ɛl) ; le « e fixe » des monosyllabes grammaticaux (le, de, que, je…) reste compté. Un vers hors mètre est tiré vers le mètre de ses voisins (3.1) ou du poème (3.2).
+
+Les deux options ne servent que dans les cas limites ; par défaut, `:auto` suffit.
 - `-s`, `--syllables` — n'afficher que le décompte des syllabes
 
 Les arguments peuvent être des chemins de fichiers, `-` (stdin), ou du texte de vers en ligne.
@@ -72,13 +74,13 @@ Utilisation comme bibliothèque
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "3.0.0"
+Scansion::VERSION                      # => "3.1.0"
 res = Scansion.process_line("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllables                          # => 6
 res = Scansion.process_line("la belle table ronde", mode: :contemporain)
-res.phones                             # => "la-bɛl-tabl-ʁɔ̃d"
-res.syllables                          # => 4
+res.phones                             # => "la-bɛl-ta-blə-ʁɔ̃d"   (e de « table » : 3 consonnes, règle 1.2 b)
+res.syllables                          # => 5
 res.aligned                            # => true
 
 Scansion.process_lines(lines)                    # mode :auto (détection automatique)
@@ -91,10 +93,16 @@ Accents de phrase et accents secondaires
 `require "scansion/accents"` ajoute `Scansion::Accents`, qui calcule deux
 couches d'accentuation sur une scansion (règles de Delattre) :
 
-- **accent de phrase** (ˈ) : un par groupe rythmique (syntagme), posé sur la
-  dernière syllabe accentuable du groupe — l'accent du dernier groupe est la rime ;
+- **accent de phrase** (ˈ) : un par groupe rythmique (groupe de sens : un mot
+  plein avec ses déterminants, clitiques, modal et négation ; un groupe d'une
+  syllabe rejoint son voisin), posé sur la dernière syllabe accentuable du
+  groupe — l'accent du dernier groupe est la rime (règles : `docs/scansion_rules.txt`, 3.3) ;
 - **accent secondaire de mot** (ˌ) : un par mot plein, sur sa propre dernière
-  syllabe accentuable.
+  syllabe accentuable ;
+- **temps** : la pulsation du vers. Chaque accent de phrase est un temps ;
+  entre deux, un temps toutes les deux syllabes environ (négation, accent de
+  mot, initiale d'un mot long…). Une **mesure** finit sur son temps, et sa
+  coupe peut tomber dans un mot (« souf / fles ») (règles : 3.5).
 
 Une syllabe au noyau schwa (e caduc restauré) ne porte jamais l'accent.
 L'alignement mot -> syllabe consomme `Scansion::Result#word_spans` (calculé
@@ -104,18 +112,23 @@ par le gem lui-même, donc sans dérive).
 require "scansion/accents"
 
 a = Scansion::Accents.analyze_line("mes pères criaient dessous mes pieds", mode: :contemporain)
-a.render        # => "me-ˈpɛʁ |-kʁi-ˈɛ |-də-su-me-ˈpje   (8 syll.)"
-a.accents       # => [1, 3, 7]  (accents de phrase : pères | criaient | pieds)
-a.word_accents  # => [1, 7]     (accents secondaires des mots pères, pieds)
-t = a.tokens[1] # => surface "pères", debut 1, fin 1 (syllabes), char_debut 4, char_fin 8
+a.render        # => "me-ˈpɛ-ʁə |-kʁi-ˈɛ |-də-su-me-ˈpje"   (9 syll. : e de « pères », règle 1.2 b)
+a.accents       # => [1, 4, 8]  (accents de phrase : pères | criaient | pieds)
+a.word_accents  # => [1, 8]     (accents secondaires des mots pères, pieds)
+a.render_temps  # => "me-ˈpɛ /-ʁə |-kʁi-ˈɛ |-də-'su /-me-ˈpje"
+a.beats         # => [1, 4, 6, 8]  (temps : pè, ient, sous, pieds)
+a.measures      # => [[0, 1], [2, 4], [5, 6], [7, 8]]  (chaque mesure finit sur son temps)
+t = a.tokens[1] # => surface "pères", debut 1, fin 2 (syllabes), char_debut 4, char_fin 8
 a.text[t.char_debut..t.char_fin] # => "pères"  (position du mot dans le vers d'origine)
+a.graphies[1]   # => morceaux de la syllabe « pɛ » et leurs lettres :
+                #    p <- "p" (4..4), ɛ <- "è" (5..5)
 
-Scansion::Accents.analyze_lines(File.readlines("corpus.txt", chomp: true)) # :auto ; mode: :contemporain force le tirage 2.6
+Scansion::Accents.analyze_lines(File.readlines("corpus.txt", chomp: true)) # :auto ; mode: :contemporain force la règle 1.2 b
 ```
 
 Le gem produit aussi les **caractéristiques rythmiques** du vers
 (`Scansion::Rythme` : signature de groupes, score de régularité) et applique
-le **tirage accentuel (2.6)** en vers contemporain. La **quantification**
+le **tirage 3.2** (vers le mètre dominant du poème) en vers contemporain. La **quantification**
 de ces caractéristiques — modéliser des aspects du poème à partir des outils
 analytiques de scansion — vit dans le gem [**claudel**](https://rubygems.org/gems/claudel),
 construit au-dessus de scansion. 
@@ -140,11 +153,14 @@ Structure
 ├── lib/scansion.rb               point d'entrée du gem (require "scansion")
 ├── lib/scansion/syllabification.rb  cœur : alignement + e muet + compte des syllabes
 ├── lib/scansion/classique.rb     Scansion::Classique — détection du régime, re-scan classique
-├── lib/scansion/rythme.rb        Scansion::Rythme — signature/score + tirage accentuel 2.6
+├── lib/scansion/rythme.rb        Scansion::Rythme — signature/score + tirage 3.2
+├── lib/scansion/e_caduc.rb       Scansion::ECaduc — e caduc et diérèse u du vers contemporain (1.2 b)
+├── lib/scansion/nombres.rb       Scansion::Nombres — nombres lus en lettres (2.1 f)
 ├── lib/scansion/accents.rb       Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ)
+├── lib/scansion/temps.rb         temps et mesures de Scansion::Accents (3.5)
 ├── lib/scansion/cli.rb           Scansion.main (ligne de commande)
 ├── lib/scansion/version.rb       Scansion::VERSION
-├── spec/                         suite RSpec (syllabification_spec.rb, rythme_spec.rb, accents_spec.rb, cli_spec.rb)
+├── spec/                         suite RSpec (syllabification_spec.rb, rythme_spec.rb, accents_spec.rb, temps_spec.rb, cli_spec.rb)
 └── docs/scansion_rules.txt       règles de scansion avec exemples travaillés
 ```
 

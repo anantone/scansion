@@ -1,0 +1,142 @@
+# frozen_string_literal: true
+
+# Appel d'espeak-ng (Scansion.espeak) et préparation du texte : normalisation commune avec words_of
+# (entités, balises, nombres, titres en chiffres romains), réécritures pour
+# espeak seulement (t euphonique, « qu' » familier, aujourd'hui) et relecture
+# des mots en « th » qu'espeak-ng lit à l'anglaise.
+module Scansion
+  class << self
+    # Phonétise, en essayant dans l'ordre : le backend FFI en processus
+    # (gem phonemizer_ffi, appelle libespeak-ng directement — pas de
+    # fork/exec par mot, sortie identique octet par octet au gem, voir
+    # spec/scansion_spec), puis l'API du gem phonemizer (son nom de require),
+    # puis le CLI `phonemize` qu'il fournit, puis espeak-ng directement.
+    # Chaque stratégie renvoie nil en cas d'échec (LoadError compris), sauf le
+    # dernier recours qui laisse l'erreur d'espeak-ng se propager.
+    def espeak(line)
+      line = entree_espeak(normalize_input(line))
+      raw = espeak_raw(line)
+      # espeak-ng lit à l'anglaise certains mots (Mithridate -> mɪθɹɪdeɪt,
+      # éther -> eɪðə, d'aujourd'hui -> dɔːdʒədhjuːi, qu'hier -> kwhiə), que
+      # l'aligneur ne peut pas suivre : on relit alors le vers réécrit pour
+      # espeak seulement (voir relectures), si cela réduit les bascules.
+      if language_switches(raw).positive?
+        relectures(line).each do |respelled|
+          raw2 = espeak_raw(respelled)
+          raw = raw2 if language_switches(raw2) < language_switches(raw)
+          break if language_switches(raw).zero?
+        end
+      end
+      clean_ipa(raw.to_s)
+    end
+
+    def espeak_raw(line)
+      raw = phonemizer_ffi(line)
+      raw = phonemizer_gem(line) if raw.nil?
+      raw = cli_phonemize_safe(line) if raw.nil?
+      raw = espeak_ng(line) if raw.nil?
+      raw
+    end
+
+    # Normalise la ligne d'entrée pour words_of ET espeak, afin que lettres et
+    # phones restent cohérents : entités HTML (&nbsp; etc.) et chiffres
+    # (espeak lit « 31 » comme « trente et un », words_of les ignore).
+    # Idempotent : scan_line normalise une fois et passe la ligne nettoyée en
+    # aval ; espeak normalise à nouveau seulement pour rester sûr comme point
+    # d'entrée autonome.
+    def normalize_input(line)
+      return ' ' if titre_romain?(line)
+
+      lu = line.dup
+      Nombres.occurrences(line).reverse_each { |debut, fin, mots| lu[debut..fin] = " #{mots} " }
+      lu.gsub(MASQUE_NORMALISATION, ' ')
+    end
+
+    # Mots d'un vers avec la position de leur 1re lettre dans +line+, dans
+    # l'ordre de words_of(normalize_input(line)) : [[mot, position], …]. Les
+    # mots d'un nombre lu en lettres (Nombres) portent [début, fin] des
+    # chiffres au lieu d'une position.
+    def mots_et_positions(line)
+      mots = []
+      masque(line).downcase.gsub(/['’-]/, ' ').scan(/[a-zà-ÿœ]+/u) { |m| mots << [m, Regexp.last_match.begin(0)] }
+      Nombres.occurrences(line).each do |debut, fin, lettres|
+        words_of(lettres).each { |m| mots << [m, [debut, fin]] }
+      end
+      mots.each_with_index.sort_by { |(_, pos), i| [pos.is_a?(Array) ? pos[0] : pos, i] }.map(&:first)
+    end
+
+    # Ce que normalize_input retire, masqué par AUTANT d'espaces : mêmes
+    # mots, positions du texte d'origine (Accents.tokenize, Graphies).
+    def masque(line)
+      return ' ' * line.length if titre_romain?(line)
+
+      line.gsub(MASQUE_NORMALISATION) { |m| ' ' * m.length }
+    end
+
+    # Ligne réduite à un numéro de section en chiffres romains (II, IV.) :
+    # un titre, sans syllabe (espeak-ng lirait « II » « deux romain »).
+    def titre_romain?(line)
+      line.gsub(MASQUE_NORMALISATION, '').match?(/\A\s*[IVXLC]+\.?\s*\z/)
+    end
+
+    # Réécritures pour espeak-ng SEULEMENT (les mots du vers, eux, ne changent
+    # pas) :
+    # - t euphonique (a-t-il, va-t-elle) : phonemizer_ffi transcrit chaque
+    #   morceau entre tirets à part, et un « t » isolé se lit alors « té »
+    #   (ka-te-il) ; il est collé au pronom : a til ;
+    # - « qu' » familier devant une consonne (qu'ça, qu'les) : seul,
+    #   phonemizer le lit « kw » ; suivi d'une espace, « k » ;
+    # - « -écus » (vécus, survécus, écus) : espeak-ng prononce le s (vekys),
+    #   comme dans focus ou blocus ; réécrit « -écues » (veky, liaison z
+    #   devant voyelle comme tout pluriel). Règle lexicale d'exception : les
+    #   autres participes en -cus/-çus (vaincus, reçus, déçus…) sont déjà lus
+    #   sans s ;
+    # - « -sied(s) » (sied, assied, rassied, messied : seoir, asseoir) :
+    #   espeak-ng lit « sid » ; réécrit « -sié(s) » (sje). Même statut.
+    # Noms anglais lus à la française, selon les lectures corrigées (lot 3) :
+    # Peter -> pi-tɛʁ, LinkedIn -> lin-kə-din (le ə vient de l'aligneur,
+    # e interne compté, 1.1). Règle lexicale d'exception (2.1 e).
+    ANGLAIS = { 'peter' => 'Pitère', 'linkedin' => 'Linnkedine' }.freeze
+    ANGLAIS_LEXICAL = /\b(?:#{ANGLAIS.keys.join('|')})\b/i
+
+    def entree_espeak(line)
+      line.gsub(/-([Tt])-(?=[[:alpha:]])/, ' \\1')
+          .gsub(/\b([Qq]u)['’](?=[^\s'’aeiouyhàâäéèêëîïôöùûüœAEIOUYHÀÂÄÉÈÊËÎÏÔÖÙÛÜŒ])/, '\\1’ ')
+          .gsub(/([éÉ])(c)(us)\b/i, '\\1\\2ues')
+          .gsub(/(?<=si)ed(s?)\b/i, 'é\\1')
+          .gsub(ANGLAIS_LEXICAL) { |m| ANGLAIS.fetch(m.downcase) }
+    end
+
+    # Nombre de bascules d'espeak-ng vers une autre langue que le français
+    # (marqueurs « (en) » ; 0 si le backend ne les donne pas).
+    def language_switches(raw) = raw.to_s.scan(/\((?!fr\))[a-z]{2,3}\)/).size
+
+    # Réécritures d'un vers qu'espeak-ng a lu en partie à l'anglaise, dans
+    # l'ordre où les essayer : « th » (respell_th) ; puis, en plus, sans
+    # apostrophe interne devant h ou consonne — c'est elle qui déclenche la
+    # bascule : « qu' » + h est détaché (qu'hier -> qu' hier, lu k jɛʁ ;
+    # collé, « quhier » se lirait kje), les autres apostrophes sont retirées
+    # (d'aujourd'hui -> d'aujourdhui, grand'mères -> grandmères) — en second
+    # seulement, car l'élision change la lecture (d'Esther). Une élision
+    # devant voyelle garde son apostrophe : sans elle, « c'est » devient
+    # « cest » (sɛst) et « qu'il » « quil ». Règles générales, aucun mot
+    # codé en dur.
+    def relectures(line)
+      th = respell_th(line)
+      sans = th.gsub(/\b(qu)['’](?=h)/i, '\\1’ ')
+               .gsub(/(?<=[[:alpha:]])['’](?=[^\W\d_aeiouyàâäéèêëîïôöùûüœæ])/i, '')
+      [th, sans].uniq - [line]
+    end
+
+    # « th » se lit t en français (Mithridate, éther, Parthe) : réécrit pour
+    # espeak-ng seulement — en fin de mot (s du pluriel compris) « -ther »
+    # en « -tère » (éther, Esther, Luther : r prononcé), « -eth » en « -ète »
+    # (Macbeth, Élisabeth : ɛt), « th » en « te » (Judith -> Judite, luths ->
+    # lutes : t prononcé) ; « t » ailleurs. Les mots du vers, eux, gardent
+    # leur « th » (digramme th -> t de l'aligneur).
+    def respell_th(line)
+      line.gsub(/([Tt])her(?=s?\b)/, '\\1ère').gsub(/eth(?=s?\b)/, 'ète')
+          .gsub(/([Tt])h(?=s?\b)/, '\\1e').gsub(/([Tt])h(?=[[:alpha:]])/, '\\1')
+    end
+  end
+end

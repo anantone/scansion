@@ -12,7 +12,7 @@
 #   classique.rb         Scansion::Classique — détection du régime (:auto), règles du
 #                        vers mesuré (re-scan vers un mètre pair, diérèses, e des -re)
 #   rythme.rb            Scansion::Rythme — caractéristiques rythmiques du vers
-#                        (signature, score de régularité) et tirage accentuel 2.6
+#                        (signature, score de régularité) et tirage accentuel 3.2
 #   accents.rb           Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ)
 #   cli.rb               Scansion.main (ligne de commande, via bin/scansion)
 #   version.rb           Scansion::VERSION
