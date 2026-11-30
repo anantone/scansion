@@ -25,6 +25,7 @@
 
 require_relative 'scansion/version'
 require_relative 'scansion/syllabification'
+require_relative 'scansion/lecture_imposee'
 require_relative 'scansion/classique'
 require_relative 'scansion/rythme'
 require_relative 'scansion/accents'

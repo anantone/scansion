@@ -398,5 +398,57 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
       expect(a.first.accents.last).to eq(9)
       expect(a.first.tokens.find { |t| t.surface == 'pâle' }.then { |t| [t.debut, t.fin] }).to eq([5, 6])
     end
+
+    # une(0) ombre(1-2) rose(3) et(4) pâle(5-6) de(7) vieille(8) dame(9)
+    describe 'avec accents (ˈ) et groupes (|) marqués à la main' do
+      let(:vers) { ['une ombre rose et pâle de vieille dame'] }
+
+      before { allow(Scansion).to receive(:espeak).and_return('ynɔ̃bʁəʁɔzepaldəvjɛjdam') }
+
+      def lire(lecture)
+        described_class.analyser_lignes(vers, mode: :contemporain, transcriptions: { 0 => lecture }).first
+      end
+
+      def resume(analyse) = [Scansion::Rythme.signature(analyse), analyse.accents, analyse.temps.to_a]
+
+      it 'relire la lecture calculée, marques comprises, redonne la même analyse' do
+        calculee = described_class.analyser_lignes(vers, mode: :contemporain).first
+        expect(resume(lire(calculee.notation_temps))).to eq(resume(calculee))
+      end
+
+      it '« | » coupe les groupes, « ˈ » place leurs accents' do
+        a = lire('yn-ˈɔ̃-bʁə |-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam')
+        expect(resume(a)).to eq([[3, 4, 3], [1, 5, 9], [1, 5, 9]])
+        expect(a.notation_temps).to eq('yn-ˈɔ̃-bʁə |-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam')
+      end
+
+      it 'une coupe dans un mot ferme le groupe à la fin du mot' do
+        a = lire('yn-ˈɔ̃ |-bʁə-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam')
+        expect(Scansion::Rythme.signature(a)).to eq([3, 4, 3])
+      end
+
+      it 'sans « | », le vers marqué est un seul groupe' do
+        expect(resume(lire('yn-ɔ̃-bʁə-ʁɔz-e-pa-lə-də-vjɛj-ˈdam'))).to eq([[10], [9], [9]])
+      end
+
+      it 'un « ˈ » de plus dans un groupe est un temps, pas un second accent de groupe' do
+        expect(resume(lire('yn-ˈɔ̃-bʁə-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam'))).to eq([[7, 3], [5, 9], [1, 5, 9]])
+      end
+    end
+  end
+
+  describe 'Scansion.marques_lecture' do
+    it 'relève les syllabes accentuées et les coupes de groupe' do
+      expect(Scansion.marques_lecture('mɔ̃-nɑ̃-ˈfɑ̃ |-ma-ˈsœʁ')).to eq(accents: [2, 4], coupes: [2])
+      expect(Scansion.marques_lecture('la-ˈmɛ / mə-ˈma')).to eq(accents: [1, 3], coupes: [1])
+    end
+
+    it 'vaut nil sans marque (groupes et accents calculés)' do
+      expect(Scansion.marques_lecture('mɔ̃-nɑ̃-fɑ̃-ma-sœʁ')).to be_nil
+    end
+
+    it 'ignore une coupe en fin de vers' do
+      expect(Scansion.marques_lecture('ma-ˈsœʁ |')).to eq(accents: [1], coupes: [])
+    end
   end
 end

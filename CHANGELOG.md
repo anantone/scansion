@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 4.1.0 - 2026-11-30
+
+### Lecture imposée : accents et groupes à la main
+
+- `Accents.analyser_lignes(..., transcriptions:)` respecte désormais les marques de la lecture imposée, dans la notation de `Analyse#notation_temps` : « | » (ou « / ») coupe les groupes rythmiques, « ˈ » place l'accent de chaque groupe (la dernière syllabe marquée qu'il couvre) ; un « ˈ » de plus dans un groupe est un temps. Dès qu'une lecture porte une marque, ses « | » décrivent tous les groupes (sans « | », un seul groupe). Une coupe qui tombe dans un mot ferme le groupe à la fin du mot. Sans aucune marque, groupes et accents sont calculés comme avant.
+- Nouvelle `Scansion.marques_lecture(lecture)` -> `{ accents:, coupes: }` (ou `nil`).
+- Quand la lecture imposée a les mêmes syllabes que la lecture calculée (seuls les accents ou les groupes changent), l'analyse garde l'alignement calculé des mots et des lettres (`Analyse#graphies`), au lieu de le reconstituer par l'IPA. Relire `notation_temps` redonne la même analyse sur 99,6 % de 1 481 vers des corpus (les écarts : lignes qui ne sont pas des vers).
+- Rien ne change pour une analyse sans lecture imposée : sorties des corpus et calibrations identiques.
+
 ## 4.0.0 - 2026-11-30
 
 Les numéros de règle renvoient à `docs/scansion_rules.txt`, renuméroté dans cette version ; les entrées des versions précédentes emploient l'ancienne numérotation.

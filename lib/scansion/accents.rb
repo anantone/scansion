@@ -272,8 +272,10 @@ module Scansion
       # @param lines [Array<String>] les vers
       # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
       # @param transcriptions [Hash{Integer => String}] lectures imposées :
-      #   indice du vers -> syllabes séparées par « - » (« ˈ », « | » et espaces
-      #   ignorés) ; groupes et accents en sont recalculés, sans tirage
+      #   indice du vers -> syllabes séparées par « - » ; sans tirage. Si la
+      #   lecture porte des marques (Scansion.marques_lecture), « | » coupe
+      #   les groupes et « ˈ » place leurs accents (les autres ˈ sont des
+      #   temps) ; sans marques, groupes et accents en sont recalculés
       # @return [Array<Scansion::Accents::Analyse>]
       def analyser_lignes(lines, mode: :auto, registre: :soutenu, transcriptions: {})
         cache = {}
@@ -294,12 +296,20 @@ module Scansion
           cible = top if n >= 2 && n * 2 >= counts.size && (6..12).cover?(top) && top.even?
         end
         results.zip(lines).each_with_index.map do |(res, text), i|
+          marques = nil
+          # règle 3.2 (Scansion::Rythme) : tirage accentuel, mode contemporain
+          calcule = tirage ? Scansion::Rythme.attraction_accent(text, res, cache: cache, target: cible) : res
           if transcriptions[i]
-            res = Scansion.resultat_impose(text, transcriptions[i])
-          elsif tirage # règle 3.2 (Scansion::Rythme) : tirage accentuel, mode contemporain
-            res = Scansion::Rythme.attraction_accent(text, res, cache: cache, target: cible)
+            impose = Scansion.resultat_impose(text, transcriptions[i])
+            marques = Scansion.marques_lecture(transcriptions[i])
+            # mêmes syllabes que la lecture calculée (seuls les accents ou les
+            # groupes changent) : on garde son alignement exact des mots et
+            # des lettres, que la lecture imposée ne retrouve que par l'IPA
+            res = impose.phones == calcule.phones ? calcule : impose
+          else
+            res = calcule
           end
-          analyser_resultat(res, text, contemporain: contemporain)
+          analyser_resultat(res, text, contemporain: contemporain, marques: marques)
         end
       end
 
@@ -580,7 +590,9 @@ module Scansion
       # @param contemporain [Boolean] applique les règles de groupement du
       #   vers contemporain (voir frontiere_avant?)
       # @return [Scansion::Accents::Analyse]
-      def analyser_resultat(res, text, contemporain: false)
+      # @param marques [Hash, nil] marques d'une lecture imposée
+      #   (Scansion.marques_lecture) : groupes et accents voulus à la main
+      def analyser_resultat(res, text, contemporain: false, marques: nil)
         warns = []
         warns << "scansion n'a pas pu aligner (res.aligne faux)" if res.respond_to?(:aligne) && !res.aligne
 
@@ -604,19 +616,69 @@ module Scansion
         # césure 6//6, 4//4 : notion du vers classique seulement
         groups = couper_cesure(groups, syls) unless contemporain
         groups = fusionner_groupes_fonctionnels(groups)
+        # lecture marquée : ses « | » décrivent TOUS les groupes (sans « | »,
+        # un seul groupe : effacer une coupe fusionne les deux groupes)
+        groups = regrouper(tokens, marques[:coupes]) if marques
         groups.each { |g| g.accent = placer_accent(g, syls) }
+        imposer_accents(groups, marques[:accents]) if marques
         wacc = accents_mots(tokens, syls, indice_cesure(syls.size))
+        temps = temps(tokens, syls, groups, wacc)
+        temps = (temps | marques[:accents].select { |i| i < syls.size }).sort if marques
 
         analysis = Analyse.new(texte: text, syllabes: syls, tokens: tokens,
                                groupes: groups, accents_mots: wacc, avertissements: warns,
                                graphies: graphies_de(res, text, syls),
-                               temps: temps(tokens, syls, groups, wacc),
+                               temps: temps,
                                regime: contemporain ? :contemporain : :classique)
         analysis.avertissements.concat(valider(analysis))
         analysis
       end
 
       private
+
+      # Groupes d'une lecture imposée, coupés après les syllabes +coupes+ : un
+      # groupe se ferme à la fin du mot qui contient la coupe (une coupe ne
+      # tombe pas dans un mot) ; la ponctuation qui suit le mot reste avec
+      # lui. Les frontières voulues à la main sont dures.
+      # @param tokens [Array<Token>]
+      # @param coupes [Array<Integer>] indices de syllabes
+      # @return [Array<Groupe>]
+      def regrouper(tokens, coupes)
+        groups = []
+        current = []
+        restantes = coupes.sort
+        fermer = false
+        tokens.each do |t|
+          if fermer && t.nature == :mot && current.any?
+            groups << Groupe.new(current, nil, true, FORCE_PONCTUATION)
+            current = []
+            fermer = false
+          end
+          current << t
+          next unless t.nature == :mot && t.fin
+
+          coupees = restantes.take_while { |c| c <= t.fin }
+          next if coupees.empty?
+
+          restantes -= coupees
+          fermer = true
+        end
+        groups << Groupe.new(current, nil) unless current.empty?
+        groups
+      end
+
+      # Accent de chaque groupe : la dernière syllabe marquée ˈ qu'il couvre,
+      # s'il y en a une (sinon l'accent calculé reste).
+      def imposer_accents(groups, accents)
+        groups.each do |g|
+          lo = g.tokens.map(&:debut).compact.min
+          hi = g.tokens.map(&:fin).compact.max
+          next if lo.nil? || hi.nil?
+
+          marque = accents.select { |i| i.between?(lo, hi) }.max
+          g.accent = marque if marque
+        end
+      end
 
       # Resultat#graphies, si elles portent bien sur +text+ et retombent sur les
       # mêmes syllabes que +syls+ (sinon nil).
