@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Règles d'alignement lettres/phones ajoutées à Scansion::Aligner (incluses
+# Règles d'alignement lettres/phones ajoutées à Scansion::Aligneur (incluses
 # dans le Struct) : lettres muettes, consonnes redoublées devant le même son,
 # « sch », voyelle après un glide y/ï/i, synérèse d'un i lu voyelle,
 # e interne muet devant une voyelle. Même contrat que les règles de
@@ -11,7 +11,7 @@ module Scansion
   L_FINAL_MUET = %w[outil outils fusil fusils gentil gentils sourcil sourcils persil chenil chenils
                     nombril nombrils baril barils fournil grésil coutil].freeze
 
-  # Règles de Scansion::Aligner rangées à part (voir l'en-tête du fichier).
+  # Règles de Scansion::Aligneur rangées à part (voir l'en-tête du fichier).
   module ReglesAlignement
     # terminaison muette : le segment unique est le phone initial du mot
     # suivant (noms célestes -> nɔ̃selɛst, est son -> ɛsɔ̃, nœud de ->
@@ -19,16 +19,16 @@ module Scansion
     # phone (cher raison -> ʁʁɛz), chaque mot prend le sien.
     # (le mot élidé c' commence par s : citoyens, c'est -> si-twa-jɛ̃-sɛ ;
     # mais Brest, c'est garde son « st », qu'espeak-ng prononce)
-    def consonant_tail_before_next_onset(head)
-      return unless next_word
+    def consonne_finale_avant_attaque_suivante(head)
+      return unless mot_suivant
 
-      onset = if next_word == 'c'
-                's' unless segs[cursor + 1].to_s[0] == Scansion.expected_consonant(word[i + 1].to_s, word[i + 2].to_s)
+      onset = if mot_suivant == 'c'
+                's' unless segs[curseur + 1].to_s[0] == Scansion.consonne_attendue(mot[i + 1].to_s, mot[i + 2].to_s)
               else
-                Scansion.expected_consonant(next_word[0].to_s, next_word[1].to_s)
+                Scansion.consonne_attendue(mot_suivant[0].to_s, mot_suivant[1].to_s)
               end
-      return unless Scansion.silent_tail_from?(word, i) && onset == head[0] &&
-                    !(segs[cursor + 1] && segs[cursor + 1][0] == head[0])
+      return unless Scansion.finale_muette_depuis?(mot, i) && onset == head[0] &&
+                    !(segs[curseur + 1] && segs[curseur + 1][0] == head[0])
 
       self.i = n
       true
@@ -42,15 +42,15 @@ module Scansion
     # (pas quand la fin de mot porte une voyelle prononcée : devenu norme,
     # ni pour -ment quand espeak-ng a lu ɑ̃ puis l'attaque du mot suivant :
     # mouvement mon -> muv-mɑ̃-mɔ̃)
-    def consonant_nasal_onset_of_next(ch, head, exp)
-      tail = word[(i + 1)..].to_s
-      return unless next_word && next_word[0] == ch && head[0] == exp &&
-                    ch.match?(/[nm]/) && i.positive? && word[i - 1].match?(LETTRE_VOYELLE) &&
+    def consonne_nasale_attaque_suivante(ch, head, exp)
+      tail = mot[(i + 1)..].to_s
+      return unless mot_suivant && mot_suivant[0] == ch && head[0] == exp &&
+                    ch.match?(/[nm]/) && i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) &&
                     tail.match?(FINALES_MUETTES) &&
-                    segs[cursor + 1] && segs[cursor + 1][0].match?(PHONEME_VOYELLE) &&
+                    segs[curseur + 1] && segs[curseur + 1][0].match?(PHONEME_VOYELLE) &&
                     (!tail.match?(LETTRE_VOYELLE) || tail.match?(/\Aents?\z/)) &&
-                    !(tail.match?(/\Aents?\z/) && segs[cursor + 1].start_with?('ɑ̃') &&
-                      segs[cursor + 2].to_s[0] == head[0])
+                    !(tail.match?(/\Aents?\z/) && segs[curseur + 1].start_with?('ɑ̃') &&
+                      segs[curseur + 2].to_s[0] == head[0])
 
       self.i = n
       true
@@ -60,11 +60,11 @@ module Scansion
     #  - c devant q (acquis -> aki)
     #  - c après x devant e/i/y : le s est déjà dans x -> ks (excès -> ɛksɛ)
     #  - s/x de lesquels, desquels, auxquels, mesdames (le-kɛl, me-dam)
-    def consonant_silent_letter(ch, head)
-      silent = (ch == 'c' && word[i + 1] == 'q' && head[0] == 'k') ||
-               (ch == 'c' && i.positive? && word[i - 1] == 'x' &&
-                VOYELLES_ADOUCISSANTES.include?(word[i + 1].to_s) && head[0] != 's') ||
-               (i == 2 && word.match?(/\A(?:[ldm]es|aux)[qd]/) && %w[s x].include?(ch) &&
+    def consonne_lettre_muette(ch, head)
+      silent = (ch == 'c' && mot[i + 1] == 'q' && head[0] == 'k') ||
+               (ch == 'c' && i.positive? && mot[i - 1] == 'x' &&
+                VOYELLES_ADOUCISSANTES.include?(mot[i + 1].to_s) && head[0] != 's') ||
+               (i == 2 && mot.match?(/\A(?:[ldm]es|aux)[qd]/) && %w[s x].include?(ch) &&
                 !%w[s z].include?(head[0]))
       return unless silent
 
@@ -76,24 +76,24 @@ module Scansion
     # celle) devant un mot qui commence par le même son : le phone en tête
     # est l'attaque du mot suivant (telle la -> tɛl-la, feuillette-t-il ->
     # fœ-jɛt-til), pas un écho de la consonne déjà émise.
-    def consonant_double_before_same_onset(ch, head)
-      return unless i.positive? && word[i - 1] == ch && out.last && out.last[0] == head &&
-                    next_word && word[(i + 1)..].to_s.match?(/\A(?:es?|ent)?\z/) &&
-                    Scansion.expected_consonant(next_word[0].to_s, next_word[1].to_s) == head[0]
+    def consonne_double_avant_meme_attaque(ch, head)
+      return unless i.positive? && mot[i - 1] == ch && sortie.last && sortie.last[0] == head &&
+                    mot_suivant && mot[(i + 1)..].to_s.match?(/\A(?:es?|ent)?\z/) &&
+                    Scansion.consonne_attendue(mot_suivant[0].to_s, mot_suivant[1].to_s) == head[0]
 
       self.i += 1
-      self.prev_cons = ch
+      self.cons_prec = ch
       true
     end
 
     # « sch » -> ʃ (Eschyle, Porsche)
-    def consonant_sch(ch, head)
-      return unless ch == 's' && word[i + 1, 2] == 'ch' && head[0] == 'ʃ'
+    def consonne_sch(ch, head)
+      return unless ch == 's' && mot[i + 1, 2] == 'ch' && head[0] == 'ʃ'
 
-      out << [head, false]
-      self.cursor += 1
+      sortie << [head, false]
+      self.curseur += 1
       self.i += 3
-      self.prev_cons = 'ch'
+      self.cons_prec = 'ch'
       true
     end
 
@@ -101,28 +101,28 @@ module Scansion
     # précédente (Loyola, païen, essuya, déployée, alleluia) : cette voyelle
     # prend le glide ET le segment voyelle qui le suit, sinon ce dernier
     # reste en fin de mot.
-    def vowel_after_y_glide(head)
-      return unless i.positive? && %w[y ï i].include?(word[i - 1]) && head == 'j' &&
-                    segs[cursor + 1] && segs[cursor + 1][0].match?(PHONEME_VOYELLE) &&
-                    !(i + 1 == n && next_vowel_initial)
+    def voyelle_apres_glide_y(head)
+      return unless i.positive? && %w[y ï i].include?(mot[i - 1]) && head == 'j' &&
+                    segs[curseur + 1] && segs[curseur + 1][0].match?(PHONEME_VOYELLE) &&
+                    !(i + 1 == n && suivant_vocalique)
 
-      out << [head, false]
-      self.cursor += 1
+      sortie << [head, false]
+      self.curseur += 1
       # une suite fondue avec la voyelle initiale du mot suivant (voyant un
       # -> « ɑ̃œ̃ ») : ne prendre que la première voyelle
-      units = segs[cursor].scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/o)
-      if next_vowel_initial && units.size > 1
-        out << [units.first, false]
-        segs[cursor] = segs[cursor][units.first.length..]
-        self.run_split = true
+      units = segs[curseur].scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/o)
+      if suivant_vocalique && units.size > 1
+        sortie << [units.first, false]
+        segs[curseur] = segs[curseur][units.first.length..]
+        self.coupe_serie = true
       else
-        out << [segs[cursor], false]
-        self.cursor += 1
+        sortie << [segs[curseur], false]
+        self.curseur += 1
       end
-      self.prev_cons = nil
-      self.prev_vowel_phone = true
+      self.cons_prec = nil
+      self.voyelle_prec = true
       # digramme (joyeux : eu -> ø) : les deux lettres
-      absorb_closing_nasal(DIGRAPHE_UN_PHONEME.key?(word[i, 2]) ? 2 : 1, false)
+      absorber_nasale_fermante(DIGRAPHE_UN_PHONEME.key?(mot[i, 2]) ? 2 : 1, false)
       true
     end
 
@@ -131,20 +131,20 @@ module Scansion
     # voyelle (rien, riant, rieur en tête de phrase -> « iɛ̃ », « iɑ̃ »,
     # alors qu'il lit ʁjɛ̃ ailleurs, comme bjɛ̃, ljɛ̃, sjɛ̃). Après
     # consonne + l/r (prier, client, oublier), la diérèse reste : i voyelle.
-    def vowel_i_synerese(ch, head)
-      return unless !dierese_on? && ch == 'i' && i.positive? &&
-                    Scansion.vowel_letter?(word[i + 1]) && !Scansion.vowel_letter?(word[i - 1]) &&
+    def voyelle_i_synerese(ch, head)
+      return unless !dierese_active? && ch == 'i' && i.positive? &&
+                    Scansion.lettre_voyelle?(mot[i + 1]) && !Scansion.lettre_voyelle?(mot[i - 1]) &&
                     # la voyelle suivante est écrite dans le mot, pas une queue
                     # muette (choisie au : « io » = i + o du mot suivant)
-                    !Scansion.e_muet_tail?(word, i + 1) && !Scansion.ent_tail?(word, i + 1) &&
-                    !(%w[l r].include?(word[i - 1]) && i >= 2 && !Scansion.vowel_letter?(word[i - 2])) &&
+                    !Scansion.finale_e_muet?(mot, i + 1) && !Scansion.finale_ent?(mot, i + 1) &&
+                    !(%w[l r].include?(mot[i - 1]) && i >= 2 && !Scansion.lettre_voyelle?(mot[i - 2])) &&
                     head.match?(/\Ai#{PHONEME_VOYELLE.source}/o)
 
-      out << ['j', false]
-      segs[cursor] = head[1..]
+      sortie << ['j', false]
+      segs[curseur] = head[1..]
       self.i += 1
-      self.prev_cons = nil
-      self.prev_vowel_phone = false
+      self.cons_prec = nil
+      self.voyelle_prec = false
       true
     end
 
@@ -157,33 +157,67 @@ module Scansion
     # druide -> dʁy-id : règle lexicale, aucun critère ne les sépare de
     # bruit) ; un e muet final ou -ent (crue, ils concluent) n'a pas de
     # voyelle dans la sortie d'espeak-ng, la suite « y » seule n'est pas scindée.
-    def vowel_u_after_liquid_cluster(ch, head)
-      return unless ch == 'u' && i >= 2 && %w[l r].include?(word[i - 1]) &&
-                    !Scansion.vowel_letter?(word[i - 2]) &&
-                    Scansion.vowel_letter?(word[i + 1]) &&
-                    (!%w[i y ï].include?(word[i + 1]) || word.match?(UI_VOYELLE)) &&
+    def voyelle_u_apres_groupe_liquide(ch, head)
+      return unless ch == 'u' && i >= 2 && %w[l r].include?(mot[i - 1]) &&
+                    !Scansion.lettre_voyelle?(mot[i - 2]) &&
+                    Scansion.lettre_voyelle?(mot[i + 1]) &&
+                    (!%w[i y ï].include?(mot[i + 1]) || mot.match?(UI_VOYELLE)) &&
                     head.match?(/\Ay#{PHONEME_VOYELLE.source}/o)
 
-      out << ['y', false]
-      segs[cursor] = head[1..]
+      sortie << ['y', false]
+      segs[curseur] = head[1..]
       self.i += 1
-      self.prev_cons = nil
-      self.prev_vowel_phone = true
+      self.cons_prec = nil
+      self.voyelle_prec = true
       true
     end
 
     # « ay » suivi d'un i dans la suite d'espeak-ng n'est pas un écho du
     # digramme : pays, paysan, paysage -> pe-i (le y se prononce i après la
     # voyelle) ; le a prend ɛ, le y prend ce i (règle 2.7 f)
-    def ay_vowel_i?(rest) = word[i, 2] == 'ay' && rest == 'i'
+    def ay_voyelle_i?(rest) = mot[i, 2] == 'ay' && rest == 'i'
 
     # e interne devant une lettre voyelle, face à une tête consonne ou glide :
     # muet, il ne fait qu’écrire la voyelle qui suit (asseoir -> a-swaʁ,
     # surseoir -> syʁ-swaʁ ; et non a-sə-waʁ)
-    def e_before_vowel_letter(head)
-      return unless Scansion.vowel_letter?(word[i + 1]) && !head[0].match?(PHONEME_VOYELLE)
+    def e_avant_lettre_voyelle(head)
+      return unless Scansion.lettre_voyelle?(mot[i + 1]) && !head[0].match?(PHONEME_VOYELLE)
 
-      silent_e
+      e_muet
+    end
+
+    # « ou » devant un e muet (jouent, louerait, échouera) qu'espeak-ng rend
+    # par un glide « w » sans voyelle après lui (ils jouent -> ilʒw, louerait
+    # -> lwʁɛ) : le « ou » est la voyelle u (ʒu, lu-ʁɛ).
+    def voyelle_ou_sans_noyau(ch, head)
+      suivant = segs[curseur + 1].to_s
+      return unless ch == 'o' && mot[i + 1] == 'u' && head == 'w' && mot[i + 2] == 'e' &&
+                    (suivant == SCHWA || !suivant[0].to_s.match?(PHONEME_VOYELLE))
+
+      sortie << ['u', false]
+      self.curseur += 1
+      self.i += 2
+      self.voyelle_prec = true
+      true
+    end
+
+    # e interne après une lettre voyelle, devant une consonne puis une autre
+    # voyelle du mot (dévouement, crierai, paiement, louerait -> de-vu-mɑ̃,
+    # kʁi-ʁe, pɛ-mɑ̃, lu-ʁɛ) : muet, dans les deux modes (en vers classique
+    # non plus, il ne compte pas) ; pas le e de -er/-ez/-et (appuyer, jouet).
+    # Pas après « gu »/« qu » (le u y est muet : fatiguera), ni pour un e
+    # final (-e, -es, -ent : voir e_final_apres_voyelle) ; seulement quand
+    # espeak-ng n'en a pas fait une voyelle (tête consonne ; après « u », un
+    # schwa seul est retiré : dénuement -> denyəmɑ̃ -> de-ny-mɑ̃ ; ailleurs le
+    # schwa d'espeak reste : Gnossienne -> ɲɔ-sjən).
+    def e_interne_apres_voyelle(head)
+      return unless i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) && !mot[i - 2, 2].to_s.match?(/[gq]u/) &&
+                    !Scansion.finale_e_muet?(mot, i) && !Scansion.finale_ent?(mot, i) &&
+                    ((head == SCHWA && mot[i - 1] == 'u') || !head[0].match?(PHONEME_VOYELLE)) &&
+                    mot[(i + 1)..].to_s.match?(/\A[^aeiouyàâäéèêëîïôöùûüœ]+[aeiouyàâäéèêëîïôöùûüœ]/)
+
+      self.curseur += 1 if head == SCHWA
+      e_muet
     end
   end
 end

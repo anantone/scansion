@@ -21,13 +21,13 @@ Plan :
 
 0. RÉGIMES (mode:) ET DÉTECTION AUTOMATIQUE (:auto)
 ----------------------------------------------------
-Tous les points d'entrée (process_line, process_lines, Accents.analyze_line(s),
+Tous les points d'entrée (traiter_ligne, traiter_lignes, Accents.analyser_ligne(s),
 CLI) prennent `mode: :auto | :classique | :contemporain` :
 - :auto (DÉFAUT) — le régime est détecté UNE FOIS pour tout le texte
-  (Scansion.detect_mode / Classique.detect_mode, sur une 1re passe au comptage
+  (Scansion.detecter_mode / Classique.detecter_mode, sur une 1re passe au comptage
   classique : e muet compté, y compris devant une pause) : :classique si >= 70 % des vers tombent sur un mètre pair
   [6, 8, 10, 12] ET si >= 70 % des vers (à partir de 4 vers) participent à une
-  rime STRICTE de fin de vers (Classique.rhyme_key : voyelle de la dernière
+  rime STRICTE de fin de vers (Classique.cle_rime : voyelle de la dernière
   syllabe jusqu'à la fin, nasales aplaties, m/n final ignoré) ; :contemporain
   sinon (comptes impairs, irrégularité, absence de rimes). Jamais de décision
   ligne à ligne : en poésie contemporaine, la diérèse ne peut pas être déduite
@@ -45,22 +45,27 @@ Groupes (3.3), accents et temps (3.5) valent dans les deux régimes.
 1. COMPTAGE : E MUET, DIÉRÈSE, LIAISONS
 ---------------------------------------
 Les règles 1.1 à 1.10 disent quand un e muet restauré par l'alignement est
-COMPTÉ (prononcé) ; prédicat central : drop_final_schwa? (élagage) et
-final_e_pronounced?.
+COMPTÉ (prononcé) ; prédicat central : retirer_schwa_final? (élagage) et
+e_final_prononce?.
 
 1.1  E muet INTERNE : compté devant une consonne.
      « redemande encore » -> ʁdəmɑ̃dɑ̃kɔʁ (le e de re-de-man-de restauré).
-     Un e interne après une voyelle, devant une consonne, est compté aussi en
-     classique (« alouettes » -> a-lu-ɛ-tə, avec la diérèse 1.12) ; en
-     contemporain, « ou » + e est un glide suivi de ɛ (2.8) : a-lwɛt.
+     SAUF après une lettre voyelle, devant une consonne puis une autre
+     voyelle du mot : muet dans les deux modes (dévouement -> de-vu-mɑ̃,
+     crierai -> kʁi-ʁe, paiement -> pɛ-mɑ̃, reniement -> ʁə-ni-mɑ̃, louerait
+     -> lu-ʁɛ, s'essaiera -> se-sɛ-ʁa ; Racine, Hugo : l'alexandrin retombe
+     sur 12). Pas le e de -er/-ez/-et (appuyer, jouet), ni après gu/qu
+     (fatiguera -> fa-ti-gə-ʁa) ; un schwa écrit par espeak-ng n'est retiré
+     qu'après « u » (dénuement -> de-ny-mɑ̃). Le e de « alouettes » est un ɛ
+     plein, pas un e muet (a-lu-ɛ-tə avec la diérèse 1.12 ou 1.2 b).
 
 1.2  E muet FINAL devant un mot à initiale consonantique :
      a) mode classique : compté — « table ronde » -> ta-blə-ʁɔ̃d (3) ; aussi
         devant un s muet de pluriel : « tables blanches » -> ta-blə-blɑ̃ʃ (3).
      b) mode contemporain, RÈGLE DU E CADUC (e_caduc.rb, Scansion::ECaduc,
-        appliquée par process_line ; tirée des lots corrigés 1 à 3, 72 %
+        appliquée par traiter_ligne ; tirée des lots corrigés 1 à 3, 72 %
         d'accord sur les sites d'e, provisoire). Elle part de la LECTURE DE
-        BASE (scan_line), qui ne compte le e final que dans les cas de 1.7 b
+        BASE (scander_ligne), qui ne compte le e final que dans les cas de 1.7 b
         (-Cre, -rre, labiale) et devant un h aspiré (1.8), et y AJOUTE les e
         qu'elle juge comptés. Le e final d'un mot (-e, -es, -ex) :
         - devant une pause ou en fin de vers : non compté ;
@@ -76,19 +81,38 @@ final_e_pronounced?.
         - jamais devant le t euphonique (aime-t-il, 1.10), ni après un
           marqueur d'oralité (« c'est une » -> sɛ-tyn).
         Diérèse : seulement « u » + a/e interne après consonne (actuel ->
-        ak-ty-ɛl, perpétuelle, suave -> sy-av, puant -> py-ɑ̃) ; pas les
-        diérèses classiques (nuée, majestueux, ruas restent à 1).
+        ak-ty-ɛl, perpétuelle, suave -> sy-av, puant -> py-ɑ̃), et « ou » +
+        é/è/ê ou + e qui sonne après consonne (jouer -> ʒu-e, voué -> vu-e,
+        jouet -> ʒu-ɛ, alouettes -> a-lu-ɛ-tə) ; « ou » + i seulement après
+        consonne + liquide (éblouissement -> e-blu-i-sə-mɑ̃ ; jouis -> ʒwi,
+        enfouir -> ɑ̃-fwiʁ). Jamais devant un e muet (louerait, jouent), ni
+        devant a (couardise -> kwaʁ-diz), ni en tête de mot (ouest, oui) ;
+        pas les diérèses classiques (nuée, majestueux, ruas restent à 1).
         Le e INTERNE reste compté (1.1), y compris dans les -ement
-        (battement -> ba-tə-mɑ̃).
+        (battement -> ba-tə-mɑ̃), sauf après une voyelle (dévouement).
+     c) REGISTRE PARLÉ (registre: :parle, en option ; :soutenu par défaut) :
+        pour un poème contemporain au ton de la conversation, les e caducs
+        tombent davantage — e interne entre une voyelle + une consonne et une
+        consonne + voyelle du même mot (samedi -> sam-di, parfaitement ->
+        paʁ-fɛt-mɑ̃, boulevard -> bul-vaʁ ; pas en début de mot : redémarre) ;
+        e final compté seulement devant 3 consonnes, une attaque consonne +
+        liquide comptant pour une (« n'aime plus » -> nɛm-ply, « une
+        tradition » -> yn-tʁa) ou devant une géminée ; ni devant 2
+        consonnes (labiale comprise : « mère bureau » -> mɛʁ-by), ni avec
+        liaison devant une voyelle (« rennes et » -> ʁɛn-ze). Pas de tirage
+        vers le mètre (3.1, 3.2). Sur le lot 4 corrigé, le registre ne
+        prédit pas bien vos e (même nombre de comptes justes qu'en soutenu
+        sur les poèmes étiquetés parlés : vous gardez des e qu'il fait
+        tomber) ; il ne vaut que pour un poème qui en a vraiment le ton.
      E STABLE : le « e fixe » des monosyllabes grammaticaux (le, de, me, te,
-     se, que, ne, je, ce — SCHWA_STABLE, stable_schwa?) n'est jamais élidé
+     se, que, ne, je, ce — SCHWA_STABLE, schwa_stable?) n'est jamais élidé
      devant une consonne, même en contemporain : « derrière la tête le passé
      jouit » -> dɛ-ʁjɛʁ-la-tɛt-lə-pa-se-ʒwi (8, jamais lpa-se). Ils ne
      s'élident que devant une voyelle (« l'ami », « qu'amer »).
 
 1.3  E muet FINAL devant un mot à initiale vocalique (voyelle ou h muet) :
      élidé. « table orange » -> tablɔʁɑ̃ʒ ; « la table amie » -> la-tabl-a-mi.
-     PLURIELS en -es/-ex après consonne (plural_mute_e?) : le s fait liaison
+     PLURIELS en -es/-ex après consonne (pluriel_e_muet?) : le s fait liaison
      et le e est compté, dans les deux régimes (en contemporain par la règle
      1.2 b) : « nouvelles amours » -> nu-vɛ-lə-za-muʁ, « jambes ouvertes »
      -> ʒɑ̃-bə-zu-vɛʁt. Après une voyelle, le e n'est jamais compté, même en
@@ -103,7 +127,7 @@ final_e_pronounced?.
 
 1.4  E muet en fin de vers : non compté. « la table » -> la-tabl (2).
 
-1.5  E muet devant une PAUSE graphique (, ; : ! ? … —), collée au mot ou
+1.5  E muet devant une PAUSE graphique (, ; : ! ? … — –, ou - entre espaces), collée au mot ou
      précédée d'une espace (typographie française : « hélas ! », « Sire ; ») :
      a) mode classique : la pause ne change rien — le e se compte devant
         une consonne et s'élide devant une voyelle, comme sans pause
@@ -128,8 +152,8 @@ final_e_pronounced?.
      (« langues anciennes »). Ni dans -uent, -ient (1.10). Ni devant un h
      aspiré (1.8 : « vie hors » -> vi-ɔʁ).
 
-1.7  E FINAL des mots en -re (cluster_re_pronounced?, re_e_kept_before?,
-     cr_mute_final_e?).
+1.7  E FINAL des mots en -re (re_prononce?, re_e_garde_devant?,
+     cr_e_final_muet?).
      a) Mode classique : compté devant une consonne (et devant une pause,
         1.5 a) comme tout e final (1.2), -Cre (notre -> no-tʁə, spectre ->
         spɛk-tʁə, sombre -> sɔ̃-bʁə) comme voyelle + re (mère -> mè-re,
@@ -153,7 +177,7 @@ final_e_pronounced?.
           vag-nyi) ;
         - par un h aspiré (1.8 : « sombre héros » -> sɔ̃-bʁə-e-ʁo).
         Ces exceptions ne valent jamais devant une pause (1.5).
-     c) EXCEPTIONS_E_PRONONCE (cr_e_pronounced?, pluriels en -s/-x) : guerre
+     c) EXCEPTIONS_E_PRONONCE (cr_e_prononce?, pluriels en -s/-x) : guerre
         et tonnerre gardent leur e devant une consonne et une pause, aussi en
         contemporain (« La guerre s’est dressée » -> la-gɛ-ʁə-sɛ-…).
      d) Les mots en -le (« le peuple sait ») ne sont pas concernés : en
@@ -199,7 +223,7 @@ final_e_pronounced?.
      - pas de schwa ajouté quand le -ent est déjà prononcé nasal (« violent
        héros » -> vjo-lɑ̃-e-ʁo).
      -ent LU ɑ̃ (3e personne du pluriel prononcée à l'ancienne) : seulement en
-     re-scan ciblé mot à mot (ent_words, 3.4) — t’arrivent -> ta-ʁi-vɑ̃,
+     re-scan ciblé mot à mot (mots_ent, 3.4) — t’arrivent -> ta-ʁi-vɑ̃,
      surgissent -> syʁ-ʒi-sɑ̃, marquent -> maʁ-kɑ̃ (sans t de liaison) ; jamais
      en passe globale, ni devant une nasale déjà prononcée (moment ->
      mɔ-mɑ̃).
@@ -210,10 +234,10 @@ final_e_pronounced?.
      (« aime-t-il » -> ɛm-til).
 
 1.11 Y-GLIDE : « y » suivi d’une voyelle est le glide /j/, une CONSONNE :
-     vowel_initial? -> false (pas d’élision : « peintre Yosen » -> pɛ̃-tʁə) ;
-     mais liaison_initial? -> true (« les yeux » -> le-zjø, « mes yeux » ->
+     initiale_vocalique? -> false (pas d’élision : « peintre Yosen » -> pɛ̃-tʁə) ;
+     mais liaison_initiale? -> true (« les yeux » -> le-zjø, « mes yeux » ->
      me-zjø ; la consonne de liaison est l'attaque, avec le glide). Voir
-     y_glide?, liaison_initial?. « des yachts » -> de-jɔts : pas de liaison,
+     glide_y?, liaison_initiale?. « des yachts » -> de-jɔts : pas de liaison,
      comme dans la prononciation courante (espeak-ng n'en fait pas).
      b) le PRONOM « y » devant un mot à initiale vocalique, sans pause, est
         lui-même le glide /j/ en mode contemporain : « il y a » -> il-ja (2),
@@ -234,12 +258,14 @@ final_e_pronounced?.
        jou-er ; « les alouettes lestes qui mélangent » ->
        le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ, 10) — sauf en tête de mot (ouest, 1)
        et dans la famille de « fouet » (fouetté -> fwɛ-te) ;
-     - en re-scan CIBLÉ (dierese_words) seulement : « u+a/e/ê » interne
+     - en re-scan CIBLÉ (mots_dierese) seulement : « u+a/e/ê » interne
        (suaves -> sy-a-ves, mortuaires -> mor-ty-aires, actuel -> ak-ty-ɛl)
        et « ou+i » (épanoui -> é-pa-nou-i).
      Le « u » scindé se lit /y/ (nuée -> ny-e) ; « ou » scindé, /u/
-     (dénoué -> de-nu-e). Le /y/ restauré est un noyau même devant une
-     voyelle (noyaux forcés de mark_syllables / count_syllables).
+     (dénoué -> de-nu-e). Dans les deux modes, un « ou » devant -e/-es/-ent
+     muet qu'espeak-ng rend par un glide seul (ils jouent -> ilʒw) est la
+     voyelle u (il-ʒu). Le /y/ restauré est un noyau même devant une
+     voyelle (noyaux forcés de marquer_syllabes / compter_syllabes).
      Jamais de diérèse sur dieu/dieux au tirage 3.2 (SANS_DIERESE).
      Synérèse obligatoire, hors diérèse : voir 2.8 e (rien = 1 syllabe ;
      prier, client gardent leur i voyelle).
@@ -256,12 +282,12 @@ final_e_pronounced?.
 
 2. ALIGNEMENT LETTRES -> PHONES (anti-fallback)
 -----------------------------------------------
-Implémentation : Aligner (syllabification.rb), chaînes de règles step_vowel
-et step_consonant (regles_alignement.rb). Chaque règle ci-dessous regroupe
+Implémentation : Aligneur (syllabification.rb), chaînes de règles avancer_voyelle
+et avancer_consonne (regles_alignement.rb). Chaque règle ci-dessous regroupe
 des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 
-2.1  ENTRÉE ET NETTOYAGE (entree_espeak.rb, normalize_input, espeak).
-     a) normalize_input (appliqué aux mots du vers ET à l'entrée espeak, pour
+2.1  ENTRÉE ET NETTOYAGE (entree_espeak.rb, normaliser_entree, espeak).
+     a) normaliser_entree (appliqué aux mots du vers ET à l'entrée espeak, pour
         garder lettres et phones cohérents) : retire balises et entités HTML ;
         vide une ligne réduite à un numéro en chiffres romains (titre).
      b) Sortie espeak-ng nettoyée avant segmentation : marqueurs de langue
@@ -276,7 +302,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         - « qu' » familier devant consonne (qu’ça, qu’les) -> « qu’ » + espace
           (seul, il se lisait « kw ») ;
         - vers lu en partie à l’anglaise (marqueurs « (en) », comptés par
-          language_switches) : relu avec les « th » réécrits (Mithridate ->
+          changements_de_langue) : relu avec les « th » réécrits (Mithridate ->
           Mitridate, éther -> étère, Macbeth -> Macbète), puis, si la bascule
           persiste, sans apostrophe interne devant h ou consonne
           (d’aujourd’hui -> d’aujourdhui, grand’mères -> grandmères ;
@@ -390,7 +416,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         suivre : avalé quand le mot se termine juste après, sauf devant un
         mot à initiale vocalique (« ou entendre » garde son ɑ̃). Mais « ay »
         + i n'est pas un écho : le y se prononce i (pays -> pe-i, paysan ->
-        pe-i-zɑ̃, paysage -> pe-i-zaʒ ; ay_vowel_i?).
+        pe-i-zɑ̃, paysage -> pe-i-zaʒ ; ay_voyelle_i?).
      g) « oe » en 2 voyelles (Noël -> nɔ-ɛl, canoë -> ka-nɔ-e, goélette ->
         ɡɔ-e-lɛt) ; run partagé avec le mot suivant : 2.10 d.
 
@@ -425,7 +451,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         « u » devant une autre lettre voyelle que i/y est la voyelle y, et la
         voyelle suivante fait une syllabe de plus (cruel -> kʁy-ɛl, truelle
         -> tʁy-ɛl, fluet -> fly-ɛ, gluant -> gly-ɑ̃, influence -> ɛ̃-fly-ɑ̃s ;
-        vowel_u_after_liquid_cluster, et syllable_nucleus? ne traite pas ce
+        voyelle_u_apres_groupe_liquide, et noyau_syllabique? ne traite pas ce
         y comme un glide). Pas devant i (bruit, pluie, fruit, bruyant :
         ɥi), sauf les radicaux de UI_VOYELLE, règle lexicale faute de
         critère général : fluide -> fly-id, druide -> dʁy-id, fluidité. Un e muet final (crue, ils
@@ -452,8 +478,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         voyelle du mot suivant est un noyau /y/, compté (tu es -> ty-ɛ, nu et
         -> ny-e, tu y vas -> ty-i-va, étendue où -> tɑ̃-dy-u). Si la voyelle
         s’effaçait à la lecture, la graphie l’élide (« t’es ») ; un -u final
-        écrit est donc prononcé. Une seule règle (syllable_nucleus?) sert au
-        compte, à la coupure syllabique et aux word_spans (syllabes.rb).
+        écrit est donc prononcé. Une seule règle (noyau_syllabique?) sert au
+        compte, à la coupure syllabique et aux etendues_mots (syllabes.rb).
      b) Run voyelle partagé : « violent héros » -> ɑ̃e = ɑ̃ + é ; « nuit est »
         -> yiɛ = yi + ɛ ; « comment il » -> ɑ̃i = ɑ̃ + i (kɔ-mɑ̃-il) ; run
         glide + voyelle devant voyelle : la 2e voyelle va au mot suivant
@@ -487,8 +513,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 
 3. TIRAGES, GROUPES ET TEMPS (mètre et rythme)
 ----------------------------------------------
-3.1  TIRAGE VERS LE MÈTRE (mode :contemporain ; Classique.context_meter et
-     pull_to_meter, appelés par process_lines) : un vers hors mètre
+3.1  TIRAGE VERS LE MÈTRE (mode :contemporain ; Classique.metre_du_contexte et
+     tirer_vers_metre, appelés par traiter_lignes) : un vers hors mètre
      [6,8,10,12] est re-scanné avec l'e caduc compté (sans diérèse) quand les
      vers voisins (fenêtre de 5) sont >= 70 % sur un même mètre M ; retenu
      s'il fait exactement M — « les gouttes du dernier envol » -> 8 (gu-tə)
@@ -497,14 +523,14 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 
 3.2  TIRAGE VERS LE MÈTRE DU POÈME (mode :contemporain ; Scansion::Rythme,
      rythme.rb) : avec une cible (mètre pair dominant du poème, Accents.
-     analyze_lines), `accent_pull` essaie les variantes « e caduc compté »
+     analyser_lignes), `attraction_accent` essaie les variantes « e caduc compté »
      (+e, global ou mot à mot : mute_e_words) et « diérèse » ; parmi celles
      qui atteignent la cible, la mieux notée tire le vers (jamais de
      diérèse sur dieu/dieux). Sans cible, le vers reste tel quel (la règle
      1.2 b juge déjà chaque e avec ce même score).
      `signature` = tailles des groupes en syllabes ; `score` =
      tailles >= 2 répétées + paires adjacentes ([3,3,3,3]->6, [6,3,3]->2,
-     [8,3]->0). Appliqué dans Accents.analyze_line(s). La régularité
+     [8,3]->0). Appliqué dans Accents.analyser_ligne(s). La régularité
      rythmique est une caractéristique du vers ; sa QUANTIFICATION vit dans
      le gem claudel (voir gems/claudel/docs/notes_claudel.txt).
 
@@ -548,16 +574,16 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      Les groupes nourrissent le score de rythme (3.2) et donc la règle du e
      caduc (1.2 b, « moins réguliers ») : changer les groupes change des e.
 
-3.4  RE-SCAN CLASSIQUE (mode :classique ; Classique.auto_line) : un vers hors
+3.4  RE-SCAN CLASSIQUE (mode :classique ; Classique.ligne_auto) : un vers hors
      mètre pair est re-scanné, et le re-scan n'est retenu que s'il mène le
      vers à 6/8/10/12 — les vers déjà justes ne sont pas touchés.
      a) re-scan global : diérèse sur tous les candidats (1.12) ;
-     b) sinon, re-scan CIBLÉ (fix_candidate_words) : chaque mot candidat
-        essayé seul (dierese_words, cluster_words, ent_words : diérèse, e de
+     b) sinon, re-scan CIBLÉ (mots_candidats_plus_un) : chaque mot candidat
+        essayé seul (mots_dierese, mots_re, mots_ent : diérèse, e de
         -re, -ent lu ɑ̃) ; la première variante qui atteint un mètre est
         retenue — cela évite les sur-comptages quand la diérèse globale
         « tire » sur de faux amis (vieux, dieu…).
-     c) sinon, LICENCE D'ÉLISION (elision_candidates, elide_words) : un nom
+     c) sinon, LICENCE D'ÉLISION (candidats_elision, elide_words) : un nom
         propre écrit avec majuscule (hors premier mot) ou « certes », en -es
         devant une voyelle, élide son e (« Mettons Jean-Jacques au bagne »
         -> ʒɑ̃-ʒak-o, « d’Athènes et de la cour » -> a-tɛn-ze, « certes ! il »
@@ -566,35 +592,44 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      fin de vers n'est jamais compté (1.4).
 
 3.5  TEMPS ET MESURES (Accents, les deux régimes ; lib/scansion/temps.rb,
-     Analysis#beats, #measures, #render_temps) : la pulsation du vers, par-
-     dessus les groupes (3.3) et les accents de mot. Tirée des lectures
-     corrigées des lots 1 à 3 (coupes à l'intérieur des mots, accents tapés
-     à la main) :
+     Analyse#temps, #mesures, #notation_temps) : la pulsation du vers, par-
+     dessus les groupes (3.3) et les accents de mot.
+     ÉTAT ACTUEL : les temps sont les SEULS accents de groupe (a). Les temps
+     intercalés (b à d) sont désactivés (TEMPS_INTERCALES = false) : sur le
+     lot 4 corrigé (181 vers comparables), ils donnaient 67 vers d'accord,
+     les seuls accents de groupe 108 ; le lecteur laisse jusqu'à 5 syllabes
+     inaccentuées et ne marque que 2 (parlé) à 5 (soutenu) temps libres pour
+     100 syllabes. Ils sont à reprendre par règles mesurées (pronom
+     démonstratif « celle », mots longs…). Le modèle désactivé, tiré des
+     lots 1 à 3 (coupes à l'intérieur des mots, accents tapés à la main) :
      a) chaque accent de groupe ˈ est un temps, fixe ;
      b) entre deux accents de groupe, un temps toutes les deux syllabes
         (parfois trois), comptées à rebours depuis l'accent de groupe ; deux
         temps côte à côte (heurt) sont évités ;
      c) candidats, du plus fort au plus faible : la négation (« pas ») et
         l'accent de mot ˌ ; la première syllabe d'un mot de deux syllabes ou
-        plus (MA-tinée, PA-radoxe) ; la finale d'un verbe fini ; un mot
-        fonctionnel accentuable (« en sa croissance, ma croyance », « et ce
-        n'est pas ») ; jamais un atone d'une syllabe (le, la, de, à, ne…),
-        jamais un schwa hors première syllabe de mot ;
+        plus (MA-tinée, PA-radoxe) ; la finale d'un verbe fini ; une
+        conjonction (« Et PUIS tu deviens vieux ») ou un indéfini adjectif
+        (« la MÊ-me matinée ») ; jamais un atone (le, la, de, à, ne…),
+        jamais un schwa hors première syllabe de mot ; jamais un mot
+        fonctionnel d'une syllabe qui MÈNE à la tête de son groupe (mot plein
+        ou négation) : il va vers l'accent du groupe (« il n'a PAS », « par
+        la volonTÉ », « dans le SOUF-fle », « celle qui HURLE ») ;
      d) un ˌ juste avant l'accent de groupe cède le temps à l'initiale du
         mot : « tu DE-viens VIEUX » ;
      e) une MESURE finit sur son temps : la coupe de mesure tombe juste après
-        le temps, y compris dans un mot (« de souf / fles courts », « de
-        poi / trinai / res lances », « la mê / me ma / tinée ») ; seule une
-        coupe de groupe ne tombe jamais dans un mot (3.3 h). Les deux coupes
-        coïncident, sauf quand un groupe finit sur un e posttonique :
-        « souf / fles | ».
+        le temps, y compris dans un mot (« de souf / fles courts », « la
+        mê / me ma / tinée ») ; seule une coupe de groupe ne tombe jamais
+        dans un mot (3.3 h). Les mesures se déduisent des temps : la
+        transcription ne les marque pas.
      Choix segment par segment (entre deux accents de groupe) : le jeu de
      temps qui minimise le coût des écarts (1 : 4, 2 : 0, 3 : 1, 4 : 3)
      moins le poids des syllabes choisies (négation, ˌ : 3 ; initiale : 2 ;
-     verbe fini : 1 ; mot fonctionnel : 0,5 ; schwa : -0,5).
-     Transcription (render_temps) : ˈ = accent de groupe, ' = autre temps,
-     ˌ non marqué ; | = frontière de groupe, / = coupe de
-     mesure seule. Ex. « la-'mɛ /-mə-'ma /-ti-ˈne |-dɑ̃-ˈfɑ̃s ».
+     verbe fini : 1 ; conjonction, indéfini : 0,5 ; schwa : -0,5).
+     Transcription de lecture (notation_temps) : ˈ sur chaque syllabe
+     accentuée en lisant (accents de groupe, et temps intercalés s'ils sont
+     activés), | entre les groupes ; rien d'autre. Ex. « la-mɛ-mə-ma-ti-ˈne
+     |-dɑ̃-ˈfɑ̃s ».
      Les temps ne changent ni les groupes ni les comptes.
 
 
@@ -607,8 +642,8 @@ préfère manquer des e muets plutôt qu'en inventer.
 
 5. FORMAT DE SORTIE
 -------------------
-Result#phones (et donc la ligne « ⇒ » du CLI) porte un tiret « - » entre
-les syllabes. Règles de découpage (mark_syllables) :
+Resultat#phones (et donc la ligne « ⇒ » du CLI) porte un tiret « - » entre
+les syllabes. Règles de découpage (marquer_syllabes) :
   - entre deux voyelles, le tiret va devant le plus long groupe d'attaque
     VALIDE : consonne seule ; obstruante+liquide(+glide) ; obstruante+glide ;
     liquide+glide ; nasale+glide ; s+glide (s+voyelle : -sion -> sjɔ̃) ;
@@ -635,17 +670,25 @@ les syllabes. Règles de découpage (mark_syllables) :
   « étrangère »      -> e-tʁɑ̃-ʒɛʁ
 Exemple : « étrangères à ton nom, miroir » ->
 e-tʁɑ̃-ʒɛ-ʁə-za-tɔ̃-nɔ̃-mi-ʁwaʁ (9 syllabes).
-La ligne « (espeak seul : …) » de fallback et Result#raw restent sans
-tirets. Le mode -s/--syllables n’affiche que le nombre de syllabes.
-Result#graphies / Analysis#graphies : pour chaque phone, les positions des
+La ligne « (espeak seul : …) » de repli et Resultat#brut restent sans
+tirets. Le mode -s/--syllabes n’affiche que le nombre de syllabes.
+Resultat#graphies / Analyse#graphies : pour chaque phone, les positions des
 lettres qui l'écrivent (Scansion::Graphie, graphies.rb).
+Analyse#sons (sons.rb) : pour chaque syllabe, ses phones (Scansion.phones_de :
+les marques combinantes restent avec leur phone, « ɑ̃ »), sa voyelle (premier
+phone voyelle ; j ɥ w sont des consonnes), la première consonne de son
+attaque (« bl » -> b), si elle ouvre un mot, et si c'est un E CADUC : une
+syllabe en schwa qui n'ouvre pas son mot (« les alouettes lestes » ->
+le-za-lwɛ-tə-lɛs-tə : tə et tə ; « le », « re- » n'en sont pas).
+Analyse#e_caducs donne leurs indices. Ce sont les positions de l'assonance
+et de l'allitération ; leur mesure vit dans le gem claudel.
 
 
 6. FICHIERS
 -----------
-lib/scansion/syllabification.rb   élagage (section 1), Aligner, scan_line,
-                                  process_line(s)
-lib/scansion/regles_alignement.rb chaînes de règles de l'Aligner (section 2)
+lib/scansion/syllabification.rb   élagage (section 1), Aligneur, scander_ligne,
+                                  traiter_ligne(s)
+lib/scansion/regles_alignement.rb chaînes de règles de l'Aligneur (section 2)
 lib/scansion/entree_espeak.rb     entrée et sortie espeak-ng (2.1)
 lib/scansion/nombres.rb           nombres lus en lettres (2.1 f)
 lib/scansion/classique.rb         détection du régime, re-scan classique,
@@ -656,4 +699,5 @@ lib/scansion/accents.rb           groupes rythmiques et accents (3.3)
 lib/scansion/temps.rb             temps et mesures (3.5)
 lib/scansion/syllabes.rb          noyaux, décompte et découpage en syllabes (5)
 lib/scansion/graphies.rb          phones -> lettres (5)
+lib/scansion/sons.rb              positions sonores, e caducs (5)
 spec/                             tests RSpec

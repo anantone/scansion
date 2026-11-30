@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Appel d'espeak-ng (Scansion.espeak) et préparation du texte : normalisation commune avec words_of
+# Appel d'espeak-ng (Scansion.espeak) et préparation du texte : normalisation commune avec mots_de
 # (entités, balises, nombres, titres en chiffres romains), réécritures pour
 # espeak seulement (t euphonique, « qu' » familier, aujourd'hui) et relecture
 # des mots en « th » qu'espeak-ng lit à l'anglaise.
@@ -14,37 +14,37 @@ module Scansion
     # Chaque stratégie renvoie nil en cas d'échec (LoadError compris), sauf le
     # dernier recours qui laisse l'erreur d'espeak-ng se propager.
     def espeak(line)
-      line = entree_espeak(normalize_input(line))
-      raw = espeak_raw(line)
+      line = entree_espeak(normaliser_entree(line))
+      raw = espeak_brut(line)
       # espeak-ng lit à l'anglaise certains mots (Mithridate -> mɪθɹɪdeɪt,
       # éther -> eɪðə, d'aujourd'hui -> dɔːdʒədhjuːi, qu'hier -> kwhiə), que
       # l'aligneur ne peut pas suivre : on relit alors le vers réécrit pour
       # espeak seulement (voir relectures), si cela réduit les bascules.
-      if language_switches(raw).positive?
+      if changements_de_langue(raw).positive?
         relectures(line).each do |respelled|
-          raw2 = espeak_raw(respelled)
-          raw = raw2 if language_switches(raw2) < language_switches(raw)
-          break if language_switches(raw).zero?
+          raw2 = espeak_brut(respelled)
+          raw = raw2 if changements_de_langue(raw2) < changements_de_langue(raw)
+          break if changements_de_langue(raw).zero?
         end
       end
-      clean_ipa(raw.to_s)
+      nettoyer_ipa(raw.to_s)
     end
 
-    def espeak_raw(line)
+    def espeak_brut(line)
       raw = phonemizer_ffi(line)
       raw = phonemizer_gem(line) if raw.nil?
-      raw = cli_phonemize_safe(line) if raw.nil?
+      raw = phonetiser_cli_protege(line) if raw.nil?
       raw = espeak_ng(line) if raw.nil?
       raw
     end
 
-    # Normalise la ligne d'entrée pour words_of ET espeak, afin que lettres et
+    # Normalise la ligne d'entrée pour mots_de ET espeak, afin que lettres et
     # phones restent cohérents : entités HTML (&nbsp; etc.) et chiffres
-    # (espeak lit « 31 » comme « trente et un », words_of les ignore).
-    # Idempotent : scan_line normalise une fois et passe la ligne nettoyée en
+    # (espeak lit « 31 » comme « trente et un », mots_de les ignore).
+    # Idempotent : scander_ligne normalise une fois et passe la ligne nettoyée en
     # aval ; espeak normalise à nouveau seulement pour rester sûr comme point
     # d'entrée autonome.
-    def normalize_input(line)
+    def normaliser_entree(line)
       return ' ' if titre_romain?(line)
 
       lu = line.dup
@@ -53,20 +53,20 @@ module Scansion
     end
 
     # Mots d'un vers avec la position de leur 1re lettre dans +line+, dans
-    # l'ordre de words_of(normalize_input(line)) : [[mot, position], …]. Les
+    # l'ordre de mots_de(normaliser_entree(line)) : [[mot, position], …]. Les
     # mots d'un nombre lu en lettres (Nombres) portent [début, fin] des
     # chiffres au lieu d'une position.
     def mots_et_positions(line)
       mots = []
       masque(line).downcase.gsub(/['’-]/, ' ').scan(/[a-zà-ÿœ]+/u) { |m| mots << [m, Regexp.last_match.begin(0)] }
       Nombres.occurrences(line).each do |debut, fin, lettres|
-        words_of(lettres).each { |m| mots << [m, [debut, fin]] }
+        mots_de(lettres).each { |m| mots << [m, [debut, fin]] }
       end
       mots.each_with_index.sort_by { |(_, pos), i| [pos.is_a?(Array) ? pos[0] : pos, i] }.map(&:first)
     end
 
-    # Ce que normalize_input retire, masqué par AUTANT d'espaces : mêmes
-    # mots, positions du texte d'origine (Accents.tokenize, Graphies).
+    # Ce que normaliser_entree retire, masqué par AUTANT d'espaces : mêmes
+    # mots, positions du texte d'origine (Accents.tokeniser, Graphies).
     def masque(line)
       return ' ' * line.length if titre_romain?(line)
 
@@ -109,10 +109,10 @@ module Scansion
 
     # Nombre de bascules d'espeak-ng vers une autre langue que le français
     # (marqueurs « (en) » ; 0 si le backend ne les donne pas).
-    def language_switches(raw) = raw.to_s.scan(/\((?!fr\))[a-z]{2,3}\)/).size
+    def changements_de_langue(raw) = raw.to_s.scan(/\((?!fr\))[a-z]{2,3}\)/).size
 
     # Réécritures d'un vers qu'espeak-ng a lu en partie à l'anglaise, dans
-    # l'ordre où les essayer : « th » (respell_th) ; puis, en plus, sans
+    # l'ordre où les essayer : « th » (reecrire_th) ; puis, en plus, sans
     # apostrophe interne devant h ou consonne — c'est elle qui déclenche la
     # bascule : « qu' » + h est détaché (qu'hier -> qu' hier, lu k jɛʁ ;
     # collé, « quhier » se lirait kje), les autres apostrophes sont retirées
@@ -122,7 +122,7 @@ module Scansion
     # « cest » (sɛst) et « qu'il » « quil ». Règles générales, aucun mot
     # codé en dur.
     def relectures(line)
-      th = respell_th(line)
+      th = reecrire_th(line)
       sans = th.gsub(/\b(qu)['’](?=h)/i, '\\1’ ')
                .gsub(/(?<=[[:alpha:]])['’](?=[^\W\d_aeiouyàâäéèêëîïôöùûüœæ])/i, '')
       [th, sans].uniq - [line]
@@ -134,7 +134,7 @@ module Scansion
     # (Macbeth, Élisabeth : ɛt), « th » en « te » (Judith -> Judite, luths ->
     # lutes : t prononcé) ; « t » ailleurs. Les mots du vers, eux, gardent
     # leur « th » (digramme th -> t de l'aligneur).
-    def respell_th(line)
+    def reecrire_th(line)
       line.gsub(/([Tt])her(?=s?\b)/, '\\1ère').gsub(/eth(?=s?\b)/, 'ète')
           .gsub(/([Tt])h(?=s?\b)/, '\\1e').gsub(/([Tt])h(?=[[:alpha:]])/, '\\1')
     end

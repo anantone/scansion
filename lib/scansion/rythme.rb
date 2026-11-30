@@ -13,7 +13,7 @@
 #   - tirage vers le mètre dominant du poème (règle 3.2, vers contemporain
 #     uniquement) : parmi les variantes « e caduc compté » (+e, global ou mot
 #     à mot) et « diérèse », celles qui atteignent la cible ; la mieux notée
-#     tire le vers. Appliqué dans Scansion::Accents.analyze_lines. Le choix
+#     tire le vers. Appliqué dans Scansion::Accents.analyser_lignes. Le choix
 #     de chaque e caduc selon le rythme relève de la règle 1.2 b
 #     (Scansion::ECaduc).
 #
@@ -44,10 +44,10 @@ module Scansion
 
     # Signature d'un vers = tailles des groupes rythmiques en syllabes
     # (ex. [6, 3, 3]).
-    # @param analysis [Scansion::Accents::Analysis] analyse du vers
+    # @param analysis [Scansion::Accents::Analyse] analyse du vers
     # @return [Array<Integer>]
     def signature(analysis)
-      analysis.groups.map do |g|
+      analysis.groupes.map do |g|
         g.tokens.sum { |t| t.debut && t.fin ? t.fin - t.debut + 1 : 0 }
       end
     end
@@ -62,64 +62,64 @@ module Scansion
     end
 
     # Règle 3.2 — tirage d'un vers contemporain vers le mètre dominant du
-    # poème (+target+, transmis par analyze_lines) ; sans cible, ou si le
+    # poème (+target+, transmis par analyser_lignes) ; sans cible, ou si le
     # vers l'atteint déjà, le vers reste tel quel (le rythme décide des e
     # caducs dans la règle 1.2 b, Scansion::ECaduc).
     # @param line [String] le vers d'origine
-    # @param plain_res [Scansion::Result] scansion du vers (mode :contemporain)
-    # @param cache [Hash, nil] cache partagé optionnel (voir Scansion.scan_line)
+    # @param plain_res [Scansion::Resultat] scansion du vers (mode :contemporain)
+    # @param cache [Hash, nil] cache partagé optionnel (voir Scansion.scander_ligne)
     # @param target [Integer, nil] nombre de syllabes cible
-    # @return [Scansion::Result] le Result retenu
-    def accent_pull(line, plain_res, cache: nil, target: nil)
-      return plain_res unless plain_res.aligned && target && target > plain_res.syllables
+    # @return [Scansion::Resultat] le Resultat retenu
+    def attraction_accent(line, plain_res, cache: nil, target: nil)
+      return plain_res unless plain_res.aligne && target && target > plain_res.syllabes
 
-      pull_vers_cible(line, plain_res, target, cache: cache)
+      tirer_vers_cible(line, plain_res, target, cache: cache)
     end
 
     # Tirage vers un nombre de syllabes cible (mètre dominant du poème) :
     # on essaie les variantes « +e global », « +diérèse », combinée, et mot à
     # mot, mais seules celles qui ATTEIGNENT la cible sont retenues.
-    def pull_vers_cible(line, plain_res, target, cache: nil)
-      candidats = variantes(line, cache).map(&:last).select { |v| v.aligned && v.syllables == target }
+    def tirer_vers_cible(line, plain_res, target, cache: nil)
+      candidats = variantes(line, cache).map(&:last).select { |v| v.aligne && v.syllabes == target }
       # atteindre la cible (mètre dominant du poème) est en soi la
       # justification rythmique : parmi les variantes qui l'atteignent,
       # on prend la mieux notée, même si son score de groupes est inférieur
       # au plain (ex. « une caresse qui produit » -> 8, pas 6 en 3-3)
-      candidats.max_by { |v| score_of(v, line, contemporain: true) } || plain_res
+      candidats.max_by { |v| score_de(v, line, contemporain: true) } || plain_res
     end
 
     # Variantes de tirage d'un vers, dans l'ordre : globales (« +e »,
     # « +diérèse », puis combinée si +combinee+), puis « +e » mot à mot sur
     # chaque candidat. Pas de diérèse sur SANS_DIERESE (« des dieux »).
-    # @return [Array<(String, Scansion::Result)>] paires [étiquette, Result]
+    # @return [Array<(String, Scansion::Resultat)>] paires [étiquette, Resultat]
     def variantes(line, cache, combinee: true)
-      sans_dierese = Scansion.words_of(line).intersect?(SANS_DIERESE)
+      sans_dierese = Scansion.mots_de(line).intersect?(SANS_DIERESE)
       globales = [[false, true], [true, false], [true, true]]
       globales = globales.first(2) unless combinee
       out = globales.filter_map do |dier, ce|
         next if dier && sans_dierese
 
         ["#{'+diérèse' if dier}#{'+e' if ce}",
-         Scansion.scan_line(line, dierese: dier, count_mute_e: ce, cache: cache)]
+         Scansion.scander_ligne(line, dierese: dier, compter_e_muet: ce, cache: cache)]
       end
-      out + mute_e_candidates(line).map do |w|
-        ["+e:#{w}", Scansion.scan_line(line, dierese: false, mute_e_words: [w], cache: cache)]
+      out + candidats_e_muet(line).map do |w|
+        ["+e:#{w}", Scansion.scander_ligne(line, dierese: false, mute_e_words: [w], cache: cache)]
       end
     end
 
-    # Score rythmique d'un Result : signature des groupes de son analyse
-    # accentuelle (Scansion::Accents.analyze_result). `contemporain: true`
+    # Score rythmique d'un Resultat : signature des groupes de son analyse
+    # accentuelle (Scansion::Accents.analyser_resultat). `contemporain: true`
     # note les groupes avec les règles du vers contemporain (3.3 f).
-    def score_of(res, line, contemporain: false)
-      score(signature(Scansion::Accents.analyze_result(res, line, contemporain: contemporain)))
+    def score_de(res, line, contemporain: false)
+      score(signature(Scansion::Accents.analyser_resultat(res, line, contemporain: contemporain)))
     end
 
     # Mots candidats à un « +e » ciblé : terminaison en -e/-es/-x avec un
     # schwa non fixe (pas les monosyllabes grammaticaux le/de/me…) — et pas
     # de « +e » après un marqueur d'oralité (« c'est une » -> sɛt-yn).
-    def mute_e_candidates(line)
-      norm = Scansion.normalize_input(line)
-      Scansion.words_of(norm).select do |w|
+    def candidats_e_muet(line)
+      norm = Scansion.normaliser_entree(line)
+      Scansion.mots_de(norm).select do |w|
         next false unless w.match?(/e[sx]?\z/i) && !Scansion::SCHWA_STABLE.include?(w)
 
         !norm.match?(/#{MARQUEURS_ORALITE.source}#{Regexp.escape(w.downcase)}\b/i)

@@ -8,13 +8,13 @@
 #
 # Le gem est organisé en plusieurs fichiers sous lib/scansion/ :
 #   syllabification.rb   cœur partagé : alignement + restauration du e muet + compte
-#                        (points d'entrée : process_line(s) avec mode:, detect_mode)
+#                        (points d'entrée : traiter_ligne(s) avec mode:, detecter_mode)
 #   classique.rb         Scansion::Classique — détection du régime (:auto), règles du
 #                        vers mesuré (re-scan vers un mètre pair, diérèses, e des -re)
 #   rythme.rb            Scansion::Rythme — caractéristiques rythmiques du vers
 #                        (signature, score de régularité) et tirage accentuel 3.2
 #   accents.rb           Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ)
-#   cli.rb               Scansion.main (ligne de commande, via bin/scansion)
+#   cli.rb               Scansion.lancer (ligne de commande, via bin/scansion)
 #   version.rb           Scansion::VERSION
 #
 # `require "scansion"` charge tout ceci sans effet de bord. Voir

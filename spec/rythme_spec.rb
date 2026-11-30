@@ -26,17 +26,17 @@ RSpec.describe Scansion::Rythme do
     end
   end
 
-  describe '.accent_pull (règle 3.2)' do
+  describe '.attraction_accent (règle 3.2)' do
     it 'sans cible, laisse le vers tel quel (la règle 1.2 b a déjà choisi ses e)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')
-      res = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :contemporain)
-      expect(described_class.accent_pull('la substance de mort s’additionne au vécu', res)).to equal(res)
+      res = Scansion.traiter_ligne('la substance de mort s’additionne au vécu', mode: :contemporain)
+      expect(described_class.attraction_accent('la substance de mort s’additionne au vécu', res)).to equal(res)
     end
 
     it 'jamais de diérèse restaurée sur « dieu/dieux » (« des dieux » reste à djø)' do
       stub_espeak('la fureur des dieux et la folie des hommes' => 'lafyʁœʁdedjøzelafolidezɔm')
-      res = Scansion.process_line('la fureur des dieux et la folie des hommes', mode: :contemporain)
-      pulled = described_class.accent_pull('la fureur des dieux et la folie des hommes', res, target: 12)
+      res = Scansion.traiter_ligne('la fureur des dieux et la folie des hommes', mode: :contemporain)
+      pulled = described_class.attraction_accent('la fureur des dieux et la folie des hommes', res, target: 12)
       expect(pulled.phones).to include('de-djø')
     end
   end
@@ -44,43 +44,43 @@ RSpec.describe Scansion::Rythme do
   describe '.signature' do
     it 'calcule les tailles de groupes depuis une analyse scansion' do
       stub_espeak('les rois criaient dessous mes pieds' => 'leʁwakʁijɛdəsumepje')
-      a = Scansion::Accents.analyze_line('les rois criaient dessous mes pieds', mode: :contemporain)
+      a = Scansion::Accents.analyser_ligne('les rois criaient dessous mes pieds', mode: :contemporain)
       expect(described_class.signature(a)).to eq([2, 2, 4])
     end
   end
 
-  describe 'intégration dans Accents.analyze_line (mode contemporain)' do
-    it 'analyze_line suit la lecture de process_line (règle 1.2 b, sans tirage sans cible)' do
+  describe 'intégration dans Accents.analyser_ligne (mode contemporain)' do
+    it 'analyser_ligne suit la lecture de traiter_ligne (règle 1.2 b, sans tirage sans cible)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')
-      a = Scansion::Accents.analyze_line('la substance de mort s’additionne au vécu', mode: :contemporain)
-      r = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :contemporain)
-      expect(a.syllables.size).to eq(r.syllables)
+      a = Scansion::Accents.analyser_ligne('la substance de mort s’additionne au vécu', mode: :contemporain)
+      r = Scansion.traiter_ligne('la substance de mort s’additionne au vécu', mode: :contemporain)
+      expect(a.syllabes.size).to eq(r.syllabes)
     end
 
     it 'ne tire jamais en mode classique (mode: :classique)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')
-      a = Scansion::Accents.analyze_line('la substance de mort s’additionne au vécu', mode: :classique)
-      r = Scansion.process_line('la substance de mort s’additionne au vécu', mode: :classique)
-      expect(a.syllables.size).to eq(r.syllables) # aucun tirage 3.2 ajouté
+      a = Scansion::Accents.analyser_ligne('la substance de mort s’additionne au vécu', mode: :classique)
+      r = Scansion.traiter_ligne('la substance de mort s’additionne au vécu', mode: :classique)
+      expect(a.syllabes.size).to eq(r.syllabes) # aucun tirage 3.2 ajouté
     end
   end
 end
 
-RSpec.describe Scansion::Rythme, 'tirage vers le mètre dominant (cible de analyze_lines)' do
+RSpec.describe Scansion::Rythme, 'tirage vers le mètre dominant (cible de analyser_lignes)' do
   it '« c’est une promesse de clarté » tire vers 8 : e de « promesse » compté, pas celui de « une » (oralité)' do
     lines = ['pisser, sur soi ou sur autrui', "c'est une promesse de clarté",
              'une caresse qui produit', 'son propre effacement lacté']
-    a = Scansion::Accents.analyze_lines(lines, mode: :contemporain)[1]
-    expect(a.syllables.size).to eq(8)
-    expect(a.render).to include('sɛ-tyn-pʁo-ˈmɛ-sə')
-    expect(a.render).not_to include('yn-ə-pʁo')
+    a = Scansion::Accents.analyser_lignes(lines, mode: :contemporain)[1]
+    expect(a.syllabes.size).to eq(8)
+    expect(a.notation).to include('sɛ-tyn-pʁo-ˈmɛ-sə')
+    expect(a.notation).not_to include('yn-ə-pʁo')
   end
 
   it '« une caresse qui produit » tire vers 8 en comptant le e de « une » (pas de marqueur d’oralité)' do
     lines = ['pisser, sur soi ou sur autrui', "c'est une promesse de clarté",
              'une caresse qui produit', 'son propre effacement lacté']
-    a = Scansion::Accents.analyze_lines(lines, mode: :contemporain)[2]
-    expect(a.syllables.size).to eq(8)
-    expect(a.render).to include('nə-ka-ˈʁɛ-sə')
+    a = Scansion::Accents.analyser_lignes(lines, mode: :contemporain)[2]
+    expect(a.syllabes.size).to eq(8)
+    expect(a.notation).to include('nə-ka-ˈʁɛ-sə')
   end
 end

@@ -5,7 +5,7 @@
 # La couche espeak-ng (Scansion.espeak) est bouchonnée comme dans
 # scansion_spec.rb : la suite est déterministe et tourne sans espeak-ng.
 # Les bouchons enregistrent ce que le vrai espeak-ng produit pour chaque
-# ligne ; les résultats alignés portent des word_spans, donc le repli sur
+# ligne ; les résultats alignés portent des etendues_mots, donc le repli sur
 # mot isolé (Phonemizer.phonemize) n'est jamais appelé ici.
 
 require_relative '../lib/scansion/accents'
@@ -17,157 +17,157 @@ RSpec.describe Scansion::Accents do
     end
   end
 
-  describe '.analyze_lines (mode contemporain, mode: :contemporain)' do
+  describe '.analyser_lignes (mode contemporain, mode: :contemporain)' do
     it '« les rois criaient dessous mes pieds » -> 8 syllabes ; frontière entre mots pleins (rois | criaient)' do
       stub_espeak('les rois criaient dessous mes pieds' => 'leʁwakʁiɛdəsumepje')
-      a = described_class.analyze_lines(['les rois criaient dessous mes pieds'],
-                                        mode: :contemporain).first
-      expect(a.syllables.size).to eq(8)
+      a = described_class.analyser_lignes(['les rois criaient dessous mes pieds'],
+                                          mode: :contemporain).first
+      expect(a.syllabes.size).to eq(8)
       expect(a.accents).to eq([1, 3, 7]) # rois | criaient | (dessous) mes pieds
-      expect(a.word_accents).to eq([7]) # « criaient » (verbe fini) sans ˌ
-      expect(a.render).to eq('le-ˈʁwa |-kʁi-ˈɛ |-də-su-me-ˈpje')
+      expect(a.accents_mots).to eq([7]) # « criaient » (verbe fini) sans ˌ
+      expect(a.notation).to eq('le-ˈʁwa |-kʁi-ˈɛ |-də-su-me-ˈpje')
     end
 
     # « font » (une syllabe) rejoint son COD ; « d'ange » (une syllabe)
     # rejoint « sur ta peau » : groupes de sens 4/4
     it '« font un reflet sur ta peau d’ange » -> groupes 4/4 (groupes d’une syllabe fusionnés)' do
       stub_espeak('font un reflet sur ta peau d’ange' => 'fɔ̃tœ̃ʁəflɛsyʁtapodɑ̃ʒ')
-      a = described_class.analyze_lines(['font un reflet sur ta peau d’ange'],
-                                        mode: :contemporain).first
-      expect(a.syllables.size).to eq(8)
+      a = described_class.analyser_lignes(['font un reflet sur ta peau d’ange'],
+                                          mode: :contemporain).first
+      expect(a.syllabes.size).to eq(8)
       expect(a.accents).to eq([3, 7])
-      expect(a.render).to eq('fɔ̃-tœ̃-ʁə-ˈflɛ |-syʁ-ta-ˌpo-ˈdɑ̃ʒ')
+      expect(a.notation).to eq('fɔ̃-tœ̃-ʁə-ˈflɛ |-syʁ-ta-ˌpo-ˈdɑ̃ʒ')
     end
 
     it '« qui sans qu’amer aucun s’efface » -> seuls amer et efface sont accentués' do
       stub_espeak('qui sans qu’amer aucun s’efface' => 'kisɑ̃kameokœ̃sefas')
-      a = described_class.analyze_lines(['qui sans qu’amer aucun s’efface'],
-                                        mode: :contemporain).first
+      a = described_class.analyser_lignes(['qui sans qu’amer aucun s’efface'],
+                                          mode: :contemporain).first
       expect(a.accents).to eq([3, 7])
-      expect(a.word_accents).to eq([3, 7])
+      expect(a.accents_mots).to eq([3, 7])
     end
 
     it 'un mot d’une syllabe rejoint son voisin (« de bile noire » : noire ne fait pas groupe seul)' do
       stub_espeak('de bile noire qui s’écoule' => 'dəbilnwaʁkisekul')
-      a = described_class.analyze_lines(['de bile noire qui s’écoule'], mode: :contemporain).first
-      expect(a.render).to eq('də-ˌbi-lə-ˈnwaʁ |-ki-se-ˈkul') # e de « bile » : 2 consonnes (1.2 b)
+      a = described_class.analyser_lignes(['de bile noire qui s’écoule'], mode: :contemporain).first
+      expect(a.notation).to eq('də-ˌbi-lə-ˈnwaʁ |-ki-se-ˈkul') # e de « bile » : 2 consonnes (1.2 b)
     end
 
     it 'frontière entre deux mots pleins en contemporain (« reflets | dérisoires »)' do
       stub_espeak('les reflets dérisoires' => 'ləʁəflɛdeʁizwaʁ')
-      a = described_class.analyze_lines(['les reflets dérisoires'], mode: :contemporain).first
-      expect(a.render).to include('ˈflɛ |-de')
+      a = described_class.analyser_lignes(['les reflets dérisoires'], mode: :contemporain).first
+      expect(a.notation).to include('ˈflɛ |-de')
     end
 
     it 'deux mots pleins restent ensemble en classique (« la belle table ronde »)' do
       stub_espeak('la belle table ronde' => 'labɛltablʁɔ̃d')
-      a = described_class.analyze_line('la belle table ronde', mode: :classique)
+      a = described_class.analyser_ligne('la belle table ronde', mode: :classique)
       expect(a.accents).to eq([5])
     end
 
     it '« alors » ouvre un groupe, « alors que » est une locution (« cerveau | alors que rien »)' do
       stub_espeak('dans mon cerveau alors que rien' => 'dɑ̃mɔ̃sɛʁvoalɔʁkəʁjɛ̃')
-      a = described_class.analyze_lines(['dans mon cerveau alors que rien'], mode: :contemporain).first
-      expect(a.render).to eq('dɑ̃-mɔ̃-sɛʁ-ˈvo |-a-ˌlɔʁ-kə-ˈʁjɛ̃')
+      a = described_class.analyser_lignes(['dans mon cerveau alors que rien'], mode: :contemporain).first
+      expect(a.notation).to eq('dɑ̃-mɔ̃-sɛʁ-ˈvo |-a-ˌlɔʁ-kə-ˈʁjɛ̃')
     end
 
     it 'mot plein suivi d’une préposition (hors de) : frontière en contemporain (« d’or | en ta chair »)' do
       stub_espeak('vide truffé d’or en ta chair absente' => 'vidə tʁyfe dɔʁ ɑ̃ ta ʃɛʁ absɑ̃t')
-      a = described_class.analyze_lines(['vide truffé d’or en ta chair absente'],
-                                        mode: :contemporain).first
+      a = described_class.analyser_lignes(['vide truffé d’or en ta chair absente'],
+                                          mode: :contemporain).first
       # « d’or » (une syllabe) rejoint le plus court de ses voisins
-      expect(a.render).to include('ˈdɔʁ |-ɑ̃-ta-ˈʃɛʁ')
+      expect(a.notation).to include('ˈdɔʁ |-ɑ̃-ta-ˈʃɛʁ')
     end
 
     it '« de + nom » complément ouvre un groupe (« l’absence | de sens »)' do
       stub_espeak('de l’absence de sens' => 'dəlabsɑ̃sdəsɑ̃s')
-      a = described_class.analyze_lines(['de l’absence de sens'], mode: :contemporain).first
-      expect(a.render).to eq('də-lab-ˈsɑ̃-sə |-də-ˈsɑ̃s') # e de « absence » : 2 consonnes (1.2 b)
+      a = described_class.analyser_lignes(['de l’absence de sens'], mode: :contemporain).first
+      expect(a.notation).to eq('də-lab-ˈsɑ̃-sə |-də-ˈsɑ̃s') # e de « absence » : 2 consonnes (1.2 b)
     end
 
     it 'un complément d’une syllabe reste avec son nom, en classique aussi (« peau d’ange »)' do
       stub_espeak('font un reflet sur ta peau d’ange' => 'fɔ̃tœ̃ʁəflɛsyʁtapodɑ̃ʒ')
-      a = described_class.analyze_lines(['font un reflet sur ta peau d’ange'],
-                                        mode: :classique).first
-      expect(a.render).to eq('fɔ̃-tœ̃-ʁə-ˈflɛ |-syʁ-ta-ˌpo-ˈdɑ̃ʒ')
+      a = described_class.analyser_lignes(['font un reflet sur ta peau d’ange'],
+                                          mode: :classique).first
+      expect(a.notation).to eq('fɔ̃-tœ̃-ʁə-ˈflɛ |-syʁ-ta-ˌpo-ˈdɑ̃ʒ')
     end
 
     it 'la négation ferme le groupe verbal (« main qui n’est pas | oubliée »)' do
       stub_espeak('main qui n’est pas oubliée' => 'mɛ̃kinɛpazublije')
-      a = described_class.analyze_lines(['main qui n’est pas oubliée'], mode: :contemporain).first
-      expect(a.render).to include('pa |-')
+      a = described_class.analyser_lignes(['main qui n’est pas oubliée'], mode: :contemporain).first
+      expect(a.notation).to include('pa |-')
     end
 
     it 'modal + infinitif : un seul groupe (« peuvent taper »)' do
       stub_espeak('Mes doigts peuvent taper dans le vide' => 'medwapœvtapedɑ̃ləvid')
-      a = described_class.analyze_line('Mes doigts peuvent taper dans le vide', mode: :contemporain)
-      groupe = a.groups.find { |g| g.tokens.any? { |t| t.surface == 'peuvent' } }
+      a = described_class.analyser_ligne('Mes doigts peuvent taper dans le vide', mode: :contemporain)
+      groupe = a.groupes.find { |g| g.tokens.any? { |t| t.surface == 'peuvent' } }
       expect(groupe.tokens.map(&:surface)).to include('taper')
     end
 
     it '« sa » est un déterminant, « " » une ponctuation' do
       stub_espeak('pour sa correction et son style,' => 'puʁsakɔʁɛksjɔ̃esɔ̃stil')
-      a = described_class.analyze_line('pour sa correction et son style,', mode: :contemporain)
-      expect(a.render).not_to include('sa |')
-      expect(described_class.send(:tokenize, '"l’unique"').first.kind).to eq(:punct)
+      a = described_class.analyser_ligne('pour sa correction et son style,', mode: :contemporain)
+      expect(a.notation).not_to include('sa |')
+      expect(described_class.send(:tokeniser, '"l’unique"').first.nature).to eq(:ponct)
     end
 
     it '« en » après un mot plein coupe en contemporain (« je prie | en silence »)' do
       stub_espeak('Surtout que je prie en silence' => 'syʁtukəʒəpʁiɑ̃silɑ̃s')
-      a = described_class.analyze_lines(['Surtout que je prie en silence'], mode: :contemporain).first
-      expect(a.render).to include('pʁi |-ɑ̃-si')
+      a = described_class.analyser_lignes(['Surtout que je prie en silence'], mode: :contemporain).first
+      expect(a.notation).to include('pʁi |-ɑ̃-si')
     end
 
     it 'la négation « pas » ne coupe pas le groupe verbal (« ne meurt pas »)' do
       stub_espeak('L’écrivain ne meurt pas :' => 'lekʁivɛ̃nəmœʁpa')
-      a = described_class.analyze_lines(['L’écrivain ne meurt pas :'], mode: :contemporain).first
-      expect(a.render).to include('mœʁ-ˈpa')
+      a = described_class.analyser_lignes(['L’écrivain ne meurt pas :'], mode: :contemporain).first
+      expect(a.notation).to include('mœʁ-ˈpa')
     end
 
     it 'pas de frontière de groupe à l’intérieur d’un mot (span cerveau | alors)' do
       stub_espeak('dans mon cerveau alors que rien' => 'dɑ̃mɔ̃sɛʁvoalɔʁkəʁjɛ̃')
-      a = described_class.analyze_lines(['dans mon cerveau alors que rien'], mode: :contemporain).first
-      spans = a.tokens.select { |t| t.kind == :word }.map { |t| [t.surface, t.debut, t.fin] }
+      a = described_class.analyser_lignes(['dans mon cerveau alors que rien'], mode: :contemporain).first
+      spans = a.tokens.select { |t| t.nature == :mot }.map { |t| [t.surface, t.debut, t.fin] }
       expect(spans).to eq([['dans', 0, 0], ['mon', 1, 1], ['cerveau', 2, 3],
                            ['alors', 4, 5], ['que', 6, 6], ['rien', 7, 7]])
     end
   end
 
-  describe '.analyze_line' do
+  describe '.analyser_ligne' do
     it 'analyse une ligne seule (mode classique par défaut, e muet compté)' do
       stub_espeak('la belle table ronde' => 'labɛltablʁɔ̃d')
-      a = described_class.analyze_line('la belle table ronde')
-      expect(a.text).to eq('la belle table ronde')
-      expect(a.syllables.size).to eq(6) # la-bɛ-lə-ta-blə-ʁɔ̃d
+      a = described_class.analyser_ligne('la belle table ronde')
+      expect(a.texte).to eq('la belle table ronde')
+      expect(a.syllabes.size).to eq(6) # la-bɛ-lə-ta-blə-ʁɔ̃d
       expect(a.accents).to eq([5])
-      expect(a.word_accents).to eq([1, 3, 5])
-      expect(a.warnings).to be_empty
+      expect(a.accents_mots).to eq([1, 3, 5])
+      expect(a.avertissements).to be_empty
     end
 
     it 'deux régimes explicites : e muet compté en classique, règle 1.2 b en contemporain' do
       stub_espeak('mes pères criaient dessous mes pieds' => 'mepɛʁkʁijɛdəsumepje')
-      classique = described_class.analyze_line('mes pères criaient dessous mes pieds', mode: :classique)
-      contemporain = described_class.analyze_line('mes pères criaient dessous mes pieds', mode: :contemporain)
-      expect(classique.syllables.size).to eq(10)   # e de « pères » compté + diérèse pi-je vers le mètre pair 10
-      expect(contemporain.syllables.size).to eq(9) # e de « pères » compté (2 consonnes, 1.2 b), pas de diérèse
+      classique = described_class.analyser_ligne('mes pères criaient dessous mes pieds', mode: :classique)
+      contemporain = described_class.analyser_ligne('mes pères criaient dessous mes pieds', mode: :contemporain)
+      expect(classique.syllabes.size).to eq(10)   # e de « pères » compté + diérèse pi-je vers le mètre pair 10
+      expect(contemporain.syllabes.size).to eq(9) # e de « pères » compté (2 consonnes, 1.2 b), pas de diérèse
     end
 
     it 'lève ArgumentError avec un mode inconnu' do
-      expect { described_class.analyze_line('la belle table ronde', mode: :foo) }
+      expect { described_class.analyser_ligne('la belle table ronde', mode: :foo) }
         .to raise_error(ArgumentError, /mode inconnu/)
     end
 
     it ':auto (défaut) détecte :classique sur un vers de 12 syllabes' do
       stub_espeak('C’est la date choisie au fond de ta pensée,' => 'sɛladatʃwaziofɔ̃dətapɑ̃se')
-      a = described_class.analyze_line('C’est la date choisie au fond de ta pensée,')
-      expect(a.syllables.size).to eq(12)
-      expect(a.render).to eq('sɛ-la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
+      a = described_class.analyser_ligne('C’est la date choisie au fond de ta pensée,')
+      expect(a.syllabes.size).to eq(12)
+      expect(a.notation).to eq('sɛ-la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
     end
 
     it ':auto (défaut) détecte :contemporain sur un vers de compte impair' do
       stub_espeak('mes pères criaient dessous mes pieds' => 'mepɛʁkʁijɛdəsumepje')
-      a = described_class.analyze_line('mes pères criaient dessous mes pieds')
-      expect(a.syllables.size).to eq(9) # comme en :contemporain (e de « pères », 1.2 b)
+      a = described_class.analyser_ligne('mes pères criaient dessous mes pieds')
+      expect(a.syllabes.size).to eq(9) # comme en :contemporain (e de « pères », 1.2 b)
     end
   end
 end
@@ -181,22 +181,22 @@ RSpec.describe Scansion::Accents, 'règles de groupement (édition manuelle)' do
 
   it '« C’est la date choisie… » : c’est est fonctionnel, le participe ouvre un groupe' do
     stub_espeak('C’est la date choisie au fond de ta pensée,' => 'sɛladatʃwaziofɔ̃dətapɑ̃se')
-    a = described_class.analyze_line('C’est la date choisie au fond de ta pensée,', mode: :classique)
-    expect(a.syllables.size).to eq(12)
-    expect(a.render).to eq('sɛ-la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
+    a = described_class.analyser_ligne('C’est la date choisie au fond de ta pensée,', mode: :classique)
+    expect(a.syllabes.size).to eq(12)
+    expect(a.notation).to eq('sɛ-la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
   end
 
   it '« Le dogue Liberté gronde… » : 12 syllabes en classique, frontière à la césure' do
     stub_espeak('Le dogue Liberté gronde et montre ses crocs ;' => 'lədoglibɛʁtegʁɔ̃demɔ̃tʁsekʁo')
-    a = described_class.analyze_line('Le dogue Liberté gronde et montre ses crocs ;', mode: :classique)
-    expect(a.syllables.size).to eq(12)
-    expect(a.render).to eq('lə-ˌdo-gə-li-bɛʁ-ˈte |-ˈgʁɔ̃d |-e-ˈmɔ̃-tʁə |-se-ˈkʁo')
+    a = described_class.analyser_ligne('Le dogue Liberté gronde et montre ses crocs ;', mode: :classique)
+    expect(a.syllabes.size).to eq(12)
+    expect(a.notation).to eq('lə-ˌdo-gə-li-bɛʁ-ˈte |-ˈgʁɔ̃d |-e-ˈmɔ̃-tʁə |-se-ˈkʁo')
   end
 
   it '« Viens, lève-toi ! Flairant dans l’ombre les escrocs, » : PP puis COD séparés' do
     stub_espeak('Viens, lève-toi ! Flairant dans l’ombre les escrocs,' => 'vjɛ̃lɛvtwaflɛʁɑ̃dɑ̃lɔ̃bʁlezɛskʁo')
-    a = described_class.analyze_line('Viens, lève-toi ! Flairant dans l’ombre les escrocs,', mode: :classique)
-    expect(a.render).to eq('ˈvjɛ̃ |-lɛ-və-ˈtwa |-flɛ-ˈʁɑ̃ |-dɑ̃-ˈlɔ̃-bʁə |-le-zɛ-ˈskʁo')
+    a = described_class.analyser_ligne('Viens, lève-toi ! Flairant dans l’ombre les escrocs,', mode: :classique)
+    expect(a.notation).to eq('ˈvjɛ̃ |-lɛ-və-ˈtwa |-flɛ-ˈʁɑ̃ |-dɑ̃-ˈlɔ̃-bʁə |-le-zɛ-ˈskʁo')
   end
 end
 
@@ -208,30 +208,30 @@ RSpec.describe Scansion::Accents, 'affinage contemporain (locutions, frontières
   end
 
   def groupe_de(a, mot)
-    a.groups.find { |g| g.tokens.any? { |t| t.surface == mot } }
+    a.groupes.find { |g| g.tokens.any? { |t| t.surface == mot } }
   end
 
   it 'locution soudée : « nulle part » dans un seul groupe' do
     stub_espeak('beaucoup nulle part exprès' => 'bokunylpaʁɛkspʁɛ')
-    a = described_class.analyze_line('beaucoup nulle part exprès', mode: :contemporain)
+    a = described_class.analyser_ligne('beaucoup nulle part exprès', mode: :contemporain)
     expect(groupe_de(a, 'nulle').tokens.map(&:surface)).to include('part')
   end
 
   it 'locution soudée : « peu partout » dans un seul groupe' do
     stub_espeak('un peu partout au hasard' => 'œ̃pøpaʁtuoazaʁ')
-    a = described_class.analyze_line('un peu partout au hasard', mode: :contemporain)
+    a = described_class.analyser_ligne('un peu partout au hasard', mode: :contemporain)
     expect(groupe_de(a, 'peu').tokens.map(&:surface)).to include('partout')
   end
 
   it '« levé comme » : en contemporain, « comme » ouvre un groupe après un participe (« levé | comme un enfant »)' do
     stub_espeak('lors s’est levé comme un enfant' => 'lɔʁsɛləvekɔmœ̃nɑ̃fɑ̃')
-    a = described_class.analyze_line('lors s’est levé comme un enfant', mode: :contemporain)
+    a = described_class.analyser_ligne('lors s’est levé comme un enfant', mode: :contemporain)
     expect(groupe_de(a, 'levé').tokens.map(&:surface)).not_to include('comme')
   end
 
   it '« laissée | frotter » : en contemporain, un infinitif après un participe ouvre un groupe' do
     stub_espeak('tu t’es laissée frotter, pousser, déchirer' => 'tytɛlɛsefʁɔtepusedeʃiʁe')
-    a = described_class.analyze_line('tu t’es laissée frotter, pousser, déchirer', mode: :contemporain)
+    a = described_class.analyser_ligne('tu t’es laissée frotter, pousser, déchirer', mode: :contemporain)
     expect(groupe_de(a, 'laissée').tokens.map(&:surface)).not_to include('frotter')
   end
 end
@@ -244,12 +244,12 @@ RSpec.describe Scansion::Accents, 'affinage guidé, round 2 (nom-de-je, ou-presq
   end
 
   def groupe_de(a, mot)
-    a.groups.find { |g| g.tokens.any? { |t| t.surface == mot } }
+    a.groupes.find { |g| g.tokens.any? { |t| t.surface == mot } }
   end
 
   it '« Après tout, | l’autre langage | te ressemble » : la virgule est une frontière dure (contemporain)' do
     stub_espeak('Après tout, l’autre langage te ressemble —' => 'apʁɛtulotʁlɑ̃gaʒtəʁəsɑ̃bl')
-    a = described_class.analyze_line('Après tout, l’autre langage te ressemble —', mode: :contemporain)
+    a = described_class.analyser_ligne('Après tout, l’autre langage te ressemble —', mode: :contemporain)
     expect(groupe_de(a, 'l’autre').tokens.map(&:surface)).not_to include('tout')
     # « te » (COD, après un nom) ouvre un nouveau groupe
     expect(groupe_de(a, 'te').tokens.map(&:surface)).not_to include('langage')
@@ -257,33 +257,33 @@ RSpec.describe Scansion::Accents, 'affinage guidé, round 2 (nom-de-je, ou-presq
 
   it '« prend soin | du temple » : « prend » (une syllabe) rejoint le mot suivant' do
     stub_espeak('(prend soin du temple en silence et emploie,' => 'pʁɑ̃swɛ̃dytɑ̃plɑ̃silɑ̃seɑ̃plwa')
-    a = described_class.analyze_line('(prend soin du temple en silence et emploie,', mode: :contemporain)
+    a = described_class.analyser_ligne('(prend soin du temple en silence et emploie,', mode: :contemporain)
     expect(groupe_de(a, 'prend').tokens.map(&:surface)).to include('soin')
     expect(groupe_de(a, 'du').tokens.map(&:surface)).to include('temple')
   end
 
   it '« l’esprit prêtre » : « prêtre » (une syllabe) rejoint son nom (INFINITIF ne vise plus -re)' do
     stub_espeak('l’esprit prêtre, à son meilleur lorsqu’il se tait' => 'lɛspʁipʁɛtʁasɔ̃mɛjœʁloʁskilsətɛ')
-    a = described_class.analyze_line('l’esprit prêtre, à son meilleur lorsqu’il se tait', mode: :contemporain)
+    a = described_class.analyser_ligne('l’esprit prêtre, à son meilleur lorsqu’il se tait', mode: :contemporain)
     expect(groupe_de(a, 'l’esprit').tokens.map(&:surface)).to include('prêtre')
   end
 
   it '« lorsqu’il se tait » : le réfléchi « se » reste collé au groupe précédent' do
     stub_espeak('l’esprit prêtre, à son meilleur lorsqu’il se tait' => 'lɛspʁipʁɛtʁasɔ̃mɛjœʁloʁskilsətɛ')
-    a = described_class.analyze_line('l’esprit prêtre, à son meilleur lorsqu’il se tait', mode: :contemporain)
+    a = described_class.analyser_ligne('l’esprit prêtre, à son meilleur lorsqu’il se tait', mode: :contemporain)
     expect(groupe_de(a, 'lorsqu’il').tokens.map(&:surface)).to include('se')
   end
 
   it '« pas appris | l’histoire » : après ne/pas, un mot en -is est un participe (frontière avant le COD)' do
     stub_espeak('Je n’avais pas appris l’histoire de l’art.' => 'ʒənavɛpazapʁilistwaʁdəlaʁ')
-    a = described_class.analyze_line('Je n’avais pas appris l’histoire de l’art.', mode: :contemporain)
+    a = described_class.analyser_ligne('Je n’avais pas appris l’histoire de l’art.', mode: :contemporain)
     expect(groupe_de(a, 'appris').tokens.map(&:surface)).not_to include('l’histoire')
   end
 end
 
 RSpec.describe Scansion::Accents, 'régressions (revue de code)' do
-  it 'word_accents est public, comme le documente l’en-tête du module' do
-    expect(described_class).to respond_to(:word_accents)
+  it 'accents_mots est public, comme le documente l’en-tête du module' do
+    expect(described_class).to respond_to(:accents_mots)
   end
 
   it 'les constantes de tête de mot sont accessibles sur le module' do
@@ -291,17 +291,17 @@ RSpec.describe Scansion::Accents, 'régressions (revue de code)' do
     expect('criaient').to match(described_class::TERMINAISONS_VERBE_FINI)
   end
 
-  it 'analyze_lines ne masque plus un mode invalide' do
-    expect { described_class.analyze_lines(['un vers'], mode: :inconnu) }
+  it 'analyser_lignes ne masque plus un mode invalide' do
+    expect { described_class.analyser_lignes(['un vers'], mode: :inconnu) }
       .to raise_error(ArgumentError, /mode inconnu/)
   end
 
-  it 'analyze_lines en :auto résout le régime une seule fois et le transmet à process_lines' do
+  it 'analyser_lignes en :auto résout le régime une seule fois et le transmet à traiter_lignes' do
     line = 'la belle table ronde'
     allow(Scansion).to receive(:espeak) { |l| l == line ? 'labɛltablʁɔ̃d' : raise(KeyError, l) }
-    expect(Scansion).to receive(:process_lines)
+    expect(Scansion).to receive(:traiter_lignes)
       .with(anything, hash_including(mode: :classique)).and_call_original
-    described_class.analyze_lines([line] * 3)
+    described_class.analyser_lignes([line] * 3)
   end
 end
 
@@ -319,24 +319,24 @@ RSpec.describe Scansion::Accents, 'positions des tokens dans le texte (char_debu
   it 'repère mots et ponctuation dans le texte d’origine, espaces de tête comprises' do
     texte = '  l’ombre, et le soleil !'
     stub_espeak(texte => 'lɔ̃bʁeləsolɛj')
-    a = described_class.analyze_line(texte, mode: :contemporain)
+    a = described_class.analyser_ligne(texte, mode: :contemporain)
     expect(positions(a)).to eq([['l’ombre', 2, 8], [',', 9, 9], ['et', 11, 12], ['le', 14, 15],
                                 ['soleil', 17, 22], ['!', 24, 24]])
-    a.tokens.each { |t| expect(a.text[t.char_debut..t.char_fin]).to eq(t.surface) }
+    a.tokens.each { |t| expect(a.texte[t.char_debut..t.char_fin]).to eq(t.surface) }
   end
 
   it 'garde les positions d’origine malgré la normalisation (chiffres, entités HTML)' do
     texte = 'les 13 rois &amp; les nœuds-coulants'
     stub_espeak('les  treize  rois   les nœuds-coulants' => 'letʁɛzʁwalenøkulɑ̃')
-    a = described_class.analyze_line(texte, mode: :contemporain)
+    a = described_class.analyser_ligne(texte, mode: :contemporain)
     # le nombre lu en lettres garde la position de ses chiffres
     expect(positions(a)).to eq([['les', 0, 2], ['treize', 4, 5], ['rois', 7, 10], ['les', 18, 20],
                                 ['nœuds-coulants', 22, 35]])
-    expect(a.tokens.map(&:surface)).to eq(Scansion.normalize_input(texte).scan(described_class::REGEXP_MOTS))
+    expect(a.tokens.map(&:surface)).to eq(Scansion.normaliser_entree(texte).scan(described_class::REGEXP_MOTS))
   end
 end
 
-RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analysis#graphies)' do
+RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#graphies)' do
   def stub_espeak(mapping)
     allow(Scansion).to receive(:espeak) do |line|
       mapping.fetch(line) { raise KeyError, "espeak non stubbé : #{line.inspect}" }
@@ -346,14 +346,14 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analysis#gr
   # [[phones, lettres], ...] par syllabe ; nil = son sans lettre
   def lettres(analysis)
     analysis.graphies.map do |syl|
-      syl.map { |g| [g.phones, g.char_debut && analysis.text[g.char_debut..g.char_fin]] }
+      syl.map { |g| [g.phones, g.char_debut && analysis.texte[g.char_debut..g.char_fin]] }
     end
   end
 
   it 'rattache chaque son aux lettres qui l’écrivent, liaison comprise' do
     texte = 'Les amis du beau temps'
     stub_espeak(texte => 'lezamidybotɑ̃')
-    a = described_class.analyze_line(texte, mode: :contemporain)
+    a = described_class.analyser_ligne(texte, mode: :contemporain)
     expect(lettres(a)).to eq([[%w[l L], %w[e e]], [%w[z s], %w[a a]], [%w[m m], %w[i i]],
                               [%w[d d], %w[y u]], [%w[b b], %w[o eau]], [%w[t t], %w[ɑ̃ em]]])
   end
@@ -361,20 +361,20 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analysis#gr
   it 'rattache les voyelles muettes et les consonnes redoublées au son voisin' do
     texte = 'La douceur de ma sœur'
     stub_espeak(texte => 'ladusœʁdəmasœʁ')
-    a = described_class.analyze_line(texte, mode: :contemporain)
+    a = described_class.analyser_ligne(texte, mode: :contemporain)
     expect(lettres(a)[2]).to eq([%w[s c], %w[œ eu], %w[ʁ r]])
     expect(lettres(a)[5]).to eq([%w[s s], %w[œ œu], %w[ʁ r]])
 
     texte = 'homme et fille'
     stub_espeak(texte => 'ɔmefij')
-    a = described_class.analyze_line(texte, mode: :contemporain)
+    a = described_class.analyser_ligne(texte, mode: :contemporain)
     expect(lettres(a).first).to eq([%w[ɔ o], %w[m mm]]) # h muet : sans son
   end
 
   it 'garde les positions d’origine (espaces de tête, chiffres, entités HTML) ; x -> k+s' do
     texte = '  la douceur, 31 &amp; extrêmes'
     stub_espeak('  la douceur,  trente et un    extrêmes' => 'ladusœʁtʁɑ̃teœ̃ɛkstʁɛm')
-    a = described_class.analyze_line(texte, mode: :contemporain)
+    a = described_class.analyser_ligne(texte, mode: :contemporain)
     # trente et un : sons portés par les chiffres « 31 »
     expect(lettres(a)).to eq([[%w[l l], %w[a a]], [%w[d d], %w[u ou]], [%w[s c], %w[œ eu], %w[ʁ r]],
                               [%w[t 31], %w[ʁ 31], %w[ɑ̃ 31], %w[t 31]], [%w[e 31]], [%w[œ̃ 31]],
@@ -384,7 +384,19 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analysis#gr
 
   it 'vaut nil quand la scansion n’a pas pu aligner les lettres' do
     stub_espeak('aiguille' => 'ɛgyij')
-    a = described_class.analyze_line('aiguille', mode: :contemporain)
+    a = described_class.analyser_ligne('aiguille', mode: :contemporain)
     expect(a.graphies).to be_nil
+  end
+
+  describe 'lecture imposée (transcriptions:)' do
+    it 'recalcule groupes et accents à partir des syllabes données' do
+      allow(Scansion).to receive(:espeak).and_return('ynɔ̃bʁəʁɔzepaldəvjɛjdam')
+      lue = { 0 => 'yn-ɔ̃-bʁə-ʁɔz-e-ˈpa-lə | də-vjɛj-dam' }
+      vers = ['une ombre rose et pâle de vieille dame']
+      a = described_class.analyser_lignes(vers, mode: :contemporain, transcriptions: lue)
+      expect(a.first.syllabes).to eq(%w[yn ɔ̃ bʁə ʁɔz e pa lə də vjɛj dam])
+      expect(a.first.accents.last).to eq(9)
+      expect(a.first.tokens.find { |t| t.surface == 'pâle' }.then { |t| [t.debut, t.fin] }).to eq([5, 6])
+    end
   end
 end

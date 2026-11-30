@@ -14,7 +14,10 @@
 #     (singulier) ou si les groupes rythmiques en deviennent moins réguliers
 #     (score de Scansion::Rythme inférieur à celui du vers sans ce e).
 # Diérèse : jamais, sauf « u » + a/e interne après consonne (actuel,
-# perpétuelle, suave, puant : ty-ɛl, sy-av).
+# perpétuelle, suave, puant : ty-ɛl, sy-av) et « ou » + voyelle après
+# consonne (jouer, voué, alouettes : ʒu-e, vu-e, a-lu-ɛ-tə) ; « ou » + i
+# seulement après consonne + liquide (éblouissement : blu-i ; mais jouis,
+# enfouir : ʒwi, fwiʁ), « ou » + e muet jamais (louerait, jouent).
 # Après un marqueur d'oralité (c'est, y a, t'es), le e reste muet (« c'est
 # une » -> sɛ-tyn). Le e interne reste compté (1.1). La règle ne fait
 # qu'AJOUTER des e à la lecture de base : les monosyllabes à e stable et
@@ -27,23 +30,31 @@ module Scansion
     # classiques u + é/è, u + eu, -ua final (nuée, majestueux, ruas : 1.12).
     U_DIERESE = /[^aeiouyàâäéèêëîïôöùûüœgq]u(?:a(?![sx]?\z)|e(?!u)|ê)/
 
+    # « ou » écrit après une consonne devant a/é/è/ê, devant un e qui sonne
+    # (jouer, jouet, alouette : pas un e final, ni -ent, ni un e suivi d'une
+    # seule consonne puis d'une voyelle, muet : louerait, dévouement), ou
+    # devant i après consonne + liquide (éblouir) ; « ou » initial jamais
+    # (ouest, oui). Tiré des lots corrigés 1 à 3.
+    OU_DIERESE = /(?:[^aeiouyàâäéèêëîïôöùûüœ]ou(?:[éèê]|e(?![sx]?\z|nt\z|[bcdfgjklmnpqrstvz][aeiouyàâéèêëîïôöùûü]))|
+                  [bcdfgkptv][lr]oui)/x
+
     module_function
 
-    # @param plain [Scansion::Result] lecture contemporaine sans option
-    # @return [Scansion::Result] lecture avec les e et diérèses de la règle
-    def apply(line, plain, cache: nil)
-      return plain unless plain.aligned && plain.word_spans
+    # @param plain [Scansion::Resultat] lecture contemporaine sans option
+    # @return [Scansion::Resultat] lecture avec les e et diérèses de la règle
+    def appliquer(line, plain, cache: nil, parle: false)
+      return plain unless plain.aligne && plain.etendues_mots
 
-      norm = Scansion.normalize_input(line)
-      words = Scansion.words_of(norm)
-      base, dierese_words = dierese_u(line, plain, words, cache)
-      paused = Scansion.pause_flags(norm, words)
-      chosen = words.each_index.select { |k| compte?(line, words, k, paused, base, dierese_words, cache) }
+      norm = Scansion.normaliser_entree(line)
+      words = Scansion.mots_de(norm)
+      base, mots_dierese = dierese_u(line, plain, words, cache, parle)
+      paused = Scansion.marques_pause(norm, words)
+      chosen = words.each_index.select { |k| compte?(line, words, k, paused, base, [mots_dierese, cache, parle]) }
                     .map { |k| words[k] }.uniq - apres_marqueur(norm, words)
       return base if chosen.empty?
 
-      r = Scansion.scan_line(line, e_words: chosen, dierese_words: dierese_words, cache: cache)
-      r.aligned ? r : base
+      r = Scansion.scander_ligne(line, mots_e: chosen, mots_dierese: mots_dierese, cache: cache, parle: parle)
+      r.aligne ? r : base
     end
 
     # Mots qui suivent un marqueur d'oralité (« c'est une » -> sɛ-tyn) : leur
@@ -52,45 +63,55 @@ module Scansion
       words.select { |w| norm.match?(/#{Rythme::MARQUEURS_ORALITE.source}#{Regexp.escape(w)}\b/i) }
     end
 
-    # Diérèse des « u » + voyelle (U_DIERESE) : [lecture, mots] ou [plain, nil].
-    def dierese_u(line, plain, words, cache)
-      u_words = words.grep(U_DIERESE).uniq
+    # Diérèse des « u » et « ou » + voyelle (U_DIERESE, OU_DIERESE) :
+    # [lecture, mots] ou [plain, nil].
+    def dierese_u(line, plain, words, cache, parle = false)
+      u_words = (words.grep(U_DIERESE) | words.grep(OU_DIERESE)).uniq
       return [plain, nil] if u_words.empty?
 
-      r = Scansion.scan_line(line, dierese_words: u_words, cache: cache)
-      r.aligned ? [r, u_words] : [plain, nil]
+      r = Scansion.scander_ligne(line, mots_dierese: u_words, cache: cache, parle: parle)
+      r.aligne ? [r, u_words] : [plain, nil]
     end
 
-    # Le e final du k-ième mot est-il compté ?
-    def compte?(line, words, idx, paused, base, dierese_words, cache)
+    # Le e final du k-ième mot est-il compté ? +ctx+ = [mots_dierese, cache,
+    # parle] ; en registre parlé, seulement devant 3 consonnes (une attaque
+    # consonne + liquide comptant pour une) ou une géminée — ni devant 2
+    # consonnes, ni avec liaison devant une voyelle.
+    def compte?(line, words, idx, paused, base, ctx)
+      mots_dierese, cache, parle = ctx
       w = words[idx]
       nxt = words[idx + 1]
       # devant le t euphonique (aime-t-il -> ɛm-til), le -te est traité en 1.10
       return false if nxt.nil? || nxt == 't' || paused[idx] || !w.match?(/e[sx]?\z/) ||
                       Scansion::SCHWA_STABLE.include?(w)
 
-      avec = Scansion.scan_line(line, e_words: [w], dierese_words: dierese_words, cache: cache)
-      return false unless avec.aligned && avec.syllables > base.syllables
-      return true if Scansion.liaison_initial?(nxt)
+      avec = Scansion.scander_ligne(line, mots_e: [w], mots_dierese: mots_dierese, cache: cache, parle: parle)
+      return false unless avec.aligne && avec.syllabes > base.syllabes
+      return !parle if Scansion.liaison_initiale?(nxt)
 
-      devant_consonne?(line, w, idx, base, avec)
+      devant_consonne?(line, w, idx, base, avec, parle)
     end
 
-    def devant_consonne?(line, word, idx, base, avec)
+    def devant_consonne?(line, word, idx, base, avec, parle = false)
       syls = base.phones.split('-')
-      last = base.word_spans[idx][:last]
+      last = base.etendues_mots[idx][:fin]
       coda = consonnes_finales(syls[last].to_s)
       attaque = consonnes_initiales(syls[last + 1].to_s)
-      return true if coda.size + attaque.size >= 3 || (!attaque.empty? && coda.last == attaque.first)
-      return false if word.end_with?('re')
+      return true if !attaque.empty? && coda.last == attaque.first
 
-      Rythme.score_of(avec, line, contemporain: true) >= Rythme.score_of(base, line, contemporain: true)
+      # parlé : une attaque consonne + liquide (pl, tʁ) compte pour une
+      # (« n'aime plus » -> nɛm-ply, « une tradition » -> yn-tʁa)
+      attaque = attaque.first(1) if parle && attaque.size == 2 && attaque.last.match?(/[lʁ]/)
+      return true if coda.size + attaque.size >= 3
+      return false if parle || word.end_with?('re')
+
+      Rythme.score_de(avec, line, contemporain: true) >= Rythme.score_de(base, line, contemporain: true)
     end
 
-    def phones_of(syl) = syl.scan(/.\p{Mn}*/)
+    def phones_de(syl) = Scansion.phones_de(syl)
 
-    def consonnes_finales(syl) = phones_of(syl).reverse.take_while { |p| !p.match?(PHONEME_VOYELLE) }.reverse
+    def consonnes_finales(syl) = phones_de(syl).reverse.take_while { |p| !p.match?(PHONEME_VOYELLE) }.reverse
 
-    def consonnes_initiales(syl) = phones_of(syl).take_while { |p| !p.match?(PHONEME_VOYELLE) }
+    def consonnes_initiales(syl) = phones_de(syl).take_while { |p| !p.match?(PHONEME_VOYELLE) }
   end
 end

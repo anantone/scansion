@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Syllabes : décompte (count_syllables, syllable_nucleus?) et découpage par
-# tirets de Result#phones (mark_syllables, valid_onset?). Voir
+# Syllabes : décompte (compter_syllabes, noyau_syllabique?) et découpage par
+# tirets de Resultat#phones (marquer_syllabes, attaque_valide?). Voir
 # docs/scansion_rules.txt, section 5 (et 2.8 h, 2.10 a pour le noyau).
 module Scansion
   class << self
@@ -9,7 +9,7 @@ module Scansion
     # consonne seule ; obstruente+liquide(+glide) ; obstruente+glide ;
     # liquide+glide ; nasale+glide ; s+obstruente seulement dans les clusters
     # de 3+ (respiration -> ʁɛs-pi..., mais abstinente -> ab-sti...)
-    def valid_onset?(chars, big = false)
+    def attaque_valide?(chars, big = false)
       return false if chars.empty?
       return true if chars.size == 1
 
@@ -39,20 +39,20 @@ module Scansion
     #    (per-clus -> pɛʁ-kly, re-tourne -> ʁə-tuʁn).
     # Une coda finale ne reçoit pas de séparateur ; un hiatus (pas de
     # consonne) est coupé.
-    def mark_syllables(phones, barriers = [], noyaux = [])
+    def marquer_syllabes(phones, barriers = [], noyaux = [])
       cuts = {}
       prev_vowel = nil
       word_starts = barriers.map { |b| b[0] }
       phones.each_index do |k|
-        # même règle de noyau que count_syllables (syllable_nucleus?) : un
+        # même règle de noyau que compter_syllabes (noyau_syllabique?) : un
         # glide y/ɥ suivi d'une voyelle du MÊME mot ne coupe pas ; devant
         # le mot suivant, c'est un hiatus (tu es -> ty-ɛ)
-        next unless syllable_nucleus?(phones, k, word_starts, noyaux)
+        next unless noyau_syllabique?(phones, k, word_starts, noyaux)
 
         if prev_vowel
           cut = nil
           inside = barriers.select { |b, _| b > prev_vowel && b < k }
-          if inside.any? && !liaison_before_glide?(phones, inside.first)
+          if inside.any? && !liaison_avant_glide?(phones, inside.first)
             cut = inside.first[0]
           elsif (info = barriers.find { |b, _| b == k })
             prev_word = info[1].to_s
@@ -67,7 +67,7 @@ module Scansion
           if cut.nil?
             cluster = phones[(prev_vowel + 1)...k].map { |p| p[0] }.join
             onset = cluster.size.downto(1).find do |len|
-              valid_onset?(cluster[-len..], cluster.size >= 3)
+              attaque_valide?(cluster[-len..], cluster.size >= 3)
             end || 0
             cut = k - onset
           end
@@ -85,7 +85,7 @@ module Scansion
 
     # Liaison devant un mot à initiale glide (les yeux, beaux yeux) : la
     # consonne de liaison reste l'attaque, avec le glide (le-zjø, bo-zjø).
-    def liaison_before_glide?(phones, barrier)
+    def liaison_avant_glide?(phones, barrier)
       start, prev_word, prev_paused = barrier
       %w[j w ɥ].include?(phones[start].to_s[0]) && !prev_paused &&
         liaison_phone?(prev_word, phones[start - 1])
@@ -101,34 +101,34 @@ module Scansion
     # Décompte des syllabes : chaque phone voyelle compte, SAUF un glide
     # rendu « y » (ɥ) directement suivi d'une voyelle — fuyait -> f-yi-jɛ fait
     # 2 syllabes, pas 3 (le y est le glide de « ui », pas un noyau)
-    # barriers = débuts de mots dans phones (voir mark_syllables) : un glide
+    # barriers = débuts de mots dans phones (voir marquer_syllabes) : un glide
     # y/ɥ suivi d'une voyelle n'est un glide (non compté) que si la voyelle
     # appartient AU MÊME mot (fuyait -> f-yi-jɛ = 2) ; entre deux mots c'est
     # un hiatus et le y est le noyau /y/ compté (étendue où -> ...-dy-u = 2)
-    def count_syllables(phones, barriers = [], noyaux = [])
+    def compter_syllabes(phones, barriers = [], noyaux = [])
       word_starts = barriers.map { |b| b[0] }
-      phones.each_index.count { |k| syllable_nucleus?(phones, k, word_starts, noyaux) }
+      phones.each_index.count { |k| noyau_syllabique?(phones, k, word_starts, noyaux) }
     end
 
     # Le phone phones[k] est-il un noyau de syllabe ? Règle unique partagée
-    # par count_syllables et le calcul des word_spans (voir count_syllables) :
+    # par compter_syllabes et le calcul des etendues_mots (voir compter_syllabes) :
     # une voyelle, sauf un glide y/ɥ suivi d'une voyelle du MÊME mot.
     # Après consonne + l/r (cruel, fluet, gluant), y est une voyelle : la
     # diérèse y est obligatoire (règle 2.8 h).
     # +noyaux+ : indices forcés noyaux (/y/ restauré par une diérèse).
-    def syllable_nucleus?(phones, idx, word_starts, noyaux = [])
+    def noyau_syllabique?(phones, idx, word_starts, noyaux = [])
       ph = phones[idx]
       return false unless ph[0].match?(PHONEME_VOYELLE)
       return true if noyaux.include?(idx)
 
       nxt = phones[idx + 1]
       !(%w[y ɥ].include?(ph[0]) && nxt && nxt[0].match?(PHONEME_VOYELLE) &&
-        !word_starts.include?(idx + 1) && !after_liquid_cluster?(phones, idx, word_starts))
+        !word_starts.include?(idx + 1) && !apres_groupe_liquide?(phones, idx, word_starts))
     end
 
     # (devant i + j, le glide reste : bruyant -> bʁɥi-jɑ̃ ; bruit, pluie
     # arrivent en un seul phone « yi »)
-    def after_liquid_cluster?(phones, idx, word_starts)
+    def apres_groupe_liquide?(phones, idx, word_starts)
       idx >= 2 && %w[l ʁ].include?(phones[idx - 1]) &&
         !(phones[idx + 1][0] == 'i' && phones[idx + 2].to_s[0] == 'j') &&
         !phones[idx - 2][0].match?(PHONEME_VOYELLE) && !word_starts.include?(idx - 1)

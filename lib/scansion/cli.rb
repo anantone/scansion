@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 #
-# cli.rb — point d'entrée CLI du gem scansion (Scansion.main), invoqué
+# cli.rb — point d'entrée CLI du gem scansion (Scansion.lancer), invoqué
 # seulement quand ce fichier est exécuté comme script, ou appelé
 # explicitement via bin/scansion. Le require de "scansion" reste sans effet
 # de bord : pas d'OptionParser sur l'ARGV de l'hôte.
@@ -10,7 +10,7 @@ require 'optparse'
 require_relative 'syllabification'
 
 # Module Scansion rouvert ici pour y loger le point d'entrée CLI
-# (Scansion.main) ; voir scansion/syllabification pour le cœur du gem.
+# (Scansion.lancer) ; voir scansion/syllabification pour le cœur du gem.
 module Scansion
   class << self
     # -- CLI -------------------------------------------------------------
@@ -22,11 +22,11 @@ module Scansion
     #
     # @param argv [Array<String>] arguments de la ligne de commande
     #   (options --classique/--contemporain pour forcer le régime, sinon
-    #   détection automatique :auto, puis -s/--syllables, -h/--help, et
+    #   détection automatique :auto, puis -s/--syllabes, -h/--help, et
     #   FILE ou « - » pour lire l'entrée standard)
     # @return [void]
-    def main(argv = ARGV)
-      options = { syllables_only: false, mode: :auto } # défaut : détection automatique
+    def lancer(argv = ARGV)
+      options = { syllabes_seules: false, mode: :auto } # défaut : détection automatique
       OptionParser.new do |opts|
         opts.banner = "Utilisation : #{File.basename($PROGRAM_NAME)} [options] [FILE|-]"
         opts.on('--classique', 'Forcer le mode classique : e muet compté, re-scan vers un mètre pair') do
@@ -36,8 +36,8 @@ module Scansion
                 'Forcer le mode contemporain : e caduc non compté, tirage 3.2') do
           options[:mode] = :contemporain
         end
-        opts.on('-s', '--syllables', 'Afficher seulement le décompte des syllabes') do
-          options[:syllables_only] = true
+        opts.on('-s', '--syllabes', 'Afficher seulement le décompte des syllabes') do
+          options[:syllabes_seules] = true
         end
         opts.on('-h', '--help', 'Afficher cette aide') do
           options[:help] = opts.to_s
@@ -56,21 +56,21 @@ module Scansion
       files, inline = args.partition { |arg| arg == '-' || File.exist?(arg) }
       lines = inline.flat_map { |arg| arg.split(/[\r\n]+/) }
       files = ['-'] if files.empty? && inline.empty?
-      files.each { |f| lines.concat(cli_read_lines(f)) }
+      files.each { |f| lines.concat(lire_lignes_cli(f)) }
 
-      process_lines(lines, mode: options[:mode]).each do |res|
-        next if res.text.strip.empty?
+      traiter_lignes(lines, mode: options[:mode]).each do |res|
+        next if res.texte.strip.empty?
 
-        if options[:syllables_only]
-          puts format('%3d  %s', res.syllables, res.text.to_s.strip)
+        if options[:syllabes_seules]
+          puts format('%3d  %s', res.syllabes, res.texte.to_s.strip)
         else
-          puts res.text.to_s.rstrip
-          puts format('  %s %s   (%d syll.)', res.aligned ? '⇒' : '~', res.phones, res.syllables)
-          puts "    (espeak seul : #{res.raw})" unless res.aligned
+          puts res.texte.to_s.rstrip
+          puts format('  %s %s   (%d syll.)', res.aligne ? '⇒' : '~', res.phones, res.syllabes)
+          puts "    (espeak seul : #{res.brut})" unless res.aligne
           puts ''
         end
 
-        fallbacks += 1 unless res.aligned
+        fallbacks += 1 unless res.aligne
       end
 
       warn "scansion : #{fallbacks} vers non alignés (sortie espeak brute)" if fallbacks.positive?
@@ -80,7 +80,7 @@ module Scansion
 
     # Lignes d'un fichier (ou de l'entrée standard pour « - »), lues en UTF-8
     # sans toucher à Encoding.default_external de l'hôte.
-    def cli_read_lines(path)
+    def lire_lignes_cli(path)
       if path == '-'
         $stdin.each_line.map { |l| l.dup.force_encoding(Encoding::UTF_8).chomp }
       else
@@ -90,4 +90,4 @@ module Scansion
   end
 end
 
-Scansion.main if $PROGRAM_NAME == __FILE__
+Scansion.lancer if $PROGRAM_NAME == __FILE__

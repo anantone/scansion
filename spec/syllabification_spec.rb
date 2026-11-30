@@ -7,7 +7,7 @@
 # Les bouchons enregistrent ce que le vrai espeak-ng produit pour chaque
 # ligne (élisions comprises), ce qui est exactement ce que l'alignement
 # doit gérer.
-# Note : Result#phones porte les séparateurs de syllabes (« - »), pas les
+# Note : Resultat#phones porte les séparateurs de syllabes (« - »), pas les
 # bouchons espeak bruts.
 
 require_relative '../lib/scansion/syllabification'
@@ -61,12 +61,12 @@ RSpec.describe Scansion do
   end
 
   def process(line, **opts)
-    described_class.process_line(line, **opts)
+    described_class.traiter_ligne(line, **opts)
   end
 
   # lecture contemporaine de base, avant la règle 1.2 b (e caducs et
   # diérèse u choisis par Scansion::ECaduc) : ce que fait l'aligneur seul
-  def plain(line) = described_class.scan_line(line)
+  def plain(line) = described_class.scander_ligne(line)
 
   describe '.segments' do
     it "découpe l'IPA en segments voyelle/consonne" do
@@ -78,36 +78,36 @@ RSpec.describe Scansion do
     end
   end
 
-  describe '.mark_syllables' do
+  describe '.marquer_syllabes' do
     it 'insère un - entre les syllabes (attaque maximale)' do
-      expect(described_class.mark_syllables(%w[t a b l ə ʁ ɔ̃ d]))
+      expect(described_class.marquer_syllabes(%w[t a b l ə ʁ ɔ̃ d]))
         .to eq('ta-blə-ʁɔ̃d')
     end
 
     it 'garde la coda finale sans tiret' do
-      expect(described_class.mark_syllables(%w[l a t a b l])).to eq('la-tabl')
+      expect(described_class.marquer_syllabes(%w[l a t a b l])).to eq('la-tabl')
     end
 
     it 'garde le glide dans le noyau (mi-ʁwaʁ)' do
-      expect(described_class.mark_syllables(%w[m i ʁ w a ʁ])).to eq('mi-ʁwaʁ')
+      expect(described_class.marquer_syllabes(%w[m i ʁ w a ʁ])).to eq('mi-ʁwaʁ')
     end
 
     it 'sépare les hiatus (ə-e)' do
-      expect(described_class.mark_syllables(%w[ə e ʁ o])).to eq('ə-e-ʁo')
+      expect(described_class.marquer_syllabes(%w[ə e ʁ o])).to eq('ə-e-ʁo')
     end
   end
 
-  describe '.vowel_initial?' do
+  describe '.initiale_vocalique?' do
     it 'reconnaît les initiales vocaliques' do
-      expect(described_class.vowel_initial?('orange')).to be true
-      expect(described_class.vowel_initial?('homme')).to be true # h muet
+      expect(described_class.initiale_vocalique?('orange')).to be true
+      expect(described_class.initiale_vocalique?('homme')).to be true # h muet
     end
 
-    it 'rejette les consonnes (h aspiré reste vocaliquement initial, voir elides_before?)' do
-      expect(described_class.vowel_initial?('rouge')).to be false
-      expect(described_class.vowel_initial?('chien')).to be false
-      expect(described_class.vowel_initial?('haie')).to be true  # h aspiré: /ɛz/ commence par une voyelle
-      expect(described_class.elides_before?('haie')).to be false # mais bloque l'élision
+    it 'rejette les consonnes (h aspiré reste vocaliquement initial, voir elide_devant?)' do
+      expect(described_class.initiale_vocalique?('rouge')).to be false
+      expect(described_class.initiale_vocalique?('chien')).to be false
+      expect(described_class.initiale_vocalique?('haie')).to be true  # h aspiré: /ɛz/ commence par une voyelle
+      expect(described_class.elide_devant?('haie')).to be false # mais bloque l'élision
     end
   end
 
@@ -115,38 +115,38 @@ RSpec.describe Scansion do
     it "mode classique (mode: :classique) : compte l'e muet final devant consonne" do
       stub_espeak('table ronde' => 'tablʁɔ̃d')
       r = process('table ronde', mode: :classique)
-      expect(r).to have_attributes(aligned: true, phones: 'ta-blə-ʁɔ̃d',
-                                   syllables: 3)
+      expect(r).to have_attributes(aligne: true, phones: 'ta-blə-ʁɔ̃d',
+                                   syllabes: 3)
     end
 
     it "mode contemporain (plain) : ne compte pas l'e muet devant une consonne" do
       stub_espeak('table ronde' => 'tablʁɔ̃d')
       r = plain('table ronde')
-      expect(r).to have_attributes(aligned: true, phones: 'tabl-ʁɔ̃d',
-                                   syllables: 2)
+      expect(r).to have_attributes(aligne: true, phones: 'tabl-ʁɔ̃d',
+                                   syllabes: 2)
     end
 
     it 'lecture de base : « mes pères criaient dessous mes pieds » -> 8 syllabes (pɛʁ)' do
       stub_espeak('mes pères criaient dessous mes pieds' => 'mepɛʁkʁiɛdəsumepje')
       r = plain('mes pères criaient dessous mes pieds')
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('me-pɛʁ-kʁi-ɛ-də-su-me-pje')
     end
 
     it 'e fixe des monosyllabes grammaticaux : « le » n’est jamais élidé devant une consonne' do
       stub_espeak('derrière la tête le passé jouit' => 'dɛʁjɛʁlatɛtləpaseʒwi')
       r = plain('derrière la tête le passé jouit')
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('dɛ-ʁjɛʁ-la-tɛt-lə-pa-se-ʒwi')
-      expect(described_class.stable_schwa?('le')).to be true
-      expect(described_class.stable_schwa?('de')).to be true
-      expect(described_class.stable_schwa?('pères')).to be false
+      expect(described_class.schwa_stable?('le')).to be true
+      expect(described_class.schwa_stable?('de')).to be true
+      expect(described_class.schwa_stable?('pères')).to be false
     end
 
     it "ne compte pas l'e muet en fin de vers" do
       stub_espeak('la table' => 'latabl')
       r = process('la table')
-      expect(r).to have_attributes(phones: 'la-tabl', syllables: 2)
+      expect(r).to have_attributes(phones: 'la-tabl', syllabes: 2)
     end
 
     it "élide l'e final devant un mot à initiale vocalique" do
@@ -164,8 +164,8 @@ RSpec.describe Scansion do
     it "ne compte pas l'e final devant une pause graphique (, ; : ! ? …)" do
       stub_espeak('la table, ronde' => 'latablʁɔ̃d') # espeak nettoie la virgule
       r = process('la table, ronde')
-      expect(r).to have_attributes(aligned: true, phones: 'la-tabl-ʁɔ̃d',
-                                   syllables: 3)
+      expect(r).to have_attributes(aligne: true, phones: 'la-tabl-ʁɔ̃d',
+                                   syllabes: 3)
     end
 
     it "mode classique (mode: :classique) : compte l'e final devant une consonne sans pause (contraste)" do
@@ -186,63 +186,63 @@ RSpec.describe Scansion do
       stub_espeak('redemande encore' => 'ʁdmɑ̃dɑ̃kɔʁ')
       r = process('redemande encore')
       expect(r.phones).to eq('ʁə-də-mɑ̃d-ɑ̃-kɔʁ')
-      expect(r.syllables).to eq(5)
+      expect(r.syllabes).to eq(5)
     end
 
     it "laisse les schwas qu'espeak prononce déjà" do
       stub_espeak('cheval' => 'ʃəval')
       r = process('cheval')
       expect(r.phones).to eq('ʃə-val')
-      expect(r.syllables).to eq(2)
+      expect(r.syllabes).to eq(2)
     end
 
     it 'ne compte pas la terminaison -ent en fin de vers' do
       stub_espeak('ils chantent' => 'ilʃɑ̃t')
       r = process('ils chantent')
       expect(r.phones).to eq('il-ʃɑ̃t')
-      expect(r.syllables).to eq(2)
+      expect(r.syllabes).to eq(2)
     end
 
     it 'prononce le -ent devant une consonne dans le vers (contexte classique)' do
       stub_espeak('ils chantent bien' => 'ilʃɑ̃tbjɛ̃')
       r = process('ils chantent bien', mode: :classique)
-      expect(r).to have_attributes(aligned: true, phones: 'il-ʃɑ̃-tə-bjɛ̃',
-                                   syllables: 4)
+      expect(r).to have_attributes(aligne: true, phones: 'il-ʃɑ̃-tə-bjɛ̃',
+                                   syllabes: 4)
     end
 
     it 'prononce le -ent devant un h aspiré (contexte classique)' do
       stub_espeak('ils chantent héros' => 'ilʃɑ̃teʁo')
       r = process('ils chantent héros', mode: :classique)
-      expect(r).to have_attributes(aligned: true, phones: 'il-ʃɑ̃-tə-e-ʁo',
-                                   syllables: 5)
+      expect(r).to have_attributes(aligne: true, phones: 'il-ʃɑ̃-tə-e-ʁo',
+                                   syllabes: 5)
     end
 
     it 'ne prononce pas le -ent devant une voyelle, mais lie en t' do
       stub_espeak('ils chantent ici' => 'ilʃɑ̃ttisi')
       r = process('ils chantent ici')
-      expect(r).to have_attributes(aligned: true, phones: 'il-ʃɑ̃t-ti-si',
-                                   syllables: 4)
+      expect(r).to have_attributes(aligne: true, phones: 'il-ʃɑ̃t-ti-si',
+                                   syllabes: 4)
     end
 
     it 'gère la liaison en t du -ent devant une voyelle' do
       stub_espeak('ils peuplent à peine' => 'ilpøpltapɛn')
       r = process('ils peuplent à peine')
-      expect(r).to have_attributes(aligned: true, phones: 'il-pøpl-ta-pɛn',
-                                   syllables: 4)
+      expect(r).to have_attributes(aligne: true, phones: 'il-pøpl-ta-pɛn',
+                                   syllabes: 4)
     end
 
     it 'ne restaure pas le e nasal de -ent (violent -> vjolɑ̃)' do
       stub_espeak('un violent héros' => 'œ̃vjolɑ̃eʁo')
       r = process('un violent héros')
-      expect(r).to have_attributes(aligned: true, phones: 'œ̃-vjo-lɑ̃-e-ʁo')
+      expect(r).to have_attributes(aligne: true, phones: 'œ̃-vjo-lɑ̃-e-ʁo')
     end
 
     it 'ne prononce pas le -ent après une voyelle (-uent, -ient)' do
       stub_espeak('qui perpétuent le souvenir' => 'kipɛʁpetyləsuvniʁ')
       r = process('qui perpétuent le souvenir', mode: :classique)
-      expect(r).to have_attributes(aligned: true,
+      expect(r).to have_attributes(aligne: true,
                                    phones: 'ki-pɛʁ-pe-ty-lə-su-və-niʁ',
-                                   syllables: 8)
+                                   syllabes: 8)
     end
   end
 
@@ -259,7 +259,7 @@ RSpec.describe Scansion do
       r = process('Je chante, à voix basse, la belle table', mode: :classique)
       # classique : la pause ne fait pas taire le e (règle 1.5) — « basse, la »
       # garde le sien ; « chante, à » s'élide devant la voyelle
-      expect(r).to have_attributes(aligned: true, syllables: 10)
+      expect(r).to have_attributes(aligne: true, syllabes: 10)
       expect(r.phones).to eq('ʒə-ʃɑ̃t-a-vwa-ba-sə-la-bɛ-lə-tabl')
     end
   end
@@ -268,22 +268,22 @@ RSpec.describe Scansion do
     it "retombe sur la sortie espeak brute en cas d'échec d'alignement" do
       stub_espeak('chuchote' => 'fʁø') # incompatible avec l'orthographe
       r = process('chuchote')
-      expect(r).to have_attributes(aligned: false, raw: 'fʁø', phones: 'fʁø')
+      expect(r).to have_attributes(aligne: false, brut: 'fʁø', phones: 'fʁø')
     end
 
     it 'traite les lignes vides' do
       r = process('')
-      expect(r).to have_attributes(aligned: true, phones: '', syllables: 0)
+      expect(r).to have_attributes(aligne: true, phones: '', syllabes: 0)
     end
   end
 
-  describe '.clean_ipa' do
+  describe '.nettoyer_ipa' do
     it 'supprime marqueurs de langue, ponctuation et accents de stress' do
-      expect(described_class.clean_ipa('(en)kwhˈiə(fr), ')).to eq('kwhiə')
+      expect(described_class.nettoyer_ipa('(en)kwhˈiə(fr), ')).to eq('kwhiə')
     end
 
     it "dé-anglicise les phones anglais d'espeak-ng et le U+0261" do
-      expect(described_class.clean_ipa('ɡʁɑ̃θð')).to eq('gʁɑ̃td')
+      expect(described_class.nettoyer_ipa('ɡʁɑ̃θð')).to eq('gʁɑ̃td')
     end
   end
 
@@ -297,24 +297,24 @@ RSpec.describe Scansion do
     end
   end
 
-  describe '.words_of / .pause_flags' do
+  describe '.mots_de / .marques_pause' do
     it 'extrait les mots en ignorant apostrophes et ponctuation' do
-      expect(described_class.words_of("L'été, c'est l'île !")).to eq(%w[l été c est l île])
+      expect(described_class.mots_de("L'été, c'est l'île !")).to eq(%w[l été c est l île])
     end
 
     it 'détecte les pauses graphiques après chaque mot' do
-      expect(described_class.pause_flags('la table, ronde', %w[la table ronde]))
+      expect(described_class.marques_pause('la table, ronde', %w[la table ronde]))
         .to eq([false, true, false])
     end
   end
 
-  describe '.count_syllables' do
+  describe '.compter_syllabes' do
     it 'ne compte pas un y-glide devant une voyelle comme une syllabe' do
-      expect(described_class.count_syllables(%w[f y i j ɛ])).to eq(2)
+      expect(described_class.compter_syllabes(%w[f y i j ɛ])).to eq(2)
     end
 
     it 'compte chaque voyelle sinon' do
-      expect(described_class.count_syllables(%w[ʒ ə ʃ ɑ̃ t ə])).to eq(3)
+      expect(described_class.compter_syllabes(%w[ʒ ə ʃ ɑ̃ t ə])).to eq(3)
     end
   end
 
@@ -323,45 +323,45 @@ RSpec.describe Scansion do
       stub_espeak("Pour t'entendre sonner, je monte sur ma tour," =>
                   'puʁtɑ̃tɑ̃dʁsɔneʒəmɔ̃tsyʁmatuʁ')
       r = process("Pour t'entendre sonner, je monte sur ma tour,", mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('puʁ-tɑ̃-tɑ̃-dʁə-sɔ-ne-ʒə-mɔ̃-tə-syʁ-ma-tuʁ')
     end
 
     it 'ne compte pas le e de « entendre » en fin de vers' do
       stub_espeak('entendre' => 'ɑ̃tɑ̃dʁ')
       r = process('entendre')
-      expect(r).to have_attributes(aligned: true, phones: 'ɑ̃-tɑ̃dʁ', syllables: 2)
+      expect(r).to have_attributes(aligne: true, phones: 'ɑ̃-tɑ̃dʁ', syllabes: 2)
     end
 
     it 'élide le e de « entendre » devant une voyelle' do
       stub_espeak('entendre ami' => 'ɑ̃tɑ̃dʁami')
       r = process('entendre ami')
-      expect(r).to have_attributes(aligned: true, phones: 'ɑ̃-tɑ̃dʁ-a-mi', syllables: 4)
+      expect(r).to have_attributes(aligne: true, phones: 'ɑ̃-tɑ̃dʁ-a-mi', syllabes: 4)
     end
 
     it 'compte le e final de « astre » devant une consonne (as-tʁə, 2 syllabes)' do
       stub_espeak("L'astre n'est encor qu'étincelle ;" => 'lastʁnɛtɑ̃kɔʁketɛ̃sɛl')
       r = process("L'astre n'est encor qu'étincelle ;")
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('la-stʁə-nɛ-tɑ̃-kɔʁ-ke-tɛ̃-sɛl')
     end
 
     it 'ne compte pas le e de « astre » en fin de vers' do
       stub_espeak("l'astre" => 'lastʁ')
       r = process("l'astre")
-      expect(r).to have_attributes(aligned: true, phones: 'lastʁ', syllables: 1)
+      expect(r).to have_attributes(aligne: true, phones: 'lastʁ', syllabes: 1)
     end
 
     it 'élide le e de « astre » devant une voyelle (comme un mot normal)' do
       stub_espeak("l'astre ami" => 'lastʁami')
       r = process("l'astre ami")
-      expect(r).to have_attributes(aligned: true, phones: 'lastʁ-a-mi', syllables: 3)
+      expect(r).to have_attributes(aligne: true, phones: 'lastʁ-a-mi', syllabes: 3)
     end
 
     it 'compte le e final de « entre » devant une consonne (ɑ̃-tʁə)' do
       stub_espeak("l'amour est mort entre tes bras" => 'lamuʁɛmɔʁɑ̃tʁtebʁa')
       r = process("l'amour est mort entre tes bras")
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('la-muʁ-ɛ-mɔʁ-ɑ̃-tʁə-te-bʁa')
     end
 
@@ -369,34 +369,34 @@ RSpec.describe Scansion do
       stub_espeak('entre amis' => 'ɑ̃tʁami')
       r = process('entre amis')
       expect(r.phones).to eq('ɑ̃tʁ-a-mi')
-      expect(r.syllables).to eq(3)
+      expect(r.syllabes).to eq(3)
     end
 
     it 'ne compte pas le e de « entre » en fin de vers' do
       stub_espeak('dans mon ventre' => 'dɑ̃mɔ̃vɑ̃tʁ')
       r = process('dans mon ventre')
       expect(r.phones).to eq('dɑ̃-mɔ̃-vɑ̃tʁ')
-      expect(r.syllables).to eq(3)
+      expect(r.syllabes).to eq(3)
     end
 
     it 'garde le e muet des autres mots en -Cr- (arbre -> aʁbʁ)' do
       stub_espeak('un grand arbre' => 'œ̃ɡʁɑ̃taʁbʁ')
       r = process('un grand arbre')
       expect(r.phones).to eq('œ̃ɡ-ʁɑ̃-taʁbʁ')
-      expect(r.syllables).to eq(3)
+      expect(r.syllabes).to eq(3)
     end
 
     it 'compte le e final de « être » (peut-être) devant une consonne (pø-ɛ-tʁə)' do
       stub_espeak('Ô lâche ! Et peut-être demain,' => 'olaʃepøɛtʁdəmɛ̃')
       r = process('Ô lâche ! Et peut-être demain,')
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('o-laʃ-e-pø-ɛ-tʁə-də-mɛ̃')
     end
 
     it 'ne compte pas le e de « être » en fin de vers (peut-être -> pø-ɛtʁ)' do
       stub_espeak('peut-être' => 'pøɛtʁ')
       r = process('peut-être')
-      expect(r).to have_attributes(aligned: true, phones: 'pø-ɛtʁ', syllables: 2)
+      expect(r).to have_attributes(aligne: true, phones: 'pø-ɛtʁ', syllabes: 2)
     end
   end
 
@@ -404,14 +404,14 @@ RSpec.describe Scansion do
     it "aligne « étrangères à ton nom, miroir » (espeak ne rend qu'un m)" do
       stub_espeak('étrangères à ton nom, miroir' => 'etʁɑ̃ʒɛʁzatɔ̃nɔ̃miʁwaʁ')
       r = plain('étrangères à ton nom, miroir')
-      # lecture de base contemporaine (scan_line), le -es de « étrangères » ne
+      # lecture de base contemporaine (scander_ligne), le -es de « étrangères » ne
       # garde pas son e de liaison devant « à » (règle 1.3, pluriels) ;
       # le s fait liaison en z ; le m de « nom, miroir » est rendu à « miroir »
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('e-tʁɑ̃-ʒɛʁ-za-tɔ̃-nɔ̃-mi-ʁwaʁ')
       # en classique, le e est compté (9)
       r2 = process('étrangères à ton nom, miroir', mode: :classique)
-      expect(r2).to have_attributes(aligned: true, syllables: 9)
+      expect(r2).to have_attributes(aligne: true, syllabes: 9)
     end
   end
 
@@ -420,7 +420,7 @@ RSpec.describe Scansion do
       stub_espeak('mais se hisser plutôt vers le connu,' =>
                   'mɛsəiseplytovɛʁləkɔny')
       r = process('mais se hisser plutôt vers le connu,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 10)
+      expect(r).to have_attributes(aligne: true, syllabes: 10)
       expect(r.phones).to eq('mɛ-sə-i-se-ply-to-vɛʁ-lə-kɔ-ny')
     end
 
@@ -429,16 +429,16 @@ RSpec.describe Scansion do
       expect(described_class.h_aspiré?('hasard')).to be true
       expect(described_class.h_aspiré?('homme')).to be false
       # phonétiquement, tout h est muet : le mot commence par une voyelle
-      expect(described_class.vowel_initial?('hasard')).to be true
-      expect(described_class.elides_before?('hasard')).to be false # « le hasard » ne élide PAS
-      expect(described_class.elides_before?('homme')).to be true
+      expect(described_class.initiale_vocalique?('hasard')).to be true
+      expect(described_class.elide_devant?('hasard')).to be false # « le hasard » ne élide PAS
+      expect(described_class.elide_devant?('homme')).to be true
       stub_espeak('le hasard' => 'ləazaʁ', "l'homme" => 'lɔm', 'le hisser' => 'ləise',
                   'au hasard' => 'oazaʁ')
       # h muet: elision (« l'homme » -> lɔm) ; h aspiré: e compté, voyelle pleine
-      expect(process("l'homme")).to have_attributes(aligned: true, phones: 'lɔm', syllables: 1)
-      expect(process('le hasard', mode: :classique)).to have_attributes(aligned: true, phones: 'lə-a-zaʁ', syllables: 3)
-      expect(process('le hisser', mode: :classique)).to have_attributes(aligned: true, phones: 'lə-i-se', syllables: 3)
-      expect(process('au hasard')).to have_attributes(aligned: true, phones: 'o-a-zaʁ', syllables: 3)
+      expect(process("l'homme")).to have_attributes(aligne: true, phones: 'lɔm', syllabes: 1)
+      expect(process('le hasard', mode: :classique)).to have_attributes(aligne: true, phones: 'lə-a-zaʁ', syllabes: 3)
+      expect(process('le hisser', mode: :classique)).to have_attributes(aligne: true, phones: 'lə-i-se', syllabes: 3)
+      expect(process('au hasard')).to have_attributes(aligne: true, phones: 'o-a-zaʁ', syllabes: 3)
     end
 
     it 'reconnaît le h aspiré par radical (haute, honteux, haïssiez) sans prendre les h muets voisins' do
@@ -467,8 +467,8 @@ RSpec.describe Scansion do
   describe 'diérèse' do
     it 'coupe un i-glide en deux syllabes avec mode: :classique (violent -> vi-jɔ...)' do
       stub_espeak('un violent héros' => 'œ̃vjolɑ̃eʁo')
-      r = described_class.process_line('un violent héros', mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 1, syllables: 6)
+      r = described_class.traiter_ligne('un violent héros', mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 1, syllabes: 6)
       expect(r.phones).to eq('œ̃-vi-jo-lɑ̃-e-ʁo')
     end
 
@@ -482,18 +482,18 @@ RSpec.describe Scansion do
     it 'coupe un u-glide en deux syllabes avec mode: :classique (nuées -> nu-ées)' do
       stub_espeak("Vous surgissez ! voici qu'à travers les nuées" =>
                   'vusyʁʒisevwasikatʁavɛʁlenye')
-      r = described_class.process_line("Vous surgissez ! voici qu'à travers les nuées",
-                                       mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 1, syllables: 12)
+      r = described_class.traiter_ligne("Vous surgissez ! voici qu'à travers les nuées",
+                                        mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 1, syllabes: 12)
       expect(r.phones).to eq('vu-syʁ-ʒi-se-vwa-si-ka-tʁa-vɛʁ-le-ny-e')
     end
 
     it 'coupe le u de « exténuées » (ex-té-nu-ée, alexandrine à 12)' do
       stub_espeak("Liberté, qu'invoquaient nos voix exténuées," =>
                   'libɛʁtekɛ̃vokɛnovwaɛkstenye')
-      r = described_class.process_line("Liberté, qu'invoquaient nos voix exténuées,",
-                                       mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 1, syllables: 12)
+      r = described_class.traiter_ligne("Liberté, qu'invoquaient nos voix exténuées,",
+                                        mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 1, syllabes: 12)
       expect(r.phones).to eq('li-bɛʁ-te-kɛ̃-vo-kɛ-no-vwa-ɛk-ste-ny-e')
     end
 
@@ -501,23 +501,23 @@ RSpec.describe Scansion do
       stub_espeak("Vous surgissez ! voici qu'à travers les nuées" =>
                   'vusyʁʒisevwasikatʁavɛʁlenye')
       r = process("Vous surgissez ! voici qu'à travers les nuées")
-      expect(r).to have_attributes(dierese: 0, syllables: 11)
+      expect(r).to have_attributes(dierese: 0, syllabes: 11)
       expect(r.phones).to eq('vu-syʁ-ʒi-se-vwa-si-ka-tʁa-vɛʁ-le-nye')
     end
 
     it 'ne scinde pas le « ue » inaccentué même avec mode: :classique (ruelle -> ʁyɛl)' do
       stub_espeak('une ruelle' => 'ynʁyɛl')
-      r = described_class.process_line('une ruelle', mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 0, syllables: 3)
+      r = described_class.traiter_ligne('une ruelle', mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 0, syllabes: 3)
       expect(r.phones).to eq('y-nə-ʁyɛl')
     end
 
     it 'coupe le « ua » final en deux syllabes avec mode: :classique (ruas -> ru-as)' do
       stub_espeak('Toi qui, le front levé, te ruas dans le crime,' =>
                   'twakiləfʁɔ̃ləvetəʁyadɑ̃ləkʁim')
-      r = described_class.process_line('Toi qui, le front levé, te ruas dans le crime,',
-                                       mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 1, syllables: 12)
+      r = described_class.traiter_ligne('Toi qui, le front levé, te ruas dans le crime,',
+                                        mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 1, syllabes: 12)
       expect(r.phones).to eq('twa-ki-lə-fʁɔ̃-lə-ve-tə-ʁy-a-dɑ̃-lə-kʁim')
     end
 
@@ -526,23 +526,23 @@ RSpec.describe Scansion do
                   'twakiləfʁɔ̃ləvetəʁyadɑ̃ləkʁim')
       r = process('Toi qui, le front levé, te ruas dans le crime,')
       # « le »/« te » ont un e fixe : jamais élidés devant une consonne (11)
-      expect(r).to have_attributes(dierese: 0, syllables: 11)
+      expect(r).to have_attributes(dierese: 0, syllabes: 11)
       expect(r.phones).to eq('twa-ki-lə-fʁɔ̃-lə-ve-tə-ʁya-dɑ̃-lə-kʁim')
     end
 
     it 'ne scinde pas le « ua » interne (nuage -> nyaʒ, 1 syllabe) même avec mode: :classique' do
       stub_espeak('un nuage' => 'œ̃nyaʒ')
-      r = described_class.process_line('un nuage', mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 0, syllables: 2)
+      r = described_class.traiter_ligne('un nuage', mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 0, syllabes: 2)
       expect(r.phones).to eq('œ̃-nyaʒ')
     end
 
     it 'coupe le « ou » devant « a » avec mode: :classique (couardise -> cou-ar-dise)' do
       stub_espeak('Malgré ta couardise, il faut combattre, allons !' =>
                   'malgʁetakwaʁdizilfokɔ̃batʁalɔ̃')
-      r = described_class.process_line('Malgré ta couardise, il faut combattre, allons !',
-                                       mode: :classique)
-      expect(r).to have_attributes(aligned: true, dierese: 1, syllables: 12)
+      r = described_class.traiter_ligne('Malgré ta couardise, il faut combattre, allons !',
+                                        mode: :classique)
+      expect(r).to have_attributes(aligne: true, dierese: 1, syllabes: 12)
       expect(r.phones).to eq('mal-gʁe-ta-ku-aʁ-diz-il-fo-kɔ̃-batʁ-a-lɔ̃')
     end
 
@@ -550,7 +550,7 @@ RSpec.describe Scansion do
       stub_espeak('Malgré ta couardise, il faut combattre, allons !' =>
                   'malgʁetakwaʁdizilfokɔ̃batʁalɔ̃')
       r = process('Malgré ta couardise, il faut combattre, allons !')
-      expect(r).to have_attributes(dierese: 0, syllables: 11)
+      expect(r).to have_attributes(dierese: 0, syllabes: 11)
       expect(r.phones).to eq('mal-gʁe-ta-kwaʁ-diz-il-fo-kɔ̃-batʁ-a-lɔ̃')
     end
   end
@@ -560,109 +560,109 @@ RSpec.describe Scansion do
     it 'astre compte 2 syllabes (as-tre) : 8 syllabes au lieu de 7' do
       stub_espeak("L'astre n'est encor qu'étincelle ;" => 'lastʁnɛtɑ̃kɔʁketɛ̃sɛl')
       r = process("L'astre n'est encor qu'étincelle ;")
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('la-stʁə-nɛ-tɑ̃-kɔʁ-ke-tɛ̃-sɛl')
     end
     it 'pluriel en -s : astres -> za-stʁə (8 syllabes)' do
       stub_espeak('Mener tous les astres la nuit ;' => 'mənetulezastʁlanyi')
       r = process('Mener tous les astres la nuit ;')
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('mə-ne-tu-le-za-stʁə-la-nyi')
     end
     it 'pluriel en -s : hydres -> zi-dʁə (12 syllabes)' do
       stub_espeak('Ne voit-il pas ramper les hydres sur leurs ventres ?' => 'nəvwailpaʁɑ̃pelezidʁsyʁlœʁvɑ̃tʁ')
       r = process('Ne voit-il pas ramper les hydres sur leurs ventres ?', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('nə-vwa-il-pa-ʁɑ̃-pe-le-zi-dʁə-syʁ-lœʁ-vɑ̃tʁ')
     end
     it 'pluriel en -s : tonnerres -> tɔ-nɛ-ʁə (8 syllabes)' do
       stub_espeak('Et les tonnerres dans la nue,' => 'eletɔnɛʁdɑ̃lany')
       r = process('Et les tonnerres dans la nue,')
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('e-le-tɔ-nɛ-ʁə-dɑ̃-la-ny')
     end
     it 'guerre -> gɛ-ʁə (12 syllabes)' do
       stub_espeak("La guerre s'est dressée, et j'ai vu, moi rêveur," => 'lagɛʁsɛdʁɛseeʒevymwaʁɛvœʁ')
       r = process("La guerre s'est dressée, et j'ai vu, moi rêveur,")
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('la-gɛ-ʁə-sɛ-dʁɛ-se-e-ʒe-vy-mwa-ʁɛ-vœʁ')
     end
     it 'maître -> mɛ-tʁə (12 syllabes)' do
       stub_espeak('Comme un maître qui rentre en sa maison déserte,' => 'kɔmœ̃mɛtʁkiʁɑ̃tʁɑ̃samɛzɔ̃dezɛʁt')
       r = process('Comme un maître qui rentre en sa maison déserte,')
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('kɔm-œ̃-mɛ-tʁə-ki-ʁɑ̃tʁ-ɑ̃-sa-mɛ-zɔ̃-de-zɛʁt')
     end
     it 'œuvre -> nœ-vʁə (12 syllabes)' do
       stub_espeak("Parce qu'il ne fait pas son œuvre tout de suite," => 'paʁskilnəfɛpasɔ̃nœvʁtudəsyit')
       r = process("Parce qu'il ne fait pas son œuvre tout de suite,", mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('paʁ-sə-kil-nə-fɛ-pa-sɔ̃-nœ-vʁə-tu-də-syit')
     end
     it 'entendre -> tɑ̃-dʁə (12 syllabes)' do
       stub_espeak("Pour t'entendre sonner, je monte sur ma tour," => 'puʁtɑ̃tɑ̃dʁsɔneʒəmɔ̃tsyʁmatuʁ')
       r = process("Pour t'entendre sonner, je monte sur ma tour,", mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('puʁ-tɑ̃-tɑ̃-dʁə-sɔ-ne-ʒə-mɔ̃-tə-syʁ-ma-tuʁ')
     end
     it 'combattre -> kɔ̃-batʁ (12 syllabes avec la diérèse de couardise)' do
       stub_espeak('Malgré ta couardise, il faut combattre, allons !' => 'malgʁetakwaʁdizilfokɔ̃batʁalɔ̃')
-      r = described_class.process_line('Malgré ta couardise, il faut combattre, allons !', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Malgré ta couardise, il faut combattre, allons !', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('mal-gʁe-ta-ku-aʁ-diz-il-fo-kɔ̃-batʁ-a-lɔ̃')
     end
     it 'diérèse u+eu : majestueux -> ma-jes-tu-eux (6 syllabes)' do
       stub_espeak('Majestueux amour !' => 'maʒɛstyøzamuʁ')
-      r = described_class.process_line('Majestueux amour !', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 6)
+      r = described_class.traiter_ligne('Majestueux amour !', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 6)
       expect(r.phones).to eq('ma-ʒɛs-ty-ø-za-muʁ')
     end
     it 'sans diérèse : ma-ʒɛs-tyø (5 syllabes)' do
       stub_espeak('Majestueux amour !' => 'maʒɛstyøzamuʁ')
       r = process('Majestueux amour !')
-      expect(r).to have_attributes(aligned: true, syllables: 5)
+      expect(r).to have_attributes(aligne: true, syllabes: 5)
       expect(r.phones).to eq('ma-ʒɛst-yø-za-muʁ')
     end
     it "le n de « quand » est l'initiale de « nous » (kɑ̃-nu) et « ombre » garde son e (l'om-bʁə) : 12 syllabes" do
       stub_espeak("Quand nous marchons, courbés, dans l'ombre du martyre," => 'kɑ̃numaʁʃɔ̃kuʁbedɑ̃lɔ̃bʁdymaʁtiʁ')
       r = process("Quand nous marchons, courbés, dans l'ombre du martyre,")
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('kɑ̃-nu-maʁ-ʃɔ̃-kuʁ-be-dɑ̃-lɔ̃-bʁə-dy-maʁ-tiʁ')
     end
     it 'idem : aligné à 12 syllabes' do
       stub_espeak('Mais, quand nous étendons les bras dans cette brume,' => 'mɛkɑ̃nuzetɑ̃dɔ̃lebʁadɑ̃sɛtbʁym')
       r = process('Mais, quand nous étendons les bras dans cette brume,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('mɛ-kɑ̃-nu-ze-tɑ̃-dɔ̃-le-bʁa-dɑ̃-sɛ-tə-bʁym')
     end
     it "« nous nous » : le n initial de « nous » n'est PAS légué (régression)" do
       stub_espeak("Nous entendons quelqu'un derrière nous nous dire :" => 'nuzɑ̃tɑ̃dɔ̃kɛlkœ̃dɛʁjɛʁnunudiʁ')
       r = process("Nous entendons quelqu'un derrière nous nous dire :", mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('nu-zɑ̃-tɑ̃-dɔ̃-kɛlk-œ̃-dɛ-ʁjɛ-ʁə-nu-nu-diʁ')
     end
     it 'suite nasale « ɑ̃i » scindée à la frontière : comment-il = 3 syllabes (8 au total)' do
       stub_espeak("Comment il fait tout ce qu'il fait." => 'kɔmɑ̃ilfɛtusəkilfɛ')
       r = process("Comment il fait tout ce qu'il fait.", mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('kɔ-mɑ̃-il-fɛ-tu-sə-kil-fɛ')
     end
     it 'idem (8 syllabes)' do
       stub_espeak("Je sais comment il a fait l'homme," => 'ʒəsɛkɔmɑ̃ilafɛlɔm')
       r = process("Je sais comment il a fait l'homme,", mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('ʒə-sɛ-kɔ-mɑ̃-il-a-fɛ-lɔm')
     end
     it 'hiatus étendue-où : le y de « dyu » est un noyau /y/ compté (8 syllabes)' do
       stub_espeak("Et l'étendue où l'esprit passe ?" => 'eletɑ̃dyulɛspʁipas')
       r = process("Et l'étendue où l'esprit passe ?")
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('e-le-tɑ̃-dy-u-lɛ-spʁi-pas')
     end
     it 'hiatus inter-mot : « tu es » -> ty-ɛ, pas de synérèse entre deux mots (on écrirait « t’es »)' do
       stub_espeak('tu es là' => 'tyɛla')
       r = process('tu es là', mode: :contemporain)
-      expect(r).to have_attributes(aligned: true, syllables: 3)
+      expect(r).to have_attributes(aligne: true, syllabes: 3)
       expect(r.phones).to eq('ty-ɛ-la')
     end
     it 'hiatus inter-mot : « nu et » -> ny-e, mais le glide reste à l’intérieur du mot (fuyait, nuit)' do
@@ -673,63 +673,63 @@ RSpec.describe Scansion do
     it 'le « j » de appuyer (a-p-yi-j-e) est consommé et « ombre » garde son e : 8 syllabes' do
       stub_espeak("Appuyer dans l'ombre du vide" => 'apyijedɑ̃lɔ̃bʁdyvid')
       r = process("Appuyer dans l'ombre du vide")
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('ap-yi-je-dɑ̃-lɔ̃-bʁə-dy-vid')
     end
     it '« ombre » garde son e prononcé devant une consonne (ombres du soir -> zɔ̃-bʁə)' do
       stub_espeak('les ombres du soir' => 'lezɔ̃bʁdyswaʁ')
       r = process('les ombres du soir')
-      expect(r).to have_attributes(aligned: true, syllables: 5)
+      expect(r).to have_attributes(aligne: true, syllabes: 5)
       expect(r.phones).to eq('le-zɔ̃-bʁə-dy-swaʁ')
     end
     it "« l'ombre » s'élide devant une voyelle (ombre = 1 syllabe)" do
       stub_espeak("Dans l'ombre où sont les morts !" => 'dɑ̃lɔ̃bʁusɔ̃lemɔʁ')
       r = process("Dans l'ombre où sont les morts !")
-      expect(r).to have_attributes(aligned: true, syllables: 6)
+      expect(r).to have_attributes(aligne: true, syllabes: 6)
       expect(r.phones).to eq('dɑ̃-lɔ̃bʁ-u-sɔ̃-le-mɔʁ')
     end
     it '« ombres » en fin de vers : e non compté (pluriel EXCEPTIONS_E_PRONONCE)' do
       stub_espeak("suivie d'ombres" => 'syividɔ̃bʁ')
       r = process("suivie d'ombres")
-      expect(r).to have_attributes(aligned: true, syllables: 3)
+      expect(r).to have_attributes(aligne: true, syllabes: 3)
       expect(r.phones).to eq('syi-vi-dɔ̃bʁ')
     end
   end
 
-  describe 'hiatus entre deux mots (count_syllables avec barrières)' do
+  describe 'hiatus entre deux mots (compter_syllabes avec barrières)' do
     it "ne traite pas le y d'un hiatus inter-mot comme un glide (dy-u = 2)" do
-      expect(described_class.count_syllables(%w[d y u], [[2, 'étendue', false]])).to eq(2)
+      expect(described_class.compter_syllabes(%w[d y u], [[2, 'étendue', false]])).to eq(2)
     end
 
     it "garde la règle du glide à l'intérieur d'un mot (f-yi-jɛ = 2)" do
-      expect(described_class.count_syllables(%w[f y i j ɛ])).to eq(2)
-      expect(described_class.count_syllables(%w[d y u])).to eq(1)
+      expect(described_class.compter_syllabes(%w[f y i j ɛ])).to eq(2)
+      expect(described_class.compter_syllabes(%w[d y u])).to eq(1)
     end
   end
 
-  describe 'e final des mots en -Cre en contexte classique (cluster_re_pronounced?)' do
+  describe 'e final des mots en -Cre en contexte classique (re_prononce?)' do
     it 'contexte classique : « sombre » compte son e final (sɔ̃-bʁə, 8 syllabes)' do
       stub_espeak('O sombre mer, que me veux-tu ?' => 'osɔ̃bʁmɛʁkəməvøty')
-      r = described_class.process_line('O sombre mer, que me veux-tu ?', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      r = described_class.traiter_ligne('O sombre mer, que me veux-tu ?', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('o-sɔ̃-bʁə-mɛʁ-kə-mə-vø-ty')
     end
     it 'mode contemporain : « sombre » devant « mer » (labiale m) garde son e (sɔ̃-bʁə, 8 ; except. 1.7)' do
       stub_espeak('O sombre mer, que me veux-tu ?' => 'osɔ̃bʁmɛʁkəməvøty')
       r = process('O sombre mer, que me veux-tu ?')
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('o-sɔ̃-bʁə-mɛʁ-kə-mə-vø-ty')
     end
     it 'mode contemporain, exception 1.7 : « votre part » -> vo-tʁə-paʁ (6 syllabes)' do
       stub_espeak('ait lieu de votre part' => 'ɛljødəvotʁpaʁ')
       r = process('ait lieu de votre part')
-      expect(r).to have_attributes(aligned: true, syllables: 6)
+      expect(r).to have_attributes(aligne: true, syllabes: 6)
       expect(r.phones).to eq('ɛ-ljø-də-vo-tʁə-paʁ')
     end
     it 'mode contemporain, exception 1.7 : « votre rang » -> vo-tʁə-ʁɑ̃ (double r évité)' do
       stub_espeak('votre rang' => 'votʁʁɑ̃')
       r = process('votre rang')
-      expect(r).to have_attributes(aligned: true, syllables: 3)
+      expect(r).to have_attributes(aligne: true, syllabes: 3)
       expect(r.phones).to eq('vo-tʁə-ʁɑ̃')
     end
     it 'mode contemporain, exception 1.7 : -que/-gue gardent leur e devant une labiale, pas -ce' do
@@ -759,19 +759,19 @@ RSpec.describe Scansion do
     it 'mode contemporain : « votre ami » s\'élide normalement (votʁ-a-mi, 3 syllabes)' do
       stub_espeak('votre ami' => 'votʁami')
       r = process('votre ami')
-      expect(r).to have_attributes(aligned: true, syllables: 3)
+      expect(r).to have_attributes(aligne: true, syllabes: 3)
       expect(r.phones).to eq('votʁ-a-mi')
     end
     it 'contexte classique : « notre » -> no-tʁə (6 syllabes)' do
       stub_espeak('Qui vole à Notre-Dame.' => 'kivɔlanotʁdam')
-      r = described_class.process_line('Qui vole à Notre-Dame.', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 6)
+      r = described_class.traiter_ligne('Qui vole à Notre-Dame.', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 6)
       expect(r.phones).to eq('ki-vɔl-a-no-tʁə-dam')
     end
     it 'mode contemporain : « notre » devant consonne garde son e, trois consonnes sinon (6 syllabes)' do
       stub_espeak('Qui vole à Notre-Dame.' => 'kivɔlanotʁdam')
       r = process('Qui vole à Notre-Dame.', mode: :contemporain)
-      expect(r).to have_attributes(aligned: true, syllables: 6)
+      expect(r).to have_attributes(aligne: true, syllabes: 6)
       expect(r.phones).to eq('ki-vɔl-a-no-tʁə-dam')
     end
 
@@ -788,14 +788,14 @@ RSpec.describe Scansion do
     end
     it '« ivre, » devant une pause garde son e compté en classique (i-vʁə, 12 syllabes)' do
       stub_espeak('Le soldat, gai, féroce, ivre, complice obscur,' => 'ləsɔldagefeʁɔsivʁkɔ̃plisɔbskyʁ')
-      r = described_class.process_line('Le soldat, gai, féroce, ivre, complice obscur,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Le soldat, gai, féroce, ivre, complice obscur,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('lə-sɔl-da-ge-fe-ʁɔs-i-vʁə-kɔ̃-plis-ɔb-skyʁ')
     end
     it 'mode contemporain : « ivre, » -> ivʁ devant la virgule, « le » garde son e fixe (11 syllabes)' do
       stub_espeak('Le soldat, gai, féroce, ivre, complice obscur,' => 'ləsɔldagefeʁɔsivʁkɔ̃plisɔbskyʁ')
       r = process('Le soldat, gai, féroce, ivre, complice obscur,', mode: :contemporain)
-      expect(r).to have_attributes(aligned: true, syllables: 11)
+      expect(r).to have_attributes(aligne: true, syllabes: 11)
       expect(r.phones).to eq('lə-sɔl-da-ge-fe-ʁɔs-ivʁ-kɔ̃-plis-ɔb-skyʁ')
     end
     it "-Cre devant une pause : « l'astre, brillant » garde son e en classique, le perd en contemporain" do
@@ -805,27 +805,28 @@ RSpec.describe Scansion do
     end
     it "pluriel en -s d'un mot en -vre : « pauvres » -> po-vʁə (6 syllabes)" do
       stub_espeak('Pauvres petits oiseaux !' => 'povʁpətizwazo')
-      r = described_class.process_line('Pauvres petits oiseaux !', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 6)
+      r = described_class.traiter_ligne('Pauvres petits oiseaux !', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 6)
       expect(r.phones).to eq('po-vʁə-pə-ti-zwa-zo')
     end
   end
 
-  describe 'ciblage mot à mot indépendant (e_words, dierese_words)' do
+  describe 'ciblage mot à mot indépendant (mots_e, mots_dierese)' do
     let(:vers) { 'les alouettes lestes qui mélangent' }
 
     before { stub_espeak(vers => 'lezalwɛtlɛstkimelɑ̃ʒ') }
 
-    it 'e_words : e final compté sur ces seuls mots, -es pluriel compris' do
-      expect(described_class.scan_line(vers, e_words: ['lestes']).phones).to eq('le-za-lwɛt-lɛs-tə-ki-me-lɑ̃ʒ')
-      expect(described_class.scan_line(vers, e_words: ['alouettes']).phones).to eq('le-za-lwɛ-tə-lɛst-ki-me-lɑ̃ʒ')
+    it 'mots_e : e final compté sur ces seuls mots, -es pluriel compris' do
+      expect(described_class.scander_ligne(vers, mots_e: ['lestes']).phones).to eq('le-za-lwɛt-lɛs-tə-ki-me-lɑ̃ʒ')
+      expect(described_class.scander_ligne(vers, mots_e: ['alouettes']).phones).to eq('le-za-lwɛ-tə-lɛst-ki-me-lɑ̃ʒ')
     end
-    it 'dierese_words sans dierese: true : diérèse seule, aucun e compté' do
-      expect(described_class.scan_line(vers, dierese_words: ['alouettes']).phones).to eq('le-za-lu-ɛt-lɛst-ki-me-lɑ̃ʒ')
+    it 'mots_dierese sans dierese: true : diérèse seule, aucun e compté' do
+      expect(described_class.scander_ligne(vers,
+                                           mots_dierese: ['alouettes']).phones).to eq('le-za-lu-ɛt-lɛst-ki-me-lɑ̃ʒ')
     end
     it 'les deux se combinent (lecture à 10 syllabes)' do
-      r = described_class.scan_line(vers, e_words: %w[alouettes lestes], dierese_words: ['alouettes'])
-      expect(r).to have_attributes(phones: 'le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ', syllables: 10)
+      r = described_class.scander_ligne(vers, mots_e: %w[alouettes lestes], mots_dierese: ['alouettes'])
+      expect(r).to have_attributes(phones: 'le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ', syllabes: 10)
     end
   end
 
@@ -845,7 +846,7 @@ RSpec.describe Scansion do
       stub_espeak('les philosophies orientales' => 'lefilozofizoʁjɑ̃tal',
                   'les langues anciennes' => 'lelɑ̃gəzɑ̃sjɛn')
       expect(process('les philosophies orientales', mode: :contemporain).phones).to eq('le-fi-lo-zo-fi-zo-ʁjɑ̃-tal')
-      expect(described_class.scan_line('les langues anciennes', dierese: true, count_mute_e: true).phones)
+      expect(described_class.scander_ligne('les langues anciennes', dierese: true, compter_e_muet: true).phones)
         .to eq('le-lɑ̃-gə-zɑ̃-si-jɛn')
     end
   end
@@ -859,40 +860,40 @@ RSpec.describe Scansion do
     end
     it 'classique : diérèse ou+e (« les alouettes lestes qui mélangent » -> 10)' do
       stub_espeak('les alouettes lestes qui mélangent' => 'lezalwɛtlɛstkimelɑ̃ʒ')
-      r = described_class.scan_line('les alouettes lestes qui mélangent', dierese: true, count_mute_e: true)
-      expect(r).to have_attributes(phones: 'le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ', syllables: 10)
+      r = described_class.scander_ligne('les alouettes lestes qui mélangent', dierese: true, compter_e_muet: true)
+      expect(r).to have_attributes(phones: 'le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ', syllabes: 10)
     end
     it 'classique : « fouet » reste monosyllabe, « ouest » aussi' do
       stub_espeak('le fouet' => 'ləfwɛ', 'ouest' => 'wɛst', 'jouer' => 'ʒwe')
-      expect(described_class.scan_line('le fouet', dierese: true).phones).to eq('lə-fwɛ')
-      expect(described_class.scan_line('ouest', dierese: true).phones).to eq('wɛst')
-      expect(described_class.scan_line('jouer', dierese: true).phones).to eq('ʒu-e')
+      expect(described_class.scander_ligne('le fouet', dierese: true).phones).to eq('lə-fwɛ')
+      expect(described_class.scander_ligne('ouest', dierese: true).phones).to eq('wɛst')
+      expect(described_class.scander_ligne('jouer', dierese: true).phones).to eq('ʒu-e')
     end
   end
 
-  describe 'diérèse ciblée et e des -re en mode classique (fix_candidate_words)' do
+  describe 'diérèse ciblée et e des -re en mode classique (mots_candidats_plus_un)' do
     it 'diérèse du « ou » devant « é » (dénoué -> dé-nu-é, 12 syllabes)' do
       stub_espeak('Et voici dénoué le fil de mes pensées;' => 'evwasidenweləfildəmepɑ̃se')
-      r = described_class.process_line('Et voici dénoué le fil de mes pensées;', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Et voici dénoué le fil de mes pensées;', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('e-vwa-si-de-nu-e-lə-fil-də-me-pɑ̃-se')
     end
     it 'classique ciblé — e de « gloire » compté (gloi-re -> glwa-ʁə), 12 syllabes sans diérèse' do
       stub_espeak('Macbeth règne ; il est plein de gloire. Macbeth, roi,' => 'məkbɛtʁɛɲilɛplɛ̃dəglwaʁməkbɛtʁwa')
-      r = described_class.process_line('Macbeth règne ; il est plein de gloire. Macbeth, roi,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Macbeth règne ; il est plein de gloire. Macbeth, roi,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('mək-bɛt-ʁɛɲ-il-ɛ-plɛ̃-də-glwa-ʁə-mək-bɛt-ʁwa')
     end
     it 'classique ciblé — e de « encore » compté (kɔ-ʁə), 12 syllabes' do
       stub_espeak('Sous l’azur, un peu pâle encore, les buissons' => 'sulazyʁœ̃pøpalɑ̃kɔʁlebyisɔ̃')
-      r = described_class.process_line('Sous l’azur, un peu pâle encore, les buissons', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Sous l’azur, un peu pâle encore, les buissons', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('su-la-zyʁ-œ̃-pø-pal-ɑ̃-kɔ-ʁə-le-byi-sɔ̃')
     end
     it 'classique ciblé — diérèse i+u de « médium » (me-di-jɔm), 12 syllabes' do
       stub_espeak('La flûte au médium a des accents voilés' => 'laflytomedjɔmadezaksɑ̃vwale')
-      r = described_class.process_line('La flûte au médium a des accents voilés', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('La flûte au médium a des accents voilés', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('la-flyt-o-me-di-jɔ-ma-de-zak-sɑ̃-vwa-le')
     end
   end
@@ -900,241 +901,241 @@ RSpec.describe Scansion do
   describe 'règles 0.1.5 : -ce/-ge/-que/-gue comptés, -ent de 3e pl., diérèses u+a / ou+i ciblées, y-glide' do
     it 'classique — e de « Pâques » compté (pâ-ques), 12 syllabes' do
       stub_espeak('La nature s’éveille, et c’est Pâques-fleuries!' => 'lanatyʁsevɛjesɛpakfløʁi')
-      r = described_class.process_line('La nature s’éveille, et c’est Pâques-fleuries!', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('La nature s’éveille, et c’est Pâques-fleuries!', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('la-na-ty-ʁə-se-vɛj-e-sɛ-pa-kə-flø-ʁi')
     end
 
     it 'classique — e de « algue » compté (al-gue), 12 syllabes' do
       stub_espeak('Ne sent point le baiser de l’algue qui le frôle.' => 'nəsɑ̃pwɛ̃ləbɛzedəlalgkiləfʁol')
-      r = described_class.process_line('Ne sent point le baiser de l’algue qui le frôle.', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Ne sent point le baiser de l’algue qui le frôle.', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('nə-sɑ̃-pwɛ̃-lə-bɛ-ze-də-lal-gə-ki-lə-fʁol')
     end
 
     it 'classique — e de « vagues » compté (va-gues), 12 syllabes' do
       stub_espeak('Les vagues me crachaient leur écume au visage!...' => 'levagməkʁaʃɛlœʁekymovizaʒ')
-      r = described_class.process_line('Les vagues me crachaient leur écume au visage!...', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Les vagues me crachaient leur écume au visage!...', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('le-va-gə-mə-kʁa-ʃɛ-lœʁ-e-kym-o-vi-zaʒ')
     end
 
     it 'classique — e de « Cantique » compté (can-ti-que), 12 syllabes' do
       stub_espeak('Rosaire des baisers : Cantique des cantiques!' => 'ʁozɛʁdebɛzekɑ̃tikdekɑ̃tik')
-      r = described_class.process_line('Rosaire des baisers : Cantique des cantiques!', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Rosaire des baisers : Cantique des cantiques!', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('ʁo-zɛ-ʁə-de-bɛ-ze-kɑ̃-ti-kə-de-kɑ̃-tik')
     end
 
     it 'classique — e de « calices » compté (ca-li-ces), 12 syllabes' do
       stub_espeak('Vois ces calices blancs, ces corolles vermeilles,' => 'vwasekalisblɑ̃sekoʁɔlvɛʁmɛj')
-      r = described_class.process_line('Vois ces calices blancs, ces corolles vermeilles,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Vois ces calices blancs, ces corolles vermeilles,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('vwa-se-ka-li-sə-blɑ̃-se-ko-ʁɔ-lə-vɛʁ-mɛj')
     end
 
     it 'classique — e de « rouges » compté (rou-ges), 12 syllabes' do
       stub_espeak('Les gris aux rouges vifs, la corolle déclose' => 'legʁioʁuʒviflakoʁɔldeklɔz')
-      r = described_class.process_line('Les gris aux rouges vifs, la corolle déclose', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Les gris aux rouges vifs, la corolle déclose', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('le-gʁi-o-ʁu-ʒə-vif-la-ko-ʁɔ-lə-de-klɔz')
     end
 
     it 'classique — e de « jonque » compté (jon-que), 12 syllabes' do
       stub_espeak('Lance une jonque fine arrondissant ses voiles.' => 'lɑ̃synʒɔ̃kfinaʁɔ̃disɑ̃sevwal')
-      r = described_class.process_line('Lance une jonque fine arrondissant ses voiles.', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Lance une jonque fine arrondissant ses voiles.', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('lɑ̃s-y-nə-ʒɔ̃-kə-fin-a-ʁɔ̃-di-sɑ̃-se-vwal')
     end
 
     it 'classique — -ent prononcé de « t’arrivent » (3e pl.), 12 syllabes' do
       stub_espeak('Nos cris et nos clameurs t’arrivent en murmures;' => 'nokʁienoklamœʁtaʁivtɑ̃myʁmyʁ')
-      r = described_class.process_line('Nos cris et nos clameurs t’arrivent en murmures;', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Nos cris et nos clameurs t’arrivent en murmures;', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('no-kʁi-e-no-kla-mœʁ-ta-ʁi-vɑ̃-ɑ̃-myʁ-myʁ')
     end
 
     it 'classique — -ent prononcé de « surgissent » (3e pl.), 12 syllabes' do
       stub_espeak('Surgissent à foison. — Savamment, il oppose' => 'syʁʒistafwazɔ̃savamɑ̃ilɔpɔz')
-      r = described_class.process_line('Surgissent à foison. — Savamment, il oppose', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Surgissent à foison. — Savamment, il oppose', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('syʁ-ʒi-sɑ̃-a-fwa-zɔ̃-sa-va-mɑ̃-il-ɔ-pɔz')
     end
 
     it 'classique — diérèse ciblée u+a de « suaves » (su-a-ves), 12 syllabes' do
       stub_espeak('Les suaves aveux dont la langueur enjôle' => 'lesyavzavødɔ̃lalɑ̃gœʁɑ̃ʒol')
-      r = described_class.process_line('Les suaves aveux dont la langueur enjôle', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Les suaves aveux dont la langueur enjôle', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('le-sy-a-və-za-vø-dɔ̃-la-lɑ̃-gœʁ-ɑ̃-ʒol')
     end
 
     it 'classique — diérèse ciblée u+a de « muaient » (mu-a-ient), 12 syllabes' do
       stub_espeak('Les sèves se muaient lentement en dictâmes.' => 'lesɛvsəmyɛlɑ̃tmɑ̃ɑ̃diktam')
-      r = described_class.process_line('Les sèves se muaient lentement en dictâmes.', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Les sèves se muaient lentement en dictâmes.', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('le-sɛ-və-sə-my-ɛ-lɑ̃-tə-mɑ̃-ɑ̃-dik-tam')
     end
 
     it 'classique — diérèse ciblée ou+i de « épanoui » (é-pa-nou-i), 12 syllabes' do
       stub_espeak('Avons épanoui la fleur, mûri le fruit,' => 'avɔ̃zepanwilaflœʁmyʁiləfʁyi')
-      r = described_class.process_line('Avons épanoui la fleur, mûri le fruit,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Avons épanoui la fleur, mûri le fruit,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('a-vɔ̃-ze-pa-nu-i-la-flœʁ-my-ʁi-lə-fʁyi')
     end
 
     it 'classique — diérèse ciblée ou+i de « épanouit » (é-pa-nou-it), 12 syllabes' do
       stub_espeak('Elle s’épanouit dans ses béatitudes.' => 'ɛlsepanwidɑ̃sebeatityd')
-      r = described_class.process_line('Elle s’épanouit dans ses béatitudes.', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Elle s’épanouit dans ses béatitudes.', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('ɛ-lə-se-pa-nu-i-dɑ̃-se-be-a-ti-tyd')
     end
 
     it 'y-glide — pas d’élision devant « Yosen » (peintre -> pein-tʁə), 12 syllabes' do
       stub_espeak('Le bon peintre Yosen a, dès l’aurore rose,' => 'ləbɔ̃pɛ̃tʁjozɛnadɛloʁɔʁʁɔz')
-      r = described_class.process_line('Le bon peintre Yosen a, dès l’aurore rose,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Le bon peintre Yosen a, dès l’aurore rose,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('lə-bɔ̃-pɛ̃-tʁə-jo-zɛ-na-dɛ-lo-ʁɔ-ʁə-ʁɔz')
     end
 
     it 'y-glide — liaison conservée devant « yeux » (les yeux -> le-zjø), vers aligné' do
       stub_espeak('Comme dans tes yeux clairs, ô douce beauté blonde!' => 'kɔmdɑ̃tezjøklɛʁodusboteblɔ̃d')
-      r = described_class.process_line('Comme dans tes yeux clairs, ô douce beauté blonde!', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Comme dans tes yeux clairs, ô douce beauté blonde!', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('kɔ-mə-dɑ̃-te-zjø-klɛʁ-o-du-sə-bo-te-blɔ̃d')
     end
 
-    it 'y_glide? / liaison_initial? : y suivi d’une voyelle est un /j/' do
-      expect(described_class.y_glide?('yeux')).to be true
-      expect(described_class.y_glide?('Yosen')).to be true
-      expect(described_class.y_glide?('vas')).to be false
-      expect(described_class.vowel_initial?('yeux')).to be false # bloque l’élision
-      expect(described_class.liaison_initial?('yeux')).to be true # mais liaison z/s
-      expect(described_class.elides_before?('yeux')).to be false
+    it 'glide_y? / liaison_initiale? : y suivi d’une voyelle est un /j/' do
+      expect(described_class.glide_y?('yeux')).to be true
+      expect(described_class.glide_y?('Yosen')).to be true
+      expect(described_class.glide_y?('vas')).to be false
+      expect(described_class.initiale_vocalique?('yeux')).to be false # bloque l’élision
+      expect(described_class.liaison_initiale?('yeux')).to be true # mais liaison z/s
+      expect(described_class.elide_devant?('yeux')).to be false
     end
   end
 
-  describe 'pluriel en -es/-eux : e muet prononcé avec liaison devant une voyelle (plural_mute_e?)' do
+  describe 'pluriel en -es/-eux : e muet prononcé avec liaison devant une voyelle (pluriel_e_muet?)' do
     it '« nouvelles amours » -> 5 en classique, 4 en lecture de base contemporaine (règle 1.3)' do
       stub_espeak('nouvelles amours' => 'nuvɛlzamuʁ')
       r = process('nouvelles amours', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 5)
+      expect(r).to have_attributes(aligne: true, syllabes: 5)
       expect(r.phones).to eq('nu-vɛ-lə-za-muʁ')
       r2 = plain('nouvelles amours')
-      expect(r2).to have_attributes(aligned: true, syllables: 4)
+      expect(r2).to have_attributes(aligne: true, syllabes: 4)
       expect(r2.phones).to eq('nu-vɛl-za-muʁ')
     end
 
     it 'les déterminants en -es gardent leur e de liaison même en contemporain (« les yeux » -> 2)' do
       stub_espeak('les yeux' => 'lezjø')
       r = process('les yeux', mode: :contemporain)
-      expect(r).to have_attributes(aligned: true, syllables: 2)
+      expect(r).to have_attributes(aligne: true, syllabes: 2)
       expect(r.phones).to eq('le-zjø')
     end
 
     it '« des âmes hautaines » -> de-za-mə-o-tɛn (5 syllabes, contexte classique)' do
       stub_espeak('des âmes hautaines' => 'dezamotɛn')
       r = process('des âmes hautaines', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 5)
+      expect(r).to have_attributes(aligne: true, syllabes: 5)
       expect(r.phones).to eq('de-za-mə-o-tɛn')
     end
 
     it 'le singulier élide toujours : « la table amie » -> la-tabl-a-mi (4 syllabes)' do
       stub_espeak('la table amie' => 'latablami')
       r = process('la table amie')
-      expect(r).to have_attributes(aligned: true, syllables: 4)
+      expect(r).to have_attributes(aligne: true, syllabes: 4)
       expect(r.phones).to eq('la-tabl-a-mi')
     end
 
     it 'devant une consonne le pluriel garde son e en classique (règle 1.2) : « tables blanches » -> 3 syllabes' do
       stub_espeak('tables blanches' => 'tablblɑ̃ʃ')
       r = process('tables blanches', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 3)
+      expect(r).to have_attributes(aligne: true, syllabes: 3)
       expect(r.phones).to eq('ta-blə-blɑ̃ʃ')
     end
 
     it 'mode contemporain, le pluriel perd aussi son e devant une consonne : 2 syllabes' do
       stub_espeak('tables blanches' => 'tablblɑ̃ʃ')
       r = plain('tables blanches')
-      expect(r).to have_attributes(aligned: true, syllables: 2)
+      expect(r).to have_attributes(aligne: true, syllabes: 2)
       expect(r.phones).to eq('tabl-blɑ̃ʃ')
     end
 
-    it 'plural_mute_e? : -es/-eux après une consonne (y compris qu/gu), pas le singulier' do
-      expect(described_class.plural_mute_e?('nouvelles')).to be true
-      expect(described_class.plural_mute_e?('âmes')).to be true
-      expect(described_class.plural_mute_e?('jusques')).to be true
-      expect(described_class.plural_mute_e?('fatigues')).to be true
-      expect(described_class.plural_mute_e?('table')).to be false
-      expect(described_class.plural_mute_e?('amie')).to be false
+    it 'pluriel_e_muet? : -es/-eux après une consonne (y compris qu/gu), pas le singulier' do
+      expect(described_class.pluriel_e_muet?('nouvelles')).to be true
+      expect(described_class.pluriel_e_muet?('âmes')).to be true
+      expect(described_class.pluriel_e_muet?('jusques')).to be true
+      expect(described_class.pluriel_e_muet?('fatigues')).to be true
+      expect(described_class.pluriel_e_muet?('table')).to be false
+      expect(described_class.pluriel_e_muet?('amie')).to be false
     end
   end
 
   describe 'e muet prononcé devant une pause en alexandrine (pause_e, mode classique uniquement)' do
     it 'classique — « Dites, sans l’accuser de chercher un esclave, » -> 12 syllabes (di-tə)' do
       stub_espeak('Dites, sans l’accuser de chercher un esclave,' => 'ditsɑ̃lakyzedəʃɛʁʃeœ̃nɛsklav')
-      r = described_class.process_line('Dites, sans l’accuser de chercher un esclave,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne('Dites, sans l’accuser de chercher un esclave,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to eq('di-tə-sɑ̃-la-ky-ze-də-ʃɛʁ-ʃeʁ-œ̃-nɛ-sklav')
     end
 
     it 'mode :contemporain : la virgule silencie le e caduc, « de » garde son e fixe (11 syllabes)' do
       stub_espeak('Dites, sans l’accuser de chercher un esclave,' => 'ditsɑ̃lakyzedəʃɛʁʃeœ̃nɛsklav')
       r = process('Dites, sans l’accuser de chercher un esclave,', mode: :contemporain)
-      expect(r).to have_attributes(aligned: true, syllables: 11)
+      expect(r).to have_attributes(aligne: true, syllabes: 11)
       expect(r.phones).to eq('dit-sɑ̃-la-ky-ze-də-ʃɛʁ-ʃeʁ-œ̃-nɛ-sklav')
     end
 
     it 'classique — un octosyllabe n’est PAS forcé à 12 (« Ô lâche ! Et peut-être demain, » -> 8)' do
       stub_espeak('Ô lâche ! Et peut-être demain,' => 'olaʃepøɛtʁdəmɛ̃')
-      r = described_class.process_line('Ô lâche ! Et peut-être demain,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      r = described_class.traiter_ligne('Ô lâche ! Et peut-être demain,', mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('o-laʃ-e-pø-ɛ-tʁə-də-mɛ̃')
     end
   end
 
-  describe 'Result#word_spans (spans mot -> syllabes pour les outils en aval)' do
+  describe 'Resultat#etendues_mots (spans mot -> syllabes pour les outils en aval)' do
     it 'découpe « la table ronde » en spans 0 / 1-2 / 3 (contexte classique)' do
       stub_espeak('la table ronde' => 'latablʁɔ̃d')
       r = process('la table ronde', mode: :classique)
-      expect(r.word_spans).to eq([
-                                   { word: 'la', first: 0, last: 0 },
-                                   { word: 'table', first: 1, last: 2 },
-                                   { word: 'ronde', first: 3, last: 3 }
-                                 ])
+      expect(r.etendues_mots).to eq([
+                                      { mot: 'la', debut: 0, fin: 0 },
+                                      { mot: 'table', debut: 1, fin: 2 },
+                                      { mot: 'ronde', debut: 3, fin: 3 }
+                                    ])
     end
 
     it 'ne vole pas la voyelle initiale du mot suivant (« cerveau alors » -> sɛʁ-vo | a-lɔʁ)' do
       stub_espeak('cerveau alors' => 'sɛʁvoalɔʁ')
       r = process('cerveau alors', mode: :contemporain)
-      expect(r).to have_attributes(aligned: true, syllables: 4)
+      expect(r).to have_attributes(aligne: true, syllabes: 4)
       expect(r.phones).to eq('sɛʁ-vo-a-lɔʁ')
-      expect(r.word_spans).to eq([
-                                   { word: 'cerveau', first: 0, last: 1 },
-                                   { word: 'alors', first: 2, last: 3 }
-                                 ])
+      expect(r.etendues_mots).to eq([
+                                      { mot: 'cerveau', debut: 0, fin: 1 },
+                                      { mot: 'alors', debut: 2, fin: 3 }
+                                    ])
     end
 
     it "un fragment sans noyau (« l' ») a un span vide (last < first)" do
       stub_espeak('l’accuser de chercher' => 'lakyzedəʃɛʁʃe')
       r = process('l’accuser de chercher', mode: :classique)
-      expect(r.word_spans.first).to eq({ word: 'l', first: 0, last: -1 })
-      expect(r.word_spans[1][:word]).to eq('accuser')
-      expect(r.word_spans.last).to eq({ word: 'chercher', first: 4, last: 5 })
+      expect(r.etendues_mots.first).to eq({ mot: 'l', debut: 0, fin: -1 })
+      expect(r.etendues_mots[1][:mot]).to eq('accuser')
+      expect(r.etendues_mots.last).to eq({ mot: 'chercher', debut: 4, fin: 5 })
     end
 
     it 'vaut nil en repli (non aligné)' do
       stub_espeak('zzzz qqqq' => 'zɛdqɛk')
       r = process('zzzz qqqq')
-      expect(r.aligned).to be false
-      expect(r.word_spans).to be_nil
+      expect(r.aligne).to be false
+      expect(r.etendues_mots).to be_nil
     end
   end
 
-  describe 'segmentation des groupes voyelle+glide (mark_syllables)' do
+  describe 'segmentation des groupes voyelle+glide (marquer_syllabes)' do
     it 'coupe « nuit est » en nyi-ɛ (glide « yi » = noyau, pas un glide sauté)' do
       stub_espeak('Prince ! il faut en finir, — cette nuit est glacée,' => 'pʁɛ̃silfotɑ̃finiʁsɛtnyiɛglase')
       r = process('Prince ! il faut en finir, — cette nuit est glacée,', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones.split('-').size).to eq(12)
       expect(r.phones).to eq('pʁɛ̃s-il-fo-tɑ̃-fi-niʁ-sɛ-tə-nyi-ɛ-gla-se')
     end
@@ -1144,21 +1145,21 @@ RSpec.describe Scansion do
     it '« brisée, muette de souffrance » -> mu-ɛ-tə (3 syllabes), 8 au total (contexte classique)' do
       stub_espeak('brisée, muette de souffrance' => 'bʁizemyɛtdəsufʁɑ̃s')
       r = process('brisée, muette de souffrance', mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 8)
+      expect(r).to have_attributes(aligne: true, syllabes: 8)
       expect(r.phones).to eq('bʁi-ze-my-ɛ-tə-də-su-fʁɑ̃s')
     end
 
     it 'mode contemporain : e caduc de « muette » non compté, mais « de » garde son e fixe (7)' do
       stub_espeak('brisée, muette de souffrance' => 'bʁizemyɛtdəsufʁɑ̃s')
       r = plain('brisée, muette de souffrance')
-      expect(r).to have_attributes(aligned: true, syllables: 7)
+      expect(r).to have_attributes(aligne: true, syllabes: 7)
       expect(r.phones).to eq('bʁi-ze-my-ɛt-də-su-fʁɑ̃s')
     end
 
     it '« muet » seul en fin de vers -> mu-ɛ (2 syllabes, e final non compté)' do
       stub_espeak('muet' => 'myɛ')
       r = process('muet')
-      expect(r).to have_attributes(aligned: true, syllables: 2)
+      expect(r).to have_attributes(aligne: true, syllabes: 2)
       expect(r.phones).to eq('my-ɛ')
     end
   end
@@ -1195,7 +1196,7 @@ RSpec.describe Scansion do
     end
   end
 
-  describe 'tirage contextuel vers le mètre (process_lines, mode plain)' do
+  describe 'tirage contextuel vers le mètre (traiter_lignes, mode plain)' do
     it "compte l'e caduc d'un vers hors mètre quand les voisins sont unanimes (octosyllabe)" do
       stub_espeak(
         'les gouttes du dernier envol' => 'legutdydɛʁnjeʁɑ̃vɔl',
@@ -1207,11 +1208,11 @@ RSpec.describe Scansion do
       lines = ['les gouttes du dernier envol', 'ciselant le cristal orange',
                'du nœud de l’horizon', 'font un reflet sur ta peau d’ange',
                'duveteuse à partir du col']
-      res = described_class.process_lines(lines, mode: :contemporain)
+      res = described_class.traiter_lignes(lines, mode: :contemporain)
       # compte plain = 7 (gouttes -> gut), tiré à 8 par le contexte octosyllabe
-      expect(res[0].syllables).to eq(8)
+      expect(res[0].syllabes).to eq(8)
       expect(res[0].phones).to eq('le-gu-tə-dy-dɛʁ-njeʁ-ɑ̃-vɔl')
-      expect(res[1].syllables).to eq(8)
+      expect(res[1].syllabes).to eq(8)
     end
 
     it 'ne tire pas un vers déjà sur un mètre (« mon père dormait » -> 8, pɛʁ)' do
@@ -1220,70 +1221,70 @@ RSpec.describe Scansion do
                   'morte, je t’ai vite oubliée' => 'mɔʁtʒətivublie')
       lines = ['morte, je t’ai vite oubliée', 'mon père dormait dessous mes pieds',
                'dessous mon âme leur histoire']
-      res = described_class.process_lines(lines, mode: :contemporain)
-      expect(res[1].syllables).to eq(8) # -re singulier devant 2 consonnes : e muet (1.2 b)
+      res = described_class.traiter_lignes(lines, mode: :contemporain)
+      expect(res[1].syllabes).to eq(8) # -re singulier devant 2 consonnes : e muet (1.2 b)
       expect(res[1].phones).to eq('mɔ̃-pɛʁ-dɔʁ-mɛ-də-su-me-pje')
     end
   end
 
-  describe 'Classique.detect_mode (détection du régime, mode :auto)' do
+  describe 'Classique.detecter_mode (détection du régime, mode :auto)' do
     it ':classique si >= 70 % des comptes (1re passe) tombent sur un mètre pair [6,8,10,12]' do
-      expect(Scansion::Classique.detect_mode([12, 12, 12, 11, 12, 8, 12])).to eq(:classique)
-      expect(Scansion::Classique.detect_mode([8, 8, 8, 8, 9])).to eq(:classique)
+      expect(Scansion::Classique.detecter_mode([12, 12, 12, 11, 12, 8, 12])).to eq(:classique)
+      expect(Scansion::Classique.detecter_mode([8, 8, 8, 8, 9])).to eq(:classique)
     end
 
     it ':contemporain sinon (comptes impairs / irréguliers)' do
-      expect(Scansion::Classique.detect_mode([7, 5, 9, 11, 7, 6, 5])).to eq(:contemporain)
-      expect(Scansion::Classique.detect_mode([12, 12, 7, 5])).to eq(:contemporain)
-      expect(Scansion::Classique.detect_mode([])).to eq(:contemporain)
-      expect(Scansion::Classique.detect_mode([nil, nil])).to eq(:contemporain)
+      expect(Scansion::Classique.detecter_mode([7, 5, 9, 11, 7, 6, 5])).to eq(:contemporain)
+      expect(Scansion::Classique.detecter_mode([12, 12, 7, 5])).to eq(:contemporain)
+      expect(Scansion::Classique.detecter_mode([])).to eq(:contemporain)
+      expect(Scansion::Classique.detecter_mode([nil, nil])).to eq(:contemporain)
     end
 
     it 'prend en compte les rimes strictes de fin de vers (à partir de 4 vers)' do
       # mètres pairs + rimes croisées (ABAB) -> classique
-      expect(Scansion::Classique.detect_mode([12] * 8, keys: %w[a b a b a b a b])).to eq(:classique)
+      expect(Scansion::Classique.detecter_mode([12] * 8, keys: %w[a b a b a b a b])).to eq(:classique)
       # mètres pairs + rimes plates (AABB) -> classique
-      expect(Scansion::Classique.detect_mode([8] * 10, keys: %w[a a b b a a b b a a])).to eq(:classique)
+      expect(Scansion::Classique.detecter_mode([8] * 10, keys: %w[a a b b a a b b a a])).to eq(:classique)
       # mètres pairs mais vers blanc (aucune rime) -> contemporain
-      expect(Scansion::Classique.detect_mode([12] * 8, keys: %w[a b c d e f g h])).to eq(:contemporain)
+      expect(Scansion::Classique.detecter_mode([12] * 8, keys: %w[a b c d e f g h])).to eq(:contemporain)
       # octosyllabes SANS rimes de fin de vers -> contemporain
-      expect(Scansion::Classique.detect_mode([8] * 10, keys: (1..10).map { |i| "k#{i}" })).to eq(:contemporain)
+      expect(Scansion::Classique.detecter_mode([8] * 10, keys: (1..10).map { |i| "k#{i}" })).to eq(:contemporain)
       # moins de 4 vers : le critère de rime ne s'applique pas (mètres seuls)
-      expect(Scansion::Classique.detect_mode([12, 12, 12], keys: %w[a b c])).to eq(:classique)
+      expect(Scansion::Classique.detecter_mode([12, 12, 12], keys: %w[a b c])).to eq(:classique)
     end
 
-    it 'Classique.rhyme_key : voyelle de la dernière syllabe jusqu’à la fin, nasales aplaties' do
+    it 'Classique.cle_rime : voyelle de la dernière syllabe jusqu’à la fin, nasales aplaties' do
       fake = ->(phones) { Struct.new(:phones).new(phones) }
-      expect(Scansion::Classique.rhyme_key(fake.call('ka-ʁe'))).to eq('e') # carrée
-      expect(Scansion::Classique.rhyme_key(fake.call('a-ʁɛ-te'))).to eq('e') # arrêté
-      expect(Scansion::Classique.rhyme_key(fake.call('am'))).to eq('a') # âme
-      expect(Scansion::Classique.rhyme_key(fake.call('pɔʁ'))).to eq('ɔʁ') # port
+      expect(Scansion::Classique.cle_rime(fake.call('ka-ʁe'))).to eq('e') # carrée
+      expect(Scansion::Classique.cle_rime(fake.call('a-ʁɛ-te'))).to eq('e') # arrêté
+      expect(Scansion::Classique.cle_rime(fake.call('am'))).to eq('a') # âme
+      expect(Scansion::Classique.cle_rime(fake.call('pɔʁ'))).to eq('ɔʁ') # port
     end
 
-    it 'process_lines en :auto applique le régime détecté à tout le texte' do
+    it 'traiter_lignes en :auto applique le régime détecté à tout le texte' do
       stub_espeak('la belle table ronde' => 'labɛltablʁɔ̃d')
       # 1re passe : 6 (pair) -> :classique -> e muet compté -> 6
-      rs = described_class.process_lines(['la belle table ronde'] * 3)
-      expect(rs.map(&:syllables)).to eq([6, 6, 6])
+      rs = described_class.traiter_lignes(['la belle table ronde'] * 3)
+      expect(rs.map(&:syllabes)).to eq([6, 6, 6])
       expect(rs.first.phones).to eq('la-bɛ-lə-ta-blə-ʁɔ̃d')
     end
   end
 
   describe 'régressions (revue de code)' do
-    it 'scan_line respecte mute_e_words même sans cache' do
+    it 'scander_ligne respecte mute_e_words même sans cache' do
       stub_espeak('une caresse qui produit' => 'ynkaʁɛskipʁodyi')
       line = 'une caresse qui produit'
-      sans_cache = described_class.scan_line(line, mute_e_words: ['caresse'])
-      avec_cache = described_class.scan_line(line, mute_e_words: ['caresse'], cache: {})
-      expect(sans_cache.syllables).to eq(avec_cache.syllables)
-      expect(sans_cache.syllables).to eq(described_class.scan_line(line).syllables + 1)
+      sans_cache = described_class.scander_ligne(line, mute_e_words: ['caresse'])
+      avec_cache = described_class.scander_ligne(line, mute_e_words: ['caresse'], cache: {})
+      expect(sans_cache.syllabes).to eq(avec_cache.syllabes)
+      expect(sans_cache.syllabes).to eq(described_class.scander_ligne(line).syllabes + 1)
     end
 
-    it 'process_lines en :auto détecte le régime avec les rimes, comme detect_mode' do
+    it 'traiter_lignes en :auto détecte le régime avec les rimes, comme detecter_mode' do
       stub_espeak('la belle table ronde' => 'labɛltablʁɔ̃d')
-      expect(Scansion::Classique).to receive(:detect_mode)
+      expect(Scansion::Classique).to receive(:detecter_mode)
         .with(anything, hash_including(:keys)).and_call_original
-      described_class.process_lines(['la belle table ronde'] * 3)
+      described_class.traiter_lignes(['la belle table ronde'] * 3)
     end
   end
 
@@ -1292,7 +1293,7 @@ RSpec.describe Scansion do
       it "aligne « #{vers} »" do
         stub_espeak(vers => ipa)
         r = plain(vers)
-        expect(r.aligned).to be true
+        expect(r.aligne).to be true
         expect(r.phones).to eq(attendu)
       end
     end
@@ -1300,7 +1301,7 @@ RSpec.describe Scansion do
     it 'garde muet le e interne de vengeance en mode classique (e final compté)' do
       stub_espeak('la vengeance au fourreau' => 'lavɑ̃ʒɑ̃sofuʁo')
       r = process('la vengeance au fourreau', mode: :classique)
-      expect(r.aligned).to be true
+      expect(r.aligne).to be true
       expect(r.phones).to eq('la-vɑ̃-ʒɑ̃s-o-fu-ʁo')
     end
   end
@@ -1308,7 +1309,7 @@ RSpec.describe Scansion do
   describe 'règle 1.2 b (contemporain) : e caduc et diérèse u (Scansion::ECaduc)' do
     def scan(line, raw)
       allow(described_class).to receive(:espeak).and_return(raw)
-      described_class.process_line(line, mode: :contemporain)
+      described_class.traiter_ligne(line, mode: :contemporain)
     end
 
     it 'compte le e devant 3 consonnes ou une consonne géminée' do
@@ -1318,8 +1319,8 @@ RSpec.describe Scansion do
     end
 
     it 'avec 2 consonnes : compté, sauf dans un mot en -re singulier' do
-      expect(scan('mes pères criaient dessous mes pieds', 'mepɛʁkʁiɛdəsumepje').syllables).to eq(9)
-      expect(scan('mon père dormait dessous mes pieds', 'mɔ̃pɛʁdɔʁmɛdəsumepje').syllables).to eq(8)
+      expect(scan('mes pères criaient dessous mes pieds', 'mepɛʁkʁiɛdəsumepje').syllabes).to eq(9)
+      expect(scan('mon père dormait dessous mes pieds', 'mɔ̃pɛʁdɔʁmɛdəsumepje').syllabes).to eq(8)
     end
 
     it 'compte le e du pluriel devant voyelle, avec la liaison ; jamais devant une pause' do
@@ -1327,17 +1328,62 @@ RSpec.describe Scansion do
       expect(scan('noires, mornes et criantes', 'nwaʁmɔʁnzekʁiɑ̃t').phones).to eq('nwaʁ-mɔʁ-nə-ze-kʁi-ɑ̃t')
     end
 
+    it 'un tiret (–, —, ou - entre espaces) est une pause : le e qui le précède ne compte pas' do
+      expect(scan('celle qui hurle – facile', 'sɛlkiyʁlfasil').phones).to eq('sɛ-lə-ki-yʁl-fa-sil')
+      expect(scan('celle qui hurle - facile', 'sɛlkiyʁlfasil').phones).to eq('sɛ-lə-ki-yʁl-fa-sil')
+    end
+
     it 'diérèse du « u » + a/e interne, pas des diérèses classiques' do
       expect(scan('une danse perpétuelle', 'yndɑ̃spɛʁpetyɛl').phones).to eq('y-nə-dɑ̃-sə-pɛʁ-pe-ty-ɛl')
       expect(scan('un emplâtre puant', 'œ̃nɑ̃platʁpyɑ̃').phones).to eq('œ̃-nɑ̃-pla-tʁə-py-ɑ̃')
       expect(scan('les nuées', 'lenye').phones).to eq('le-nye')
+    end
+
+    it 'diérèse du « ou » + e/é/è (jouer, voué, alouettes), + i après consonne et liquide seulement' do
+      expect(scan('de jouer', 'dəʒwe').phones).to eq('də-ʒu-e')
+      expect(scan('mais voué', 'mɛvwe').phones).to eq('mɛ-vu-e')
+      expect(scan('les alouettes lestes', 'lezalwɛtlɛst').phones).to eq('le-za-lu-ɛ-tə-lɛst')
+      expect(scan('l’éblouissement', 'leblwismɑ̃').phones).to eq('le-blu-i-sə-mɑ̃')
+      expect(scan('je jouis', 'ʒəʒwi').phones).to eq('ʒə-ʒwi')
+    end
+
+    it 'pas de diérèse du « ou » devant un e muet, devant a, ni en tête de mot' do
+      expect(scan('on louerait', 'ɔ̃lwəʁɛ').syllabes).to eq(3)
+      expect(scan('ta couardise', 'takwaʁdiz').phones).to eq('ta-kwaʁ-diz')
+      expect(scan('à l’ouest', 'alwɛst').phones).to eq('a-lwɛst')
+    end
+  end
+
+  describe 'e interne après une voyelle : muet dans les deux modes' do
+    it 'ne compte pas le e de dévouement, crierai, paiement, louerait, dénuement' do
+      stub_espeak('le dévouement' => 'lədevumɑ̃', 'je crierai' => 'ʒəkʁiʁe', 'son paiement' => 'sɔ̃pɛmɑ̃',
+                  'on louerait' => 'ɔ̃lwʁɛ', 'le dénuement' => 'lədenyəmɑ̃')
+      expect(described_class.traiter_ligne('le dévouement', mode: :classique).phones).to eq('lə-de-vu-mɑ̃')
+      expect(described_class.traiter_ligne('je crierai', mode: :classique).phones).to eq('ʒə-kʁi-ʁe')
+      expect(described_class.traiter_ligne('son paiement', mode: :contemporain).phones).to eq('sɔ̃-pɛ-mɑ̃')
+      expect(described_class.traiter_ligne('on louerait', mode: :contemporain).phones).to eq('ɔ̃-lu-ʁɛ')
+      expect(described_class.traiter_ligne('le dénuement', mode: :contemporain).phones).to eq('lə-de-ny-mɑ̃')
+    end
+
+    it 'garde le e de -er, -et (appuyer, jouet) et le e après gu/qu (fatiguera)' do
+      stub_espeak('pour appuyer' => 'puʁapyije', 'la fatiguera' => 'lafatigʁa')
+      expect(described_class.traiter_ligne('pour appuyer', mode: :classique).syllabes).to eq(4)
+      expect(described_class.traiter_ligne('la fatiguera', mode: :classique).phones).to eq('la-fa-ti-gə-ʁa')
+    end
+  end
+
+  describe '« ou » devant -e/-es/-ent muet rendu par un glide seul' do
+    it 'ils jouent : le « ou » est la voyelle u (espeak : ilʒw)' do
+      stub_espeak('ils jouent' => 'ilʒw', 'ils jouent dans' => 'ilʒwdɑ̃')
+      expect(described_class.traiter_ligne('ils jouent', mode: :contemporain).phones).to eq('il-ʒu')
+      expect(described_class.traiter_ligne('ils jouent dans', mode: :classique).phones).to eq('il-ʒu-dɑ̃')
     end
   end
 
   describe 'lot 3 : il y a, hiatus du clitique écrit, t euphonique, neuf ans' do
     def scan(line, raw, mode)
       allow(described_class).to receive(:espeak).and_return(raw)
-      described_class.process_line(line, mode: mode).phones
+      described_class.traiter_ligne(line, mode: mode).phones
     end
 
     it 'contemporain : le pronom « y » devant voyelle est le glide j ; classique : voyelle' do
@@ -1366,7 +1412,7 @@ RSpec.describe Scansion do
   describe 'entrée d’espeak-ng' do
     it 'masque balises et entités, lit les nombres en lettres, en gardant les positions' do
       ligne = '<ins>Note</ins> du 16è, 1er &amp; 2nde'
-      expect(described_class.normalize_input(ligne).split).to eq(%w[Note du seizième , premier seconde])
+      expect(described_class.normaliser_entree(ligne).split).to eq(%w[Note du seizième , premier seconde])
       expect(described_class.masque(ligne).length).to eq(ligne.length)
       expect(described_class.masque(ligne).index('Note')).to eq(5)
     end
@@ -1388,7 +1434,7 @@ RSpec.describe Scansion do
 
     it 'fait d’une ligne en chiffres romains un titre sans mot' do
       expect(described_class.titre_romain?('&nbsp;&nbsp;IV.')).to be true
-      expect(described_class.normalize_input('  II')).to eq(' ')
+      expect(described_class.normaliser_entree('  II')).to eq(' ')
       expect(described_class.titre_romain?('Il vit')).to be false
     end
 
@@ -1401,11 +1447,11 @@ RSpec.describe Scansion do
     end
 
     it 'lit « vécus » sans s (réécriture -écues), avec liaison devant voyelle' do
-      allow(described_class).to receive(:espeak_raw).with('je vécues').and_return('ʒə veky')
-      allow(described_class).to receive(:espeak_raw)
+      allow(described_class).to receive(:espeak_brut).with('je vécues').and_return('ʒə veky')
+      allow(described_class).to receive(:espeak_brut)
         .with('nous avons vécues ensemble').and_return('nuz avɔ̃ vekyz ɑ̃sɑ̃bl')
-      expect(described_class.scan_line('je vécus').phones).to eq('ʒə-ve-ky')
-      expect(described_class.scan_line('nous avons vécus ensemble').phones).to eq('nu-za-vɔ̃-ve-ky-zɑ̃-sɑ̃bl')
+      expect(described_class.scander_ligne('je vécus').phones).to eq('ʒə-ve-ky')
+      expect(described_class.scander_ligne('nous avons vécus ensemble').phones).to eq('nu-za-vɔ̃-ve-ky-zɑ̃-sɑ̃bl')
     end
 
     it 'réécrit -sied(s) en -sié(s) pour espeak (sied, assied, assieds-toi)' do
@@ -1422,16 +1468,16 @@ RSpec.describe Scansion do
 
     it 'lit « pays » en deux syllabes : le i après « ay » n’est pas un écho' do
       stub_espeak('le pays dort' => 'ləpɛidɔʁ')
-      expect(described_class.process_line('le pays dort', mode: :contemporain).phones).to eq('lə-pɛ-i-dɔʁ')
+      expect(described_class.traiter_ligne('le pays dort', mode: :contemporain).phones).to eq('lə-pɛ-i-dɔʁ')
     end
 
     it 'classique : un nom propre en -es élide son e devant voyelle si le vers atteint un mètre' do
       l = 'Mettons Jean-Jacques au bagne et Voltaire au chenil.'
       stub_espeak(l => 'mɛtɔ̃ʒɑ̃ʒakobaɲevɔltɛʁoʃənil')
-      r = described_class.process_line(l, mode: :classique)
-      expect(r).to have_attributes(aligned: true, syllables: 12)
+      r = described_class.traiter_ligne(l, mode: :classique)
+      expect(r).to have_attributes(aligne: true, syllabes: 12)
       expect(r.phones).to start_with('mɛ-tɔ̃-ʒɑ̃-ʒak-o')
-      expect(described_class::Classique.elision_candidates(l)).to eq(['jacques'])
+      expect(described_class::Classique.candidats_elision(l)).to eq(['jacques'])
     end
 
     it 'relit sans « th » ni apostrophe devant h ou consonne un vers lu en partie à l’anglaise' do
@@ -1446,21 +1492,21 @@ RSpec.describe Scansion do
 
     it 'voit une pause graphique précédée d’une espace (typographie française)' do
       words = %w[hélas il vient]
-      expect(described_class.pause_flags('Hélas ! il vient', words)).to eq([true, false, false])
-      expect(described_class.pause_flags('Hélas! il vient', words)).to eq([true, false, false])
-      expect(described_class.pause_flags('Hélas il vient', words)).to eq([false, false, false])
+      expect(described_class.marques_pause('Hélas ! il vient', words)).to eq([true, false, false])
+      expect(described_class.marques_pause('Hélas! il vient', words)).to eq([true, false, false])
+      expect(described_class.marques_pause('Hélas il vient', words)).to eq([false, false, false])
     end
 
     it 'réécrit les « th » que espeak-ng lit à l’anglaise, et compte les bascules' do
-      expect(described_class.respell_th('Mithridate, Judith, luths, éthers, Macbeth, Thé'))
+      expect(described_class.reecrire_th('Mithridate, Judith, luths, éthers, Macbeth, Thé'))
         .to eq('Mitridate, Judite, lutes, étères, Macbète, Té')
-      expect(described_class.language_switches('(en)mɪθɹɪdeɪt(fr) ɛ la')).to eq(1)
-      expect(described_class.language_switches('la bɛl tabl')).to eq(0)
+      expect(described_class.changements_de_langue('(en)mɪθɹɪdeɪt(fr) ɛ la')).to eq(1)
+      expect(described_class.changements_de_langue('la bɛl tabl')).to eq(0)
     end
 
     it 'relit le vers réécrit quand espeak-ng bascule en anglais' do
-      allow(described_class).to receive(:espeak_raw).with('Mithridate est là').and_return('(en)mɪθɹɪdeɪt(fr) ɛ la')
-      allow(described_class).to receive(:espeak_raw).with('Mitridate est là').and_return('mitʁidat ɛ la')
+      allow(described_class).to receive(:espeak_brut).with('Mithridate est là').and_return('(en)mɪθɹɪdeɪt(fr) ɛ la')
+      allow(described_class).to receive(:espeak_brut).with('Mitridate est là').and_return('mitʁidat ɛ la')
       expect(described_class.espeak('Mithridate est là')).to eq('mitʁidatɛla')
     end
   end
