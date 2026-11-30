@@ -37,7 +37,7 @@ gem "scansion"
 Ou installez depuis ce répertoire :
 
 ```bash
-gem build scansion.gemspec && gem install ./scansion-3.1.0.gem
+gem build scansion.gemspec && gem install ./scansion-4.0.0.gem
 ```
 
 
@@ -74,7 +74,7 @@ Utilisation comme bibliothèque
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "3.1.0"
+Scansion::VERSION                      # => "4.0.0"
 res = Scansion.traiter_ligne("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllabes                          # => 6
@@ -101,7 +101,7 @@ couches d'accentuation sur une scansion (règles de Delattre) :
   syllabe accentuable ;
 - **temps** : la pulsation du vers. Pour l'instant, ce sont les accents de
   phrase : les temps intercalés (toutes les deux syllabes environ) sont
-  désactivés, les lectures corrigées les ayant réfutés. Une **mesure** finit
+  désactivés pour l'instant. Une **mesure** finit
   sur son temps (règles : 3.5).
 
 Une syllabe au noyau schwa (e caduc restauré) ne porte jamais l'accent.

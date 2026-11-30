@@ -1,12 +1,12 @@
 # Journal des modifications
 
-## Non publié
+## 4.0.0 - 2026-11-30
 
 Les numéros de règle renvoient à `docs/scansion_rules.txt`, renuméroté dans cette version ; les entrées des versions précédentes emploient l'ancienne numérotation.
 
-### Noms en français
+### Noms en français (cassant)
 
-Les constantes, classes, méthodes et membres publics passent en français, comme les commentaires et les messages, pour les relecteurs et utilisateurs francophones. Le comportement ne change pas (mêmes sorties sur les lots corrigés et les corpus). Principaux renommages :
+Les constantes, classes, méthodes et membres publics passent en français, comme les commentaires et les messages, pour les relecteurs et utilisateurs francophones. Le comportement ne change pas (mêmes sorties sur les corpus). Principaux renommages :
 
 - `Scansion.process_line` / `process_lines` -> `traiter_ligne` / `traiter_lignes` ; `scan_line` -> `scander_ligne` ; `detect_mode` -> `detecter_mode` ; `words_of` -> `mots_de` ; `normalize_input` -> `normaliser_entree` ; `main` -> `lancer`.
 - `Scansion::Result` -> `Resultat` : `text`, `raw`, `syllables`, `aligned`, `word_spans`, `fallback?` -> `texte`, `brut`, `syllabes`, `aligne`, `etendues_mots` (`{ mot:, debut:, fin: }`), `repli?`.
@@ -18,26 +18,26 @@ Les constantes, classes, méthodes et membres publics passent en français, comm
 ### Couches rythmiques (`Scansion::Accents`)
 
 - **lecture imposée** : `Accents.analyser_lignes(..., transcriptions: { indice => "syl-syl" })` prend la transcription corrigée à la main d'un vers ; groupes et accents en sont recalculés (sans tirage), les mots étant rapprochés des syllabes par leur IPA. `Scansion.resultat_impose(vers, phones)` construit le résultat correspondant.
-- **temps intercalés désactivés** (3.5, `TEMPS_INTERCALES = false`) : les temps sont pour l'instant les seuls accents de groupe. Sur le lot 4 corrigé (accents seulement, sans « | »), 181 vers comparables : 67 d'accord avec les temps intercalés, 108 sans. Le lecteur laisse jusqu'à 5 syllabes inaccentuées entre deux accents ; ses temps libres (2 à 5 pour 100 syllabes) restent à modéliser par règles mesurées.
-- **registre** (option `registre: :soutenu | :parle` de `traiter_ligne(s)` et `Accents.analyser_ligne(s)`, `:soutenu` par défaut, comportement inchangé) : en registre parlé, les e caducs tombent davantage (1.2 c : e interne entre voyelle + consonne et consonne + voyelle, e final seulement devant 3 consonnes ou une géminée, pas de e de liaison) et pas de tirage vers le mètre. Sur le lot 4, il ne fait pas mieux que le soutenu sur les poèmes étiquetés parlés (93 comptes justes contre 94) : à réserver aux poèmes qui en ont le ton.
-- **temps et mesures** (3.5, nouveau `lib/scansion/temps.rb`) : `Analyse#temps`, `#mesures`, `#notation_temps`, transcription de lecture : ˈ sur chaque syllabe accentuée en lisant, | entre les groupes (ex. « la-ˈmɛ-mə-ˈma-ti-ˈne |-dɑ̃-ˈfɑ̃s »). Un mot fonctionnel d'une syllabe qui mène à la tête de son groupe ne porte pas de temps (« il n'a PAS », « par la volonTÉ »). Chaque accent de groupe est un temps ; entre deux, un temps toutes les deux syllabes, comptées à rebours. Une mesure finit sur son temps, sa coupe peut tomber dans un mot (« souf / fles »). Accord avec les lots corrigés : 8 coupes sur 9 faites dans un mot, 17 accents tapés sur 19.
-- **groupes rythmiques = groupes de sens (Delattre)** (3.3, les deux régimes) : un mot plein avec ses déterminants, nombres, clitiques, auxiliaire ou modal, adverbe et négation. Coupent : le complément en de, l'objet après un verbe, la fin de la négation (« n'est pas | oubliée ») ; deux mots pleins en contemporain seulement. Un groupe d'une syllabe rejoint son voisin à travers la plus faible frontière (`Groupe#force`). Accord avec les lots 1 à 3 : vers entièrement d'accord 249 -> 290 sur 585, jonctions 89,0 % -> 93,2 %.
+- **temps intercalés désactivés** (3.5, `TEMPS_INTERCALES = false`) : les temps sont pour l'instant les seuls accents de groupe.
+- **registre** (option `registre: :soutenu | :parle` de `traiter_ligne(s)` et `Accents.analyser_ligne(s)`, `:soutenu` par défaut, comportement inchangé) : en registre parlé, les e caducs tombent davantage (1.2 c : e interne entre voyelle + consonne et consonne + voyelle, e final seulement devant 3 consonnes ou une géminée, pas de e de liaison) et pas de tirage vers le mètre. À réserver aux poèmes qui en ont le ton.
+- **temps et mesures** (3.5, nouveau `lib/scansion/temps.rb`) : `Analyse#temps`, `#mesures`, `#notation_temps`, transcription de lecture : ˈ sur chaque syllabe accentuée en lisant, | entre les groupes (ex. « la-ˈmɛ-mə-ˈma-ti-ˈne |-dɑ̃-ˈfɑ̃s »). Un mot fonctionnel d'une syllabe qui mène à la tête de son groupe ne porte pas de temps (« il n'a PAS », « par la volonTÉ »). Chaque accent de groupe est un temps ; entre deux, un temps toutes les deux syllabes, comptées à rebours. Une mesure finit sur son temps, sa coupe peut tomber dans un mot (« souf / fles »).
+- **groupes rythmiques = groupes de sens (Delattre)** (3.3, les deux régimes) : un mot plein avec ses déterminants, nombres, clitiques, auxiliaire ou modal, adverbe et négation. Coupent : le complément en de, l'objet après un verbe, la fin de la négation (« n'est pas | oubliée ») ; deux mots pleins en contemporain seulement. Un groupe d'une syllabe rejoint son voisin à travers la plus faible frontière (`Groupe#force`).
 - **positions sonores** (nouveau `lib/scansion/sons.rb`) : `Analyse#sons` donne, pour chaque syllabe, ses phones, sa voyelle, la première consonne de son attaque, si elle ouvre un mot et si c'est un e caduc (schwa hors début de mot) ; `Analyse#e_caducs`, `Scansion.phones_de`. Ce sont les positions de l'assonance et de l'allitération, que claudel calculait de son côté.
 - **graphies** : `Analyse#graphies` et `Resultat#graphies` donnent, pour chaque syllabe, ses phones et les lettres qui les écrivent (`Scansion::Graphie`, positions dans le texte d'origine) ; `nil` pour un vers non aligné.
 
 ### Comptage
 
-- mode contemporain : **diérèse du « ou »** (1.2 b) devant é/è/ê ou devant un e qui sonne (jouer -> ʒu-e, voué, jouet, alouettes -> a-lu-ɛ-tə), devant i seulement après consonne + liquide (éblouissement -> blu-i ; jouis, enfouir gardent le glide) ; pas devant un e muet, devant a, ni en tête de mot. Tirée des lots corrigés 1 à 3 (jouer ×2, voué, alouettes, éblouissement). Sur 4 690 vers des corpus, 12 changent de compte, aucun chez Racine ni Hugo.
+- mode contemporain : **diérèse du « ou »** (1.2 b) devant é/è/ê ou devant un e qui sonne (jouer -> ʒu-e, voué, jouet, alouettes -> a-lu-ɛ-tə), devant i seulement après consonne + liquide (éblouissement -> blu-i ; jouis, enfouir gardent le glide) ; pas devant un e muet, devant a, ni en tête de mot. Sur 4 690 vers des corpus, 12 changent de compte, aucun chez Racine ni Hugo.
 - pause (1.5) : le tiret demi-cadratin « – » et le trait d'union entre espaces « - » marquent une pause comme « — » (« celle qui hurle – facile » -> yʁl, sans e).
 - **e interne après une voyelle** (1.1) : muet dans les deux modes, devant une consonne puis une autre voyelle du mot (dévouement -> de-vu-mɑ̃, crierai, paiement, reniement, louerait -> lu-ʁɛ, s'essaiera) ; pas le e de -er/-ez/-et, ni après gu/qu. Racine (« Qu'il s'essaiera… ») et Hugo (« … vos dévouements allègres ») retombent sur 12 syllabes. Sur 4 690 vers, 6 changent de compte. Le « ou » devant un e muet se lit u (louerait, avouerai : lu-ʁɛ, a-vu-ʁe).
 - « ou » devant -e/-es/-ent muet qu'espeak-ng rend par un glide seul : « ils jouent », « louent », « échouent » perdaient leur voyelle (ilʒw) ; le « ou » est maintenant la voyelle u (il-ʒu), dans les deux modes.
-- mode contemporain : **règle du e caduc** (1.2 b, nouveau `lib/scansion/e_caduc.rb`, appliquée par `traiter_ligne`). Le e final se compte devant une voyelle (avec liaison), devant 3 consonnes ou une consonne géminée, et devant 2 consonnes sauf dans un -re singulier ou si les groupes en deviennent moins réguliers ; jamais devant une pause, en fin de vers, devant le t euphonique ni après un marqueur d'oralité. Diérèse du « u » + a/e interne (actuel, suave). Désaccords de compte avec les lots corrigés : 163 -> 122.
+- mode contemporain : **règle du e caduc** (1.2 b, nouveau `lib/scansion/e_caduc.rb`, appliquée par `traiter_ligne`). Le e final se compte devant une voyelle (avec liaison), devant 3 consonnes ou une consonne géminée, et devant 2 consonnes sauf dans un -re singulier ou si les groupes en deviennent moins réguliers ; jamais devant une pause, en fin de vers, devant le t euphonique ni après un marqueur d'oralité. Diérèse du « u » + a/e interne (actuel, suave).
 - tirage 3.2 : seulement vers le mètre dominant du poème (le tirage sans cible est retiré, la règle 1.2 b le remplace ; `MAX_PULL_SYLLABES`, `PULL_CONTEMPORAIN` supprimés).
 - mode classique : le e se compte devant une pause comme ailleurs (1.5 a), dans toutes les passes ; licence d'élision des noms propres en -es et de « certes » (3.4 c, `elide_words:`).
 - -Cre (1.7) : e dit devant toute consonne en contemporain (« sombre nuit ») ; -que/-gue devant une labiale ; `EXCEPTIONS_E_PRONONCE` réduit à guerre et tonnerre.
 - h aspiré (1.8) : liste de radicaux (`H_ASPIRÉ` : haut, haï, hont, hurl…) ; le e final se dit devant lui dans les deux régimes.
 - diérèses : « u » restauré lu /y/ (nuée -> ny-e) ; diérèse obligatoire après consonne + l/r (cruel -> kʁy-ɛl, 2.8 h) ; synérèse de rien, riant (2.8 e).
-- lot 3 : pronom « y » glide en contemporain (il-ja, 1.11 b) ; monosyllabe à e stable en hiatus (« c'est ce à quoi », 1.3) ; -te devant le t euphonique (existe-t-il, 1.10 b) ; liaison f -> v (neuf ans, 1.13).
+- pronom « y » glide en contemporain (il-ja, 1.11 b) ; monosyllabe à e stable en hiatus (« c'est ce à quoi », 1.3) ; -te devant le t euphonique (existe-t-il, 1.10 b) ; liaison f -> v (neuf ans, 1.13).
 - nombres lus en lettres dans un vers (« depuis 30 ans », « le 17è » ; nouveau `lib/scansion/nombres.rb`) ; dates, titres, fractions, appels de note restent muets (2.1 f).
 - pauses précédées d'une espace (« hélas ! il ») reconnues comme pauses (1.5, 1.13).
 
@@ -49,12 +49,10 @@ Les constantes, classes, méthodes et membres publics passent en français, comm
 
 ### Divers
 
+- `Accents::Token` porte la position de chaque token dans le vers : `char_debut` et `char_fin`, indices du premier/dernier caractère dans `Analyse#texte` (bornes incluses, comme `debut`/`fin` pour les syllabes) — `texte[t.char_debut..t.char_fin] == t.surface`, positions du texte d'origine (ce que `normaliser_entree` remplace est masqué par des espaces). Permet aux outils en aval (éditeur, surlignage) de replacer mots, syllabes et accents dans le texte.
+- `Accents::Analyse#regime` : `:classique` ou `:contemporain`, le régime sous lequel le vers a été analysé (sert à claudel pour pondérer les positions).
 - `docs/scansion_rules.txt` renuméroté et regroupé par principe (sections 0 à 6).
 - plus d'avertissement « circular require » ni « duplicated range » sous `ruby -w`.
-
-## 3.1.0
-
-- `Accents::Token` porte la position de chaque token dans le vers : `char_debut` et `char_fin`, indices du premier/dernier caractère dans `Analysis#text` (bornes incluses, comme `debut`/`fin` pour les syllabes) — `text[t.char_debut..t.char_fin] == t.surface`. Les positions sont celles du texte d'origine : `tokenize` masque ce que `normalize_input` remplace (entités HTML, chiffres) par autant d'espaces (`MASQUE_NORMALISATION`), ce qui donne les mêmes tokens. Permet aux outils en aval (éditeur, surlignage) de replacer les mots, syllabes et accents dans le texte. Ajout rétrocompatible (Struct `keyword_init`) ; analyses inchangées (rendu et tokens identiques sur les 105 samples). Specs : 206 exemples, 0 échec
 
 ## 3.0.0 
 

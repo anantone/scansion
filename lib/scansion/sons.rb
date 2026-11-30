@@ -17,7 +17,7 @@
 #                  « les-tes ») — sa présence dépend des décisions d'e caduc
 #                  (1.2), pas du texte ; « le », « de », « re- » n'en sont pas.
 #
-# La mesure de ces sons (répétition, grappes, normes d'un corpus) n'est pas
+# La mesure de ces sons (répétition, insistances, normes d'un corpus) n'est pas
 # du ressort de scansion : elle vit dans le gem claudel.
 
 # Positions sonores de Scansion::Accents (voir l'en-tête de ce fichier).

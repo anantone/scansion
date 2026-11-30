@@ -205,9 +205,11 @@ module Scansion
     # - +graphies+     : pour chaque syllabe, ses morceaux phonétiques avec
     #                    les lettres de +texte+ qui les écrivent
     #                    (Array<Array<Scansion::Graphie>>, voir Resultat#graphies ;
-    #                    nil si la scansion n'a pas pu aligner les lettres).
+    #                    nil si la scansion n'a pas pu aligner les lettres) ;
+    # - +regime+       : :classique ou :contemporain, le régime sous lequel le
+    #                    vers a été analysé (nil si inconnu).
     Analyse = Struct.new(:texte, :syllabes, :tokens, :groupes, :accents_mots, :avertissements, :graphies, :temps,
-                         keyword_init: true) do
+                         :regime, keyword_init: true) do
       # Accents de phrase (primaire, ˈ) : indice de la dernière syllabe de
       # chaque groupe rythmique.
       # @return [Array<Integer>]
@@ -608,7 +610,8 @@ module Scansion
         analysis = Analyse.new(texte: text, syllabes: syls, tokens: tokens,
                                groupes: groups, accents_mots: wacc, avertissements: warns,
                                graphies: graphies_de(res, text, syls),
-                               temps: temps(tokens, syls, groups, wacc))
+                               temps: temps(tokens, syls, groups, wacc),
+                               regime: contemporain ? :contemporain : :classique)
         analysis.avertissements.concat(valider(analysis))
         analysis
       end

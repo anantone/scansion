@@ -14,8 +14,8 @@ Gem::Specification.new do |spec|
   spec.description   = 'Phonétise des vers français (espeak-ng via phonemizer_ffi), compte les ' \
                        'syllabes et produit groupes rythmiques et accents ˈ/ˌ. Le régime du texte ' \
                        'est détecté automatiquement (mode :auto) : vers classique (mètres pairs ' \
-                       'rimés, diérèses, césure) ou contemporain (e caduc non compté, tirage ' \
-                       'accentuel 2.6).'
+                       'rimés, diérèses, césure) ou contemporain (e caduc selon le contexte, ' \
+                       'tirage vers le mètre dominant). Temps, mesures et positions sonores.'
   spec.homepage      = 'https://github.com/anantone/scansion'
   spec.license       = 'MIT'
   spec.required_ruby_version = '>= 3.1'

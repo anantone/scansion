@@ -1,7 +1,7 @@
 RÈGLES DE SCANSION DU GEM scansion
 ==================================
 (état courant du gem — chaque règle est illustrée par un exemple concret
-tiré des tests ou des échantillons samples/)
+tiré des tests)
 
 Le gem phonétise chaque vers avec espeak-ng (API --ipa), puis aligne les
 lettres orthographiques sur les segments phonétiques (section 2). Toute
@@ -63,8 +63,7 @@ e_final_prononce?.
      a) mode classique : compté — « table ronde » -> ta-blə-ʁɔ̃d (3) ; aussi
         devant un s muet de pluriel : « tables blanches » -> ta-blə-blɑ̃ʃ (3).
      b) mode contemporain, RÈGLE DU E CADUC (e_caduc.rb, Scansion::ECaduc,
-        appliquée par traiter_ligne ; tirée des lots corrigés 1 à 3, 72 %
-        d'accord sur les sites d'e, provisoire). Elle part de la LECTURE DE
+        appliquée par traiter_ligne ; provisoire). Elle part de la LECTURE DE
         BASE (scander_ligne), qui ne compte le e final que dans les cas de 1.7 b
         (-Cre, -rre, labiale) et devant un h aspiré (1.8), et y AJOUTE les e
         qu'elle juge comptés. Le e final d'un mot (-e, -es, -ex) :
@@ -100,10 +99,8 @@ e_final_prononce?.
         tradition » -> yn-tʁa) ou devant une géminée ; ni devant 2
         consonnes (labiale comprise : « mère bureau » -> mɛʁ-by), ni avec
         liaison devant une voyelle (« rennes et » -> ʁɛn-ze). Pas de tirage
-        vers le mètre (3.1, 3.2). Sur le lot 4 corrigé, le registre ne
-        prédit pas bien vos e (même nombre de comptes justes qu'en soutenu
-        sur les poèmes étiquetés parlés : vous gardez des e qu'il fait
-        tomber) ; il ne vaut que pour un poème qui en a vraiment le ton.
+        vers le mètre (3.1, 3.2). Il ne vaut que pour un poème qui a
+        vraiment ce ton.
      E STABLE : le « e fixe » des monosyllabes grammaticaux (le, de, me, te,
      se, que, ne, je, ce — SCHWA_STABLE, schwa_stable?) n'est jamais élidé
      devant une consonne, même en contemporain : « derrière la tête le passé
@@ -316,7 +313,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         reçus, déçus sont déjà lus sans s. « -sied(s) » (sied, assied,
         rassied, messied) -> « -sié(s) » — espeak-ng lisait « sid »
         (« Il te sied bien » -> il-tə-sje-bjɛ̃). Noms anglais lus à la
-        française selon les lectures corrigées (ANGLAIS) : Peter -> pi-tɛʁ,
+        française (ANGLAIS) : Peter -> pi-tɛʁ,
         LinkedIn -> lin-kə-din.
      f) NOMBRES (nombres.rb) : dans un vers qui a d'autres mots, un nombre de
         1 à 3 chiffres est lu en lettres, ordinal compris (« depuis 30 ans »
@@ -538,7 +535,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      groupe de sens (Delattre) — un mot plein avec ce qui en dépend :
      déterminants, nombres, clitiques, auxiliaire ou modal, adverbe,
      négation. Un accent de phrase par groupe, sur sa dernière syllabe
-     accentuable. Règles, tirées des lectures corrigées des lots 1 à 3 :
+     accentuable. Règles :
      a) frontière dure après chaque ponctuation (y compris « " ») ; un mot
         fonctionnel isolé entre virgules reste seul (« donc, | me vautrant »,
         « elle, | image obscure ») ;
@@ -595,13 +592,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      Analyse#temps, #mesures, #notation_temps) : la pulsation du vers, par-
      dessus les groupes (3.3) et les accents de mot.
      ÉTAT ACTUEL : les temps sont les SEULS accents de groupe (a). Les temps
-     intercalés (b à d) sont désactivés (TEMPS_INTERCALES = false) : sur le
-     lot 4 corrigé (181 vers comparables), ils donnaient 67 vers d'accord,
-     les seuls accents de groupe 108 ; le lecteur laisse jusqu'à 5 syllabes
-     inaccentuées et ne marque que 2 (parlé) à 5 (soutenu) temps libres pour
-     100 syllabes. Ils sont à reprendre par règles mesurées (pronom
-     démonstratif « celle », mots longs…). Le modèle désactivé, tiré des
-     lots 1 à 3 (coupes à l'intérieur des mots, accents tapés à la main) :
+     intercalés (b à d) sont désactivés (TEMPS_INTERCALES = false). Le
+     modèle désactivé :
      a) chaque accent de groupe ˈ est un temps, fixe ;
      b) entre deux accents de groupe, un temps toutes les deux syllabes
         (parfois trois), comptées à rebours depuis l'accent de groupe ; deux
