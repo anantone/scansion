@@ -459,13 +459,15 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
   describe 'lecture imposée aux syllabes changées (alignement des mots par l’IPA)' do
     it 'aligne un mot contenant un g (espeak écrit « ɡ » U+0261, les syllabes « g »)' do
       allow(Phonemizer).to receive(:phonemize) do |mots, **|
-        mots.map { |m| { 'je' => 'ʒə', 'veux' => 'vø', 'dire' => 'diʁ', 'noir' => 'nwaʁ',
-                         "d'immigration" => "dimi\u0261\u0281asj\u0254\u0303", 'récente' => 'ʁesɑ̃t' }.fetch(m) }
+        mots.map do |m|
+          { 'je' => 'ʒə', 'veux' => 'vø', 'dire' => 'diʁ', 'noir' => 'nwaʁ',
+            "d'immigration" => "dimi\u0261\u0281asj\u0254\u0303", 'récente' => 'ʁesɑ̃t' }.fetch(m)
+        end
       end
       allow(Scansion).to receive(:espeak).and_return('ʒəvødiʁənwaʁdimigʁasjɔ̃ʁesɑ̃t')
       vers = ["Je veux dire noir d'immigration récente"]
-      a = described_class.analyser_lignes(vers, mode: :contemporain,
-                                          transcriptions: { 0 => 'ʒə-vø-diʁ-ˈnwaʁ |-di-mi-gʁa-ˈsjɔ̃ |-ʁe-ˈsɑ̃t' }).first
+      lue = 'ʒə-vø-diʁ-ˈnwaʁ |-di-mi-gʁa-ˈsjɔ̃ |-ʁe-ˈsɑ̃t'
+      a = described_class.analyser_lignes(vers, mode: :contemporain, transcriptions: { 0 => lue }).first
       expect(a.avertissements).to be_empty
       expect(a.tokens.find { |t| t.surface == "d'immigration" }.then { |t| [t.debut, t.fin] }).to eq([4, 7])
     end
