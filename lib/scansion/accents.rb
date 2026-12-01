@@ -701,7 +701,8 @@ module Scansion
         masque.scan(REGEXP_MOTS) do |m|
           md = Regexp.last_match
           kind = m.match?(REGEXP_PONCTUATION) ? :ponct : :mot
-          tokens << Token.new(surface: m, nature: kind, char_debut: md.begin(0), char_fin: md.end(0) - 1)
+          tokens << Token.new(surface: m.delete(Scansion::JOINT_INVISIBLE), nature: kind,
+                              char_debut: md.begin(0), char_fin: md.end(0) - 1)
         end
         # nombres lus en lettres (Scansion::Nombres) : un token par mot écrit
         # (« trente et un » : 3), aux positions des chiffres

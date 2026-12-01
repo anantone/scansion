@@ -157,7 +157,7 @@ module Scansion
   Resultat = Struct.new(:texte, :brut, :phones, :syllabes, :aligne, :dierese,
                         :etendues_mots, :graphies, keyword_init: true) do
     # true si le vers est retombé sur la sortie brute d'espeak-ng (pas d'alignement)
-    def repli? = !aligned
+    def repli? = !aligne
   end
 
   # État mutable de l'alignement d'UN mot orthographique sur les segments
@@ -618,7 +618,7 @@ module Scansion
     def consommer_partie_serie(head, digraph, run_vowels, boundary_run)
       take = digraph ? [run_vowels, digraph].min : 1
       take = 1 if boundary_run
-      units = head.scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/)
+      units = head.scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/o)
       consumed = units.first(take).join
       rest = head[consumed.length..].to_s
       # espeak-ng fait parfois écho à la 2e lettre du digramme
@@ -1073,7 +1073,7 @@ module Scansion
                     (mot[(i + 1)..].to_s.match?(FINALES_MUETTES) ||
                      (mot[i + 1] && !Scansion.lettre_voyelle?(mot[i + 1]) && mot[i + 1] != 'h'))
 
-      units = head.scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/)
+      units = head.scan(/#{PHONEME_VOYELLE.source}\p{Mn}*/o)
       if suivant_vocalique && units.size > 1
         sortie << [units.first, false]
         segs[curseur] = units[1..].join

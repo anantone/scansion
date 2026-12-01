@@ -1510,4 +1510,40 @@ RSpec.describe Scansion do
       expect(described_class.espeak('Mithridate est là')).to eq('mitʁidatɛla')
     end
   end
+
+  describe 'lettres de style (italique ou gras simulés)' do
+    it 'remplace les lettres « mathématiques » et pleine chasse par des lettres ordinaires, un caractère pour un' do
+      styled = '𝘊’𝘦𝘴𝘵 𝐠𝐫𝐚𝐬 ｍｏｔ ℎ'
+      plain = described_class.lettres_ordinaires(styled)
+      expect(plain).to eq('C’est gras mot h')
+      expect(plain.length).to eq(styled.length) # positions inchangées
+    end
+
+    it 'laisse les symboles sans lettre ordinaire d’un seul caractère (℃, №)' do
+      expect(described_class.lettres_ordinaires('℃ №')).to eq('℃ №')
+    end
+
+    it 'lit un accent tapé comme diacritique séparé (« e » + U+0302) comme la lettre accentuée' do
+      decompose = described_class.traiter_ligne("C’est peut-e\u0302tre la me\u0302me chose", mode: :contemporain)
+      compose = described_class.traiter_ligne('C’est peut-être la même chose', mode: :contemporain)
+      expect(decompose.phones).to eq(compose.phones)
+    end
+
+    it 'garde les positions du texte d’origine quand un accent est séparé (masque, graphies)' do
+      line = "la me\u0302me chose"
+      expect(described_class.masque(line).length).to eq(line.length)
+      a = Scansion::Accents.analyser_ligne(line, mode: :contemporain)
+      mot = a.tokens.find { |t| t.surface == 'même' }
+      expect(line[mot.char_debut..mot.char_fin]).to eq("me\u0302me")
+      lues = a.graphies.flatten.select(&:char_debut).map { |g| [g.phones, line[g.char_debut..g.char_fin]] }
+      expect(lues).to include(%w[ɛ ê], %w[m m])
+    end
+
+    it 'lit un vers en italique simulé comme le même vers en lettres ordinaires' do
+      styled = described_class.traiter_ligne('𝘓𝘦 𝘷𝘦𝘯𝘵 𝘴𝘦 𝘭𝘰𝘯𝘨 𝘥𝘶 𝘣𝘰𝘪𝘴', mode: :contemporain)
+      plain = described_class.traiter_ligne('Le vent se long du bois', mode: :contemporain)
+      expect(styled.phones).to eq(plain.phones)
+      expect(styled.repli?).to be(false)
+    end
+  end
 end

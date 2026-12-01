@@ -285,8 +285,14 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 
 2.1  ENTRÉE ET NETTOYAGE (entree_espeak.rb, normaliser_entree, espeak).
      a) normaliser_entree (appliqué aux mots du vers ET à l'entrée espeak, pour
-        garder lettres et phones cohérents) : retire balises et entités HTML ;
-        vide une ligne réduite à un numéro en chiffres romains (titre).
+        garder lettres et phones cohérents) : remplace d'abord les lettres de
+        style (alphabets « mathématiques » 𝘊’𝘦𝘴𝘵, pleine chasse ｍｏｔ, ℎ ℯ) par
+        leur lettre ordinaire, un caractère pour un (lettres_ordinaires) ;
+        compose les accents tapés comme diacritiques séparés (« e » + U+0302
+        -> « ê », NFC ; pour les positions, masque complète chaque mot composé
+        par des JOINT_INVISIBLE et Graphies replace les lettres sur le texte
+        d'origine) ; retire balises et entités HTML ; vide une ligne réduite à un numéro en
+        chiffres romains (titre).
      b) Sortie espeak-ng nettoyée avant segmentation : marqueurs de langue
         "(en)"/"(fr)" retirés ENTIERS (qu’hier -> (en)kwhˈiə(fr)) ; caractères
         invisibles (BOM, espaces fines), espaces, ˈ ˌ, ‿, ː ˑ, toute

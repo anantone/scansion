@@ -5,6 +5,10 @@
 # espeak seulement (t euphonique, « qu' » familier, aujourd'hui) et relecture
 # des mots en « th » qu'espeak-ng lit à l'anglaise.
 module Scansion
+  # Complète un mot composé dans masque (voir mots_composes) : COMBINING
+  # GRAPHEME JOINER, compté dans \p{Word} (le mot reste d'un tenant), sans son.
+  JOINT_INVISIBLE = "\u034F"
+
   class << self
     # Phonétise, en essayant dans l'ordre : le backend FFI en processus
     # (gem phonemizer_ffi, appelle libespeak-ng directement — pas de
@@ -45,6 +49,7 @@ module Scansion
     # aval ; espeak normalise à nouveau seulement pour rester sûr comme point
     # d'entrée autonome.
     def normaliser_entree(line)
+      line = lettres_ordinaires(line).unicode_normalize(:nfc)
       return ' ' if titre_romain?(line)
 
       lu = line.dup
@@ -68,9 +73,43 @@ module Scansion
     # Ce que normaliser_entree retire, masqué par AUTANT d'espaces : mêmes
     # mots, positions du texte d'origine (Accents.tokeniser, Graphies).
     def masque(line)
+      line = mots_composes(lettres_ordinaires(line))
       return ' ' * line.length if titre_romain?(line)
 
       line.gsub(MASQUE_NORMALISATION) { |m| ' ' * m.length }
+    end
+
+    # Lettres de style (alphabets « mathématiques » 𝘊’𝘦𝘴𝘵, 𝐠𝐫𝐚𝐬, lettres pleine
+    # chasse ｍｏｔ, et les quelques symboles de lettres que ces alphabets
+    # empruntent, ℎ ℯ ℴ) : des sites et réseaux sociaux s'en servent pour
+    # simuler l'italique ou le gras, et espeak-ng ne les lit pas comme des
+    # lettres. Chacune est remplacée par sa lettre ordinaire (compatibilité
+    # Unicode, NFKC), UN caractère pour UN : les positions du texte d'origine
+    # restent valables (masque, Graphies, tokens).
+    STYLES_DE_LETTRES = /[\u{1D400}-\u{1D7FF}\u{FF01}-\u{FF5E}\u{2100}-\u{214F}]/
+
+    def lettres_ordinaires(line)
+      return line unless line.match?(STYLES_DE_LETTRES)
+
+      line.gsub(STYLES_DE_LETTRES) do |c|
+        ordinaire = c.unicode_normalize(:nfkc)
+        ordinaire.length == 1 ? ordinaire : c
+      end
+    end
+
+    # Accents tapés comme diacritiques séparés (« e » + U+0302, texte venu
+    # d'un Mac ou du web) : espeak-ng ne les lit pas (« me\u0302me » -> məm).
+    # normaliser_entree compose tout (NFC). Pour les positions, masque compose
+    # chaque mot et le complète en fin de mot par autant de JOINT_INVISIBLE
+    # qu'il a perdu de caractères : début et fin de mot restent ceux du texte
+    # d'origine (Graphies.positions_lettres replace les lettres du milieu).
+    def mots_composes(line)
+      return line unless line.match?(/\p{M}/)
+
+      line.gsub(/[\p{L}\p{M}]+/) do |mot|
+        compose = mot.unicode_normalize(:nfc)
+        compose + (JOINT_INVISIBLE * (mot.length - compose.length))
+      end
     end
 
     # Ligne réduite à un numéro de section en chiffres romains (II, IV.) :

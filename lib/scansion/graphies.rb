@@ -29,7 +29,7 @@ module Scansion
       # Graphies de chaque syllabe de +phones+ pour le vers +line+, ou nil si
       # les mots alignés ne se retrouvent pas dans +line+.
       def de_ligne(line, phones, words, words_out)
-        graphies_pour(phones, words_out, decalages_mots(line, words))
+        graphies_pour(phones, words_out, decalages_mots(line, words), line)
       end
 
       # Position dans +line+ (texte d'origine) de la 1re lettre de chaque mot
@@ -47,16 +47,15 @@ module Scansion
       # Graphies de chaque syllabe de +phones+ (« la-bɛl-ta-blə ») : les paires
       # des mots alignés, dans l'ordre, ne sont autres que les morceaux entre
       # lesquels marquer_syllabes place ses tirets.
-      def graphies_pour(phones, words_out, offsets)
+      def graphies_pour(phones, words_out, offsets, line = nil)
         return nil unless offsets
 
         pieces = words_out.each_with_index.flat_map do |w, k|
+          lettres = positions_lettres(line, offsets[k], w[:word].length) unless offsets[k].is_a?(Array)
           w[:pairs].zip(lettres_muettes_rattachees(w[:word], w[:pairs], w[:tags])).map do |(ph, _), (from, to)|
-            letters = to > from
             next Graphie.new(phones: ph, char_debut: offsets[k][0], char_fin: offsets[k][1]) if offsets[k].is_a?(Array)
 
-            Graphie.new(phones: ph, char_debut: (offsets[k] + from if letters),
-                        char_fin: (offsets[k] + to - 1 if letters))
+            graphie_lettres(ph, lettres, from, to)
           end
         end
         phones.split('-').map do |syl|
@@ -65,6 +64,29 @@ module Scansion
           return nil unless taken.map(&:phones).join == syl
 
           taken
+        end
+      end
+
+      # Graphie des lettres [premiere, apres[ d'un mot (aucune lettre : son
+      # sans lettre écrite, ex. e caduc restauré).
+      def graphie_lettres(phones, lettres, premiere, apres)
+        return Graphie.new(phones: phones, char_debut: nil, char_fin: nil) unless apres > premiere
+
+        Graphie.new(phones: phones, char_debut: lettres[premiere].first, char_fin: lettres[apres - 1].last)
+      end
+
+      # Pour chaque lettre d'un mot qui commence à +debut+ dans +line+ : ses
+      # positions [première, dernière] dans le texte d'origine. Une lettre y
+      # occupe un caractère, plus ceux de ses diacritiques séparés (« e » +
+      # U+0302) ; sans diacritique séparé, la lettre i est à debut + i.
+      def positions_lettres(line, debut, nombre)
+        return Array.new(nombre) { |i| [debut + i, debut + i] } unless line&.match?(/\p{M}/)
+
+        pos = debut
+        Array.new(nombre) do
+          fin = pos
+          fin += 1 while line[fin + 1]&.match?(/\p{M}/)
+          [pos, fin].tap { pos = fin + 1 }
         end
       end
 
@@ -81,7 +103,7 @@ module Scansion
         tags.each_with_index do |(from, to), idx|
           next if to <= from || wide.key?([from, to])
 
-          vowel = pairs[idx][0].match?(/\A#{PHONEME_VOYELLE.source}/)
+          vowel = pairs[idx][0].match?(/\A#{PHONEME_VOYELLE.source}/o)
           attach = lambda do |j|
             next false if j.negative? || j >= word.size || covered[j]
 

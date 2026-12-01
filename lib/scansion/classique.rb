@@ -40,7 +40,7 @@ module Scansion
     # @return [String, nil]
     def cle_rime(res)
       syl = res.phones.split('-').last.to_s
-      voy = /[#{Scansion::PHONEME_VOYELLE.source.delete('[]')}]/
+      voy = /[#{Scansion::PHONEME_VOYELLE.source.delete('[]')}]/o
       i = syl.index(voy)
       return nil unless i
 

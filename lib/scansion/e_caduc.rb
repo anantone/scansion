@@ -60,6 +60,8 @@ module Scansion
     # Mots qui suivent un marqueur d'oralité (« c'est une » -> sɛ-tyn) : leur
     # e reste muet (Rythme::MARQUEURS_ORALITE).
     def apres_marqueur(norm, words)
+      return [] unless norm.match?(Rythme::MARQUEURS_ORALITE) # le cas courant : pas de regex par mot
+
       words.select { |w| norm.match?(/#{Rythme::MARQUEURS_ORALITE.source}#{Regexp.escape(w)}\b/i) }
     end
 

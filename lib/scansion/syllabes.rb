@@ -17,12 +17,12 @@ module Scansion
       li = 'lʁ'
       gl = 'jɥw'
       na = 'mn'
-      chars.match?(/\A[#{ob}][#{li}][#{gl}]?\z/) ||
-        chars.match?(/\A[#{ob}][#{gl}]\z/) ||
-        chars.match?(/\A[#{li}][#{gl}]\z/) ||
-        chars.match?(/\A[#{na}][#{gl}]\z/) ||
-        chars.match?(/\As[#{gl}]\z/) || # -sion -> sjɔ̃
-        (big && chars.match?(/\As[#{ob}][#{li}]?[#{gl}]?\z/))
+      chars.match?(/\A[#{ob}][#{li}][#{gl}]?\z/o) ||
+        chars.match?(/\A[#{ob}][#{gl}]\z/o) ||
+        chars.match?(/\A[#{li}][#{gl}]\z/o) ||
+        chars.match?(/\A[#{na}][#{gl}]\z/o) ||
+        chars.match?(/\As[#{gl}]\z/o) || # -sion -> sjɔ̃
+        (big && chars.match?(/\As[#{ob}][#{li}]?[#{gl}]?\z/o))
     end
 
     # Insère un séparateur « - » à chaque frontière de syllabe dans une liste

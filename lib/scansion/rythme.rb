@@ -119,10 +119,11 @@ module Scansion
     # de « +e » après un marqueur d'oralité (« c'est une » -> sɛt-yn).
     def candidats_e_muet(line)
       norm = Scansion.normaliser_entree(line)
+      marqueur = norm.match?(MARQUEURS_ORALITE)
       Scansion.mots_de(norm).select do |w|
         next false unless w.match?(/e[sx]?\z/i) && !Scansion::SCHWA_STABLE.include?(w)
 
-        !norm.match?(/#{MARQUEURS_ORALITE.source}#{Regexp.escape(w.downcase)}\b/i)
+        !(marqueur && norm.match?(/#{MARQUEURS_ORALITE.source}#{Regexp.escape(w.downcase)}\b/i))
       end
     end
   end
