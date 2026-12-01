@@ -804,8 +804,12 @@ module Scansion
         warns << "mots non alignés (répartition proportionnelle) : #{unmatched.uniq.join(', ')}" if unmatched.any?
       end
 
+      # IPA comparable entre la phonétisation d'un mot (espeak brut) et les
+      # syllabes : même nettoyage que l'IPA du vers (Scansion.nettoyer_ipa :
+      # « ɡ » U+0261 -> « g », API anglaise d'espeak, marques), sans schwa
+      # ni tiret. Sans lui, tout mot contenant un g restait non aligné.
       def normaliser(str)
-        str.to_s.tr(SCHWA, '').tr('-', '')
+        Scansion.nettoyer_ipa(str).tr(SCHWA, '').tr('-', '')
       end
 
       # ---- groupes ------------------------------------------------------------
@@ -1044,7 +1048,9 @@ module Scansion
           w << "vers de #{n} : la syllabe de rime n'a pas de noyau accentuable — élision suspecte en fin de vers"
         end
 
-        unless a.groupes.any? { |g| g.tokens.last&.fin && g.tokens.last.fin <= c }
+        # la césure est une notion du vers classique : en contemporain, un
+        # groupe peut la traverser sans que le vers soit suspect
+        unless a.regime == :contemporain || a.groupes.any? { |g| g.tokens.last&.fin && g.tokens.last.fin <= c }
           w << "vers de #{n} : pas de frontière de groupe à la césure (syllabe #{c + 1})"
         end
         w

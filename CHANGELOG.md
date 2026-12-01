@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 4.1.1 - 2026-12-01
+
+- **Pas d'avertissement de césure en vers contemporain.** « pas de frontière de groupe à la césure » ne vaut que pour le vers classique : en contemporain, un alexandrin ou un octosyllabe dont un groupe traverse le milieu n'est pas suspect (sur 1 825 vers contemporains des corpus, 28 le recevaient à tort). Les autres vérifications sont inchangées.
+- **Alignement des mots par l'IPA : le « g » d'espeak.** Quand l'alignement exact des mots manque (lecture imposée qui change les syllabes, ou vers que la scansion n'a pas pu aligner), les mots sont rapprochés des syllabes par leur IPA. espeak écrit le g « ɡ » (U+0261) et les syllabes « g » : tout mot contenant un g restait non aligné (« mots non alignés (répartition proportionnelle) : d'immigration »). La phonétisation du mot passe désormais par le même nettoyage que celle du vers (`Scansion.nettoyer_ipa`). Sur 4 718 vers des corpus, 20 vers déjà mal alignés (longues lignes de prose) changent de groupes.
+
 ## 4.1.0 - 2026-11-30
 
 ### Lecture imposée : accents et groupes à la main

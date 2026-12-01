@@ -133,6 +133,25 @@ RSpec.describe Scansion::Accents do
     end
   end
 
+  describe 'avertissement de césure' do
+    # octosyllabe en un seul groupe : pas de frontière après la 4e syllabe
+    def octosyllabe(regime)
+      syls = %w[a e i o u y a e]
+      tokens = syls.each_index.map { |i| Scansion::Accents::Token.new(surface: "m#{i}", nature: :mot, debut: i, fin: i) }
+      groupe = Scansion::Accents::Groupe.new(tokens, 7)
+      Scansion::Accents::Analyse.new(texte: 'x', syllabes: syls, tokens: tokens, groupes: [groupe],
+                                     accents_mots: [], avertissements: [], regime: regime)
+    end
+
+    it 'signale l’absence de frontière à la césure en vers classique' do
+      expect(described_class.send(:valider, octosyllabe(:classique))).to include(/frontière de groupe à la césure/)
+    end
+
+    it 'ne la signale pas en vers contemporain (pas de césure)' do
+      expect(described_class.send(:valider, octosyllabe(:contemporain))).to be_empty
+    end
+  end
+
   describe '.analyser_ligne' do
     it 'analyse une ligne seule (mode classique par défaut, e muet compté)' do
       stub_espeak('la belle table ronde' => 'labɛltablʁɔ̃d')
@@ -434,6 +453,21 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
       it 'un « ˈ » de plus dans un groupe est un temps, pas un second accent de groupe' do
         expect(resume(lire('yn-ˈɔ̃-bʁə-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam'))).to eq([[7, 3], [5, 9], [1, 5, 9]])
       end
+    end
+  end
+
+  describe 'lecture imposée aux syllabes changées (alignement des mots par l’IPA)' do
+    it 'aligne un mot contenant un g (espeak écrit « ɡ » U+0261, les syllabes « g »)' do
+      allow(Phonemizer).to receive(:phonemize) do |mots, **|
+        mots.map { |m| { 'je' => 'ʒə', 'veux' => 'vø', 'dire' => 'diʁ', 'noir' => 'nwaʁ',
+                         "d'immigration" => "dimi\u0261\u0281asj\u0254\u0303", 'récente' => 'ʁesɑ̃t' }.fetch(m) }
+      end
+      allow(Scansion).to receive(:espeak).and_return('ʒəvødiʁənwaʁdimigʁasjɔ̃ʁesɑ̃t')
+      vers = ["Je veux dire noir d'immigration récente"]
+      a = described_class.analyser_lignes(vers, mode: :contemporain,
+                                          transcriptions: { 0 => 'ʒə-vø-diʁ-ˈnwaʁ |-di-mi-gʁa-ˈsjɔ̃ |-ʁe-ˈsɑ̃t' }).first
+      expect(a.avertissements).to be_empty
+      expect(a.tokens.find { |t| t.surface == "d'immigration" }.then { |t| [t.debut, t.fin] }).to eq([4, 7])
     end
   end
 
