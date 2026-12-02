@@ -191,10 +191,27 @@ module Scansion
     # recolle pas un groupe fonctionnel au suivant — « Après tout, | l'autre »)
     # force = force de la frontière APRÈS ce groupe (FORCE_*, ou
     # FORCE_PONCTUATION ; nil pour le dernier groupe du vers)
-    Groupe = Struct.new(:tokens, :accent, :dure, :force) do
-      # Dernière syllabe du groupe : celle de son dernier mot, la ponctuation
-      # qui le clôt (« cuivre , ») n'ayant pas de syllabe ; nil sans mot.
-      def fin = tokens.reverse_each.find(&:fin)&.fin
+    # Un groupe rythmique : ses tokens (mots et ponctuation), son accent (indice
+    # de syllabe), frontière dure, force. Une lecture imposée peut le fermer
+    # DANS son dernier mot, avant un e final (« e-ki-ˈlɛ |-sə-lə-ˈkɔʁ ») :
+    # +coupe+ est alors sa dernière syllabe, et le groupe suivant reçoit les
+    # syllabes restantes du mot dans +report+ (Range) ; le mot reste un token
+    # du premier groupe.
+    Groupe = Struct.new(:tokens, :accent, :dure, :force, :coupe, :report) do
+      # Dernière syllabe du groupe : +coupe+, ou celle de son dernier mot, la
+      # ponctuation qui le clôt (« cuivre , ») n'ayant pas de syllabe ; nil
+      # sans mot.
+      def fin = coupe || tokens.reverse_each.find(&:fin)&.fin
+
+      # Première syllabe du groupe (+report+ compris) ; nil sans mot.
+      def debut = report&.first || tokens.find(&:debut)&.debut
+
+      # Nombre de syllabes du groupe (signature rythmique).
+      def taille
+        n = tokens.sum { |t| t.debut && t.fin ? t.fin - t.debut + 1 : 0 }
+        n -= tokens.reverse_each.find(&:fin).fin - coupe if coupe
+        n + (report&.size || 0)
+      end
     end
 
     # Résultat de l'analyse accentuelle d'un vers (voir
@@ -623,7 +640,7 @@ module Scansion
         groups = fusionner_groupes_fonctionnels(groups)
         # lecture marquée : ses « | » décrivent TOUS les groupes (sans « | »,
         # un seul groupe : effacer une coupe fusionne les deux groupes)
-        groups = regrouper(tokens, marques[:coupes]) if marques
+        groups = regrouper(tokens, marques[:coupes], syls) if marques
         groups.each { |g| g.accent = placer_accent(g, syls) }
         imposer_accents(groups, marques[:accents]) if marques
         wacc = accents_mots(tokens, syls, indice_cesure(syls.size))
@@ -642,22 +659,28 @@ module Scansion
       private
 
       # Groupes d'une lecture imposée, coupés après les syllabes +coupes+ : un
-      # groupe se ferme à la fin du mot qui contient la coupe (une coupe ne
-      # tombe pas dans un mot) ; la ponctuation qui suit le mot reste avec
-      # lui. Les frontières voulues à la main sont dures.
+      # groupe se ferme à la fin du mot qui contient la coupe ; la ponctuation
+      # qui suit le mot reste avec lui. Exception : une coupe suivie, dans son
+      # mot, de syllabes en e seulement (« ˈlɛ |-sə ») reste où elle est, ces
+      # syllabes passant au groupe suivant (Groupe#coupe, #report) — le e
+      # final se lit avec ce qui suit. Les frontières voulues à la main sont dures.
       # @param tokens [Array<Token>]
       # @param coupes [Array<Integer>] indices de syllabes
+      # @param syls [Array<String>] syllabes du vers
       # @return [Array<Groupe>]
-      def regrouper(tokens, coupes)
+      def regrouper(tokens, coupes, syls)
         groups = []
         current = []
         restantes = coupes.sort
-        fermer = false
+        fermeture = nil # [coupe dans le mot ou nil, fin du mot] quand le groupe doit se fermer
+        report = nil
         tokens.each do |t|
-          if fermer && t.nature == :mot && current.any?
-            groups << Groupe.new(current, nil, true, FORCE_PONCTUATION)
+          if fermeture && t.nature == :mot && current.any?
+            coupe, fin_mot = fermeture
+            groups << Groupe.new(current, nil, true, FORCE_PONCTUATION, coupe, report)
+            report = coupe && ((coupe + 1)..fin_mot)
             current = []
-            fermer = false
+            fermeture = nil
           end
           current << t
           next unless t.nature == :mot && t.fin
@@ -666,18 +689,28 @@ module Scansion
           next if coupees.empty?
 
           restantes -= coupees
-          fermer = true
+          c = coupees.max
+          fermeture = [c < t.fin && c >= t.debut.to_i && queue_en_e?(syls, c + 1, t.fin) ? c : nil, t.fin]
         end
-        groups << Groupe.new(current, nil) unless current.empty?
+        groups << Groupe.new(current, nil, nil, nil, nil, report) unless current.empty?
         groups
+      end
+
+      # Les syllabes +premiere+..+derniere+ n'ont pour voyelle que le schwa
+      # (« sə », « tʁə »).
+      def queue_en_e?(syls, premiere, derniere)
+        (premiere..derniere).all? do |i|
+          syl = syls[i].to_s
+          syl.include?(SCHWA) && !syl.delete(SCHWA).match?(Scansion::PHONEME_VOYELLE)
+        end
       end
 
       # Accent de chaque groupe : la dernière syllabe marquée ˈ qu'il couvre,
       # s'il y en a une (sinon l'accent calculé reste).
       def imposer_accents(groups, accents)
         groups.each do |g|
-          lo = g.tokens.map(&:debut).compact.min
-          hi = g.tokens.map(&:fin).compact.max
+          lo = g.debut
+          hi = g.fin
           next if lo.nil? || hi.nil?
 
           marque = accents.select { |i| i.between?(lo, hi) }.max
@@ -1003,8 +1036,8 @@ module Scansion
       def placer_accent(group, syls)
         return nil if group.tokens.empty?
 
-        lo = group.tokens.map(&:debut).compact.min
-        hi = group.tokens.map(&:fin).compact.max
+        lo = group.debut
+        hi = group.fin
         return nil if lo.nil? || hi.nil?
 
         lo = [lo, 0].max

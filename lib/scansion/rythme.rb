@@ -47,9 +47,7 @@ module Scansion
     # @param analysis [Scansion::Accents::Analyse] analyse du vers
     # @return [Array<Integer>]
     def signature(analysis)
-      analysis.groupes.map do |g|
-        g.tokens.sum { |t| t.debut && t.fin ? t.fin - t.debut + 1 : 0 }
-      end
+      analysis.groupes.map(&:taille)
     end
 
     # Score de régularité rythmique d'une signature (voir en-tête).

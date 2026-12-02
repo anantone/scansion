@@ -1,6 +1,10 @@
 # Journal des modifications
 
-## ## 4.2.0 - 2026-12-01
+## Non publié
+
+- **Lecture imposée : une coupe avant le e final d'un mot reste où elle est.** « e-ki-ˈlɛ |-sə-lə-ˈkɔʁ |-a-sə-ˈpwɛ̃ |-de-my-ˈni » se lit 3 3 3 3 : le e de « laisse » passe au groupe suivant. Jusqu'ici, toute coupe tombée dans un mot fermait le groupe à la fin du mot (6 3 3). La règle 3.3 h garde ce cas pour toutes les autres coupes (« dé | muni ») ; seules les syllabes finales en e (« sə », « tʁə ») peuvent passer au groupe suivant. `Groupe` prend deux champs, `coupe` (dernière syllabe du groupe quand il finit dans un mot) et `report` (syllabes reçues du mot précédent), et trois méthodes : `debut`, `fin`, `taille` ; `Rythme.signature`, le placement des accents et `notation`/`notation_temps` s'en servent. Les groupes calculés ne coupent jamais un mot : analyses des corpus inchangées.
+
+## 4.2.0 - 2026-12-01
 
 - **Lecture imposée aux syllabes changées : les mots restent à leur place.** Retirer un e d'une lecture (« ɑ̃-tjɛ-ʁə-ˈmɑ̃ » -> « ɑ̃-tjɛ-ʁˈmɑ̃ ») déplaçait les coupes de groupe ailleurs dans le vers (« mab-sɑ̃-ˈteʁ |-ɛ̃ » -> « mab-sɑ̃-ˈteʁ-ɛ̃ | ») : dès que les syllabes différaient de la lecture calculée, les mots étaient retrouvés par l'IPA de chacun, prononcé seul, qui ne connaît ni les liaisons (« m'absenter » /mabsɑ̃te/ contre « teʁ ») ni les e caducs ; le premier mot manqué passait à une répartition proportionnelle qui décalait tous les suivants, et une coupe tombée dans un mot ferme le groupe à la fin du mot. Les mots de la lecture calculée sont désormais reportés sur les syllabes imposées (`Scansion.transposer_etendues`) : les deux suites de phones sont alignées (distance d'édition) et chaque syllabe va au mot qui possède le plus de ses phones. Sur 448 vers des corpus corrigés d'un e, la répartition proportionnelle passe de 84 % à 0 %. L'IPA reste le dernier recours.
 - **Coupe de groupe après une ponctuation.** Un groupe qui finit par une ponctuation (« Ta chevelure cuivre , ») ne montrait pas son « | » dans `Analyse#notation_temps` et `#notation`, et ne comptait pas comme frontière à la césure : la ponctuation n'a pas de syllabe. Nouveau `Groupe#fin`, la dernière syllabe du groupe. Les groupes calculés ne finissent pas par une ponctuation : analyses des corpus inchangées ; seules les lectures imposées sont touchées.

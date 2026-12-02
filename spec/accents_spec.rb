@@ -441,9 +441,10 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
         expect(a.notation_temps).to eq('yn-ˈɔ̃-bʁə |-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam')
       end
 
-      it 'une coupe dans un mot ferme le groupe à la fin du mot' do
-        a = lire('yn-ˈɔ̃ |-bʁə-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam')
-        expect(Scansion::Rythme.signature(a)).to eq([3, 4, 3])
+      it 'une coupe avant le e final du mot le fait passer au groupe suivant' do
+        a = lire('yn-ˈɔ̃ |-bʁə-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam') # « om | bre »
+        expect(Scansion::Rythme.signature(a)).to eq([2, 5, 3])
+        expect(a.notation_temps).to eq('yn-ˈɔ̃ |-bʁə-ʁɔz-e-ˈpa-lə |-də-vjɛj-ˈdam')
       end
 
       it 'sans « | », le vers marqué est un seul groupe' do
@@ -519,6 +520,28 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
     it 'laisse la lecture sans étendues si la lecture calculée n’en a pas' do
       impose = resultat('a-b')
       expect(Scansion.transposer_etendues(impose, resultat('a-b-c'))).to be(impose)
+    end
+  end
+
+  describe 'lecture imposée : coupe dans un mot avant son e final' do
+    let(:vers) { ['Et qui laisse le corps à ce point démuni'] }
+    let(:lire) do
+      ->(lue) { described_class.analyser_lignes(vers, mode: :contemporain, transcriptions: { 0 => lue }).first }
+    end
+
+    it 'garde la coupe avant le e de « laisse » : 3 3 3 3' do
+      a = lire.call('e-ki-ˈlɛ-|sə -lə-ˈkɔʁ |-a-sə-ˈpwɛ̃ |-de-my-ˈni')
+      expect(Scansion::Rythme.signature(a)).to eq([3, 3, 3, 3])
+      expect(a.notation_temps).to eq('e-ki-ˈlɛ |-sə-lə-ˈkɔʁ |-a-sə-ˈpwɛ̃ |-de-my-ˈni')
+      expect(a.groupes.map { |g| [g.debut, g.fin] }).to eq([[0, 2], [3, 5], [6, 8], [9, 11]])
+      expect(a.avertissements).to be_empty
+      expect(lire.call(a.notation_temps).notation_temps).to eq(a.notation_temps) # relecture stable
+    end
+
+    it 'une autre coupe dans un mot ferme le groupe à la fin du mot (« dé | muni »)' do
+      a = lire.call('e-ki-ˈlɛ-sə-lə-ˈkɔʁ |-a-sə-ˈpwɛ̃ |-de-|my-ˈni')
+      expect(a.groupes.last.fin).to eq(11)
+      expect(Scansion::Rythme.signature(a)).to eq([6, 3, 3])
     end
   end
 
