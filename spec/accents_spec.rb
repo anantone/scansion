@@ -473,6 +473,55 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
     end
   end
 
+  describe 'lecture imposée aux syllabes changées (mots reportés de la lecture calculée)' do
+    vers = "M'absenter un cycle le requiert entièrement"
+    mots = ->(a) { a.tokens.select { |t| t.nature == :mot }.to_h { |t| [t.surface, [t.debut, t.fin]] } }
+
+    it 'retirer un e garde les mots et les groupes à leur place (« entièr(e)ment »)' do
+      calcule = described_class.analyser_lignes([vers], mode: :contemporain).first
+      lue = calcule.notation_temps.sub('ʁə-ˈmɑ̃', 'ʁˈmɑ̃')
+      a = described_class.analyser_lignes([vers], mode: :contemporain, transcriptions: { 0 => lue }).first
+      expect(a.avertissements).to be_empty
+      expect(a.notation_temps).to eq(lue.sub('ʁˈmɑ̃', 'ˈʁmɑ̃'))
+      attendus = mots.call(calcule).merge('entièrement' => [9, 11])
+      expect(mots.call(a)).to eq(attendus)
+    end
+
+    it 'garde la coupe après une ponctuation (« cuivre , | tes rives »)' do
+      lue = 'ta-ʃvə-lyʁ-ˈkyivʁ |-te-ˈʁiv'
+      cuivre = ['Ta chevelure cuivre, tes rives']
+      a = described_class.analyser_lignes(cuivre, mode: :contemporain, transcriptions: { 0 => lue }).first
+      expect(a.notation_temps).to eq(lue)
+      expect(a.groupes.map(&:fin)).to eq([3, 5])
+    end
+
+    def resultat(phones, spans = nil)
+      Scansion::Resultat.new(texte: '', brut: phones.delete('-'), phones: phones, syllabes: phones.split('-').size,
+                             aligne: true, dierese: 0, etendues_mots: spans, graphies: nil)
+    end
+
+    let(:calcule) do
+      resultat('mab-sɑ̃-teʁ-ɑ̃-tjɛ-ʁə-mɑ̃',
+               [{ mot: 'm', debut: 0, fin: -1 }, { mot: 'absenter', debut: 0, fin: 2 },
+                { mot: 'entièrement', debut: 3, fin: 6 }])
+    end
+
+    it 'reporte les mots sur une syllabe retirée, fondue dans sa voisine' do
+      r = Scansion.transposer_etendues(resultat('mab-sɑ̃-teʁ-ɑ̃-tjɛʁ-mɑ̃'), calcule)
+      expect(r.etendues_mots.map { |e| [e[:debut], e[:fin]] }).to eq([[0, -1], [0, 2], [3, 5]])
+    end
+
+    it 'donne une syllabe ajoutée (diérèse) au mot qui la porte' do
+      r = Scansion.transposer_etendues(resultat('mab-sɑ̃-teʁ-ɑ̃-ti-jɛ-ʁə-mɑ̃'), calcule)
+      expect(r.etendues_mots.map { |e| [e[:debut], e[:fin]] }).to eq([[0, -1], [0, 2], [3, 7]])
+    end
+
+    it 'laisse la lecture sans étendues si la lecture calculée n’en a pas' do
+      impose = resultat('a-b')
+      expect(Scansion.transposer_etendues(impose, resultat('a-b-c'))).to be(impose)
+    end
+  end
+
   describe 'Scansion.marques_lecture' do
     it 'relève les syllabes accentuées et les coupes de groupe' do
       expect(Scansion.marques_lecture('mɔ̃-nɑ̃-ˈfɑ̃ |-ma-ˈsœʁ')).to eq(accents: [2, 4], coupes: [2])

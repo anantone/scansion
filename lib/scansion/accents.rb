@@ -191,7 +191,11 @@ module Scansion
     # recolle pas un groupe fonctionnel au suivant — « Après tout, | l'autre »)
     # force = force de la frontière APRÈS ce groupe (FORCE_*, ou
     # FORCE_PONCTUATION ; nil pour le dernier groupe du vers)
-    Groupe = Struct.new(:tokens, :accent, :dure, :force)
+    Groupe = Struct.new(:tokens, :accent, :dure, :force) do
+      # Dernière syllabe du groupe : celle de son dernier mot, la ponctuation
+      # qui le clôt (« cuivre , ») n'ayant pas de syllabe ; nil sans mot.
+      def fin = tokens.reverse_each.find(&:fin)&.fin
+    end
 
     # Résultat de l'analyse accentuelle d'un vers (voir
     # Scansion::Accents.analyser_ligne / .analyser_lignes) :
@@ -230,7 +234,7 @@ module Scansion
                    else
                      s
                    end
-          boundary = groupes.any? { |g| g.tokens.last&.fin == i }
+          boundary = groupes.any? { |g| g.fin == i }
           boundary ? "#{marked} |" : marked
         end.join('-').sub(/ \|$/, '')
       end
@@ -256,7 +260,7 @@ module Scansion
         accentuees = temps.to_a | accents
         syllabes.each_with_index.map do |s, i|
           marked = accentuees.include?(i) ? "ˈ#{s}" : s
-          groupes.any? { |g| g.tokens.last&.fin == i } ? "#{marked} |" : marked
+          groupes.any? { |g| g.fin == i } ? "#{marked} |" : marked
         end.join('-').sub(/ \|$/, '')
       end
     end
@@ -304,8 +308,9 @@ module Scansion
             marques = Scansion.marques_lecture(transcriptions[i])
             # mêmes syllabes que la lecture calculée (seuls les accents ou les
             # groupes changent) : on garde son alignement exact des mots et
-            # des lettres, que la lecture imposée ne retrouve que par l'IPA
-            res = impose.phones == calcule.phones ? calcule : impose
+            # des lettres ; sinon, ses mots sont reportés sur les syllabes
+            # imposées (Scansion.transposer_etendues), l'IPA en dernier recours
+            res = impose.phones == calcule.phones ? calcule : Scansion.transposer_etendues(impose, calcule)
           else
             res = calcule
           end
@@ -974,7 +979,7 @@ module Scansion
         s = c
         s -= 1 while s.positive? && (syls[s].nil? || !porte_accent?(syls[s]))
         # une frontière de groupe (mot plein ou ponctuation) avant la césure suffit
-        return groups if groups.any? { |g| g.tokens.last&.fin && g.tokens.last.fin <= c }
+        return groups if groups.any? { |g| g.fin && g.fin <= c }
 
         out = []
         groups.each do |g|
@@ -1051,7 +1056,7 @@ module Scansion
 
         # la césure est une notion du vers classique : en contemporain, un
         # groupe peut la traverser sans que le vers soit suspect
-        unless a.regime == :contemporain || a.groupes.any? { |g| g.tokens.last&.fin && g.tokens.last.fin <= c }
+        unless a.regime == :contemporain || a.groupes.any? { |g| g.fin && g.fin <= c }
           w << "vers de #{n} : pas de frontière de groupe à la césure (syllabe #{c + 1})"
         end
         w
