@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 4.3.0 - 2026-12-02
 
 - **Lecture imposée : une coupe avant le e final d'un mot reste où elle est.** « e-ki-ˈlɛ |-sə-lə-ˈkɔʁ |-a-sə-ˈpwɛ̃ |-de-my-ˈni » se lit 3 3 3 3 : le e de « laisse » passe au groupe suivant. Jusqu'ici, toute coupe tombée dans un mot fermait le groupe à la fin du mot (6 3 3). La règle 3.3 h garde ce cas pour toutes les autres coupes (« dé | muni ») ; seules les syllabes finales en e (« sə », « tʁə ») peuvent passer au groupe suivant. `Groupe` prend deux champs, `coupe` (dernière syllabe du groupe quand il finit dans un mot) et `report` (syllabes reçues du mot précédent), et trois méthodes : `debut`, `fin`, `taille` ; `Rythme.signature`, le placement des accents et `notation`/`notation_temps` s'en servent. Les groupes calculés ne coupent jamais un mot : analyses des corpus inchangées.
 
