@@ -31,8 +31,16 @@ module Scansion
   # Mètres de vers reconnus (tirage contextuel, règles 3.1/3.2).
   METRES = [6, 8, 10, 12].freeze
   # Mots d'une ligne potentiellement soumis à diérèse (règle 1.12) : « i » suivi
-  # d'une voyelle (sauf hier), « u » suivi de é/è/eu ou d'un a final, « ou » suivi de a.
-  MOT_DIERESE = /i[aàâäeéèêoôöœu]|u[éè]|ueu|ua|oui|oua/
+  # d'une voyelle, ou « y » après consonne ou h (hyacinthe, hyène),
+  # « u » suivi de é/è/eu, d'un a ou d'un e/ê après consonne (tuer, mutuel ;
+  # pas gu/qu), « ou » suivi de a/e/é/è/i/ï, et la famille de « ruine »
+  # (UI_DIERESE_CLASSIQUE).
+  MOT_DIERESE = /i[aàâäeéèêoôöœu]|[bcdfghjklmnpqrstvwxzç]y[aàâäeéèêoôöœu]|u[éè]|ueu|ua|oui|ouï|oua|ou[eéè]|
+                 (?<![aeiouyàâäéèêëîïôöùûüœgq])u[eê]|\A(?:b?ruin|bruir|suicid)/x
+  # « ui » scindé en vers classique, re-scan ciblé seulement (règle 1.12,
+  # lexicale) : ruine, ruiné, bruine, bruire, suicide — ru-i-ne. Pas bruit,
+  # fruit, nuit, détruire.
+  UI_DIERESE_CLASSIQUE = /\A(?:b?ruin|bruir|suicid)/
 
   PHONEME_VOYELLE = /[aeiouyɛɔəɑøœæɒʌɪ]/
   LETTRE_VOYELLE = /[aeiouyàâäéèêëîïôöùûüœ]/
@@ -459,7 +467,7 @@ module Scansion
                     (mot[i + 1].to_s.match?(/[éè]/) ||
                      mot[(i + 1)..].to_s.match?(/\Aa(?:[sx])?\z/) ||
                      mot[(i + 1)..].to_s.start_with?('eu') ||
-                     (mots_dierese && mot[i + 1].to_s.match?(/[aeê]/))) && # ciblé : suaves, actuel
+                     (mots_dierese && Scansion.u_dierese_ciblee?(mot, i))) && # ciblé : suaves, ruine
                     head[0].match?(/[yɥw]/) &&
                     (head.each_char.count { |c| c.match?(PHONEME_VOYELLE) } >= 2 ||
                      (segs[curseur + 1] && segs[curseur + 1][0].match?(PHONEME_VOYELLE)))
@@ -694,10 +702,13 @@ module Scansion
 
     # DIÉRÈSE : un « i » devant une voyelle pleine qu'espeak-ng a rendu
     # comme un glide compte pour DEUX syllabes en vers (lion -> li-jɔ̃,
-    # violent -> vi-jɔ-lɑ̃, dieu -> di-jø) — sauf « hier » [jɛʁ]
+    # violent -> vi-jɔ-lɑ̃, dieu -> di-jø) — sauf « hier » [jɛʁ], scindé
+    # seulement en re-scan ciblé (hi-er) ; de même un
+    # « y » après consonne ou h (hyacinthe -> i-ja-sɛ̃t, hyène -> i-jɛn), mais
+    # pas après voyelle (voyage, royaume) ni en tête de mot (yeux)
     def glide_dierese_i(ch)
-      return unless dierese_active? && ch == 'i' && mot != 'hier' &&
-                    mot[i + 1].to_s.match?(/[aàâäeéèêoôöœu]/) &&
+      return unless dierese_active? && (ch == 'i' || Scansion.y_scindable?(mot, i, ch)) &&
+                    (mot != 'hier' || mots_dierese&.include?('hier')) && mot[i + 1].to_s.match?(/[aàâäeéèêoôöœu]/) &&
                     segs[curseur + 1] && segs[curseur + 1][0].match?(PHONEME_VOYELLE)
 
       sortie << ['i', true] # voyelle restaurée : diérèse
@@ -1178,6 +1189,18 @@ module Scansion
       l.match?(/[bcdfghjklmnpqrstvwxz]/) || stem.end_with?('qu', 'gu')
     end
 
+    # « u » que seul le re-scan ciblé scinde : devant a/e/ê interne (suaves,
+    # actuel, tuer) ou devant le « i » de la famille de « ruine »
+    # (UI_DIERESE_CLASSIQUE).
+    def u_dierese_ciblee?(mot, i) =
+      mot[i + 1].to_s.match?(/[aeê]/) || (mot[i + 1] == 'i' && mot.match?(UI_DIERESE_CLASSIQUE))
+
+    # « y » après consonne ou h, que la diérèse peut scinder comme un « i »
+    # (hyacinthe, hyène) ; pas après voyelle (voyage) ni en tête de mot (yeux).
+    def y_scindable?(mot, i, ch)
+      ch == 'y' && i.positive? && !lettre_voyelle?(mot[i - 1])
+    end
+
     # Lecture de base du mode contemporain (scander_ligne) : le -es pluriel d'un
     # nom/adjectif ne garde PAS son e de liaison devant une voyelle
     # (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt) — sauf déterminants (« les yeux »
@@ -1534,7 +1557,8 @@ module Scansion
     #   chaque paire (ligne, options) n'est scannée — et espeak-ng relancé —
     #   qu'une fois
     # @return [Scansion::Resultat] résultat de la scansion
-    def traiter_ligne(line, mode: :auto, cache: nil, registre: :soutenu)
+    # +cible+, +dominant+ : longueur visée en mode classique (voir Classique.ligne_auto).
+    def traiter_ligne(line, mode: :auto, cache: nil, registre: :soutenu, cible: nil, dominant: nil)
       valider_registre!(registre)
       parle = registre == :parle
       if mode == :auto
@@ -1552,7 +1576,7 @@ module Scansion
       # mode classique : re-scan vers un mètre pair si hors mètre
       # (diérèses, e des -re, ciblage mot à mot) ; la pause ne fait pas
       # taire le e (pause_e, règle 1.5 a)
-      r = Classique.ligne_auto(line, r, cache: cache) if classique
+      r = Classique.ligne_auto(line, r, cache: cache, cible: cible, dominant: dominant) if classique
       # mode contemporain : e caduc et diérèse u de la règle 1.2 b
       r = ECaduc.appliquer(line, r, cache: cache, parle: parle) unless classique
       r
@@ -1582,8 +1606,14 @@ module Scansion
       # la couche accents, qui la rappelle, voie le même régime
       mode = detecter_mode_depuis(first) if mode == :auto
       valider_mode!(mode)
+      # vers mesuré à motif de longueurs (strophes à mètres mêlés, mètre
+      # impair) : chaque vers vise la longueur de sa position dans le motif
+      cibles = mode == :classique ? Classique.cibles_du_schema(counts) : []
+      # poème isométrique : un vers court d'une ou deux syllabes vise ce mètre
+      dominant = mode == :classique ? Classique.metre_dominant(counts) : nil
       lines.each_with_index.map do |l, i|
-        r = traiter_ligne(l, mode: mode, cache: cache, registre: registre)
+        r = traiter_ligne(l, mode: mode, cache: cache, registre: registre, cible: cibles[i],
+                             dominant: cibles[i] ? nil : dominant)
         # règle 3.1 (Scansion::Classique) : mode contemporain, registre
         # soutenu seulement — vers régulier hors mètre tiré vers le mètre
         # dominant M voisin

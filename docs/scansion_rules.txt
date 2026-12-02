@@ -245,8 +245,11 @@ e_final_prononce?.
 1.12 DIÉRÈSE — mode classique seulement, et seulement si elle mène le vers à
      un mètre (re-scan 3.4). MOT_DIERESE repère les candidats :
      - « i » + voyelle pleine rendu glide par espeak : lion -> li-jɔ̃, dieu ->
-       di-jø, viens -> vi-ens ; mais « hier » [jɛʁ] reste 1 ; « i » + « u » :
-       médium -> mé-di-um ;
+       di-jø, viens -> vi-ens ; « hier » [jɛʁ] reste 1, sauf en re-scan ciblé
+       (hi-er, essayé en dernier) ; « i » + « u » :
+       médium -> mé-di-um ; de même « y » + voyelle après consonne ou h :
+       hyacinthe -> i-ja-sɛ̃t, hyène -> i-jɛn ; jamais après voyelle (voyage,
+       royaume) ni en tête de mot (yeux) ;
      - « u » + é/è, eu, ou a final (± s/x) : nuée -> nu-ée, exténuée ->
        ex-té-nu-ée, majestueux -> ma-jes-tu-eux, ruas -> ru-as ; PAS
        « ue »/« ua » interne en passe globale (ruelle -> ʁɥɛl, nuage -> nyaʒ) ;
@@ -256,8 +259,11 @@ e_final_prononce?.
        le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ, 10) — sauf en tête de mot (ouest, 1)
        et dans la famille de « fouet » (fouetté -> fwɛ-te) ;
      - en re-scan CIBLÉ (mots_dierese) seulement : « u+a/e/ê » interne
-       (suaves -> sy-a-ves, mortuaires -> mor-ty-aires, actuel -> ak-ty-ɛl)
-       et « ou+i » (épanoui -> é-pa-nou-i).
+       (suaves -> sy-a-ves, mortuaires -> mor-ty-aires, actuel -> ak-ty-ɛl,
+       tuer -> ty-e, remuer, mutuel ; pas gu/qu), « ou+i/ï » (épanoui ->
+       é-pa-nou-i, ouïr, inouï) et la famille de « ruine », lexicale
+       (UI_DIERESE_CLASSIQUE : ruine, ruiner, bruine, bruire, suicide ->
+       ʁy-in ; pas bruit, fruit, nuit, détruire).
      Le « u » scindé se lit /y/ (nuée -> ny-e) ; « ou » scindé, /u/
      (dénoué -> de-nu-e). Dans les deux modes, un « ou » devant -e/-es/-ent
      muet qu'espeak-ng rend par un glide seul (ils jouent -> ilʒw) est la
@@ -583,13 +589,40 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 
 3.4  RE-SCAN CLASSIQUE (mode :classique ; Classique.ligne_auto) : un vers hors
      mètre pair est re-scanné, et le re-scan n'est retenu que s'il mène le
-     vers à 6/8/10/12 — les vers déjà justes ne sont pas touchés.
+     vers à 6/8/10/12 — les vers déjà justes ne sont pas touchés. Un vers
+     dont la 1re passe n'aligne pas (louange -> lwɑ̃) est re-scanné aussi.
+     CIBLE : dans un poème à motif de longueurs (Classique.cibles_du_schema),
+     la longueur de la position (celle où le plus de vers sont déjà, puis
+     celle que le plus atteignent) ; un motif dominé par un mètre pair M
+     (le mètre dominant du poème, sinon celui de la plupart des positions)
+     ramène ses positions à M-2, M-1 ou M+1 vers M (corriger_cibles : un
+     refrain « Pleure, pleure, mon violon », 7 à la 1re passe, vise 8 ; des
+     octosyllabes de La Fontaine au motif [9, 8] visent 8). Dans un
+     poème isométrique (metre_dominant : mètre pair d'au moins la moitié
+     des vers, 4 vers au moins), un vers à une ou deux syllabes sous ce
+     mètre le vise d'abord, même s'il tombe déjà sur un autre mètre pair
+     (« Ils voyaient se ruer, effrayants, ténébreux », 10 -> 12) ; s'il y
+     tombe déjà, le re-scan est STRICT : aucune synérèse usuelle
+     (SYNERESE_USUELLE : bien, rien, Dieu, adieu, ciel, yeux, premier,
+     dernier, viens, tient…, ni « hier ») n'est scindée, et pas de licence
+     d'élision (« Dieu ! qui veux bien que de simples enfants » reste 10) ;
+     de même pour un vers déjà sur un mètre pair qui vise la cible de sa
+     position dans un motif.
+     Le vers garde son compte si aucune variante n'atteint la cible.
      a) re-scan global : diérèse sur tous les candidats (1.12) ;
      b) sinon, re-scan CIBLÉ (mots_candidats_plus_un) : chaque mot candidat
         essayé seul (mots_dierese, mots_re, mots_ent : diérèse, e de
         -re, -ent lu ɑ̃) ; la première variante qui atteint un mètre est
         retenue — cela évite les sur-comptages quand la diérèse globale
-        « tire » sur de faux amis (vieux, dieu…).
+        « tire » sur de faux amis (vieux, dieu…). Ordre d'essai
+        (priorite_candidat) : les diérèses usuelles du vers classique
+        (DIERESE_USUELLE : -ion, -ieux, -iant, -ient final, -ient-/-ienc-,
+        i + a/o, u et ou + voyelle, ruine) et les autres candidats (-re,
+        -ent), puis les « ie » le plus souvent synérèses (vierge, ciel),
+        « hier » en dernier ;
+     b') sinon, PAIRES de diérèses usuelles (deux mots, parmi les six
+        premiers candidats) : « Des vierges parmi les lueurs orientales »
+        -> lu-eurs + o-ri-en-tales (12), et non vi-erges ;
      c) sinon, LICENCE D'ÉLISION (candidats_elision, elide_words) : un nom
         propre écrit avec majuscule (hors premier mot) ou « certes », en -es
         devant une voyelle, élide son e (« Mettons Jean-Jacques au bagne »

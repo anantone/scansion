@@ -465,6 +465,16 @@ RSpec.describe Scansion do
   end
 
   describe 'diérèse' do
+    it '« y » + voyelle après consonne ou h se scinde comme « i » (hyacinthe, hyène)' do
+      stub_espeak("D'hyacinthe et d'or ;" => 'djasɛ̃tedɔʁ', 'La hyène rôde' => 'lajɛnʁod')
+      expect(described_class.scander_ligne("D'hyacinthe et d'or ;", mots_dierese: ['hyacinthe']).phones)
+        .to eq('di-ja-sɛ̃t-e-dɔʁ')
+      expect(described_class.scander_ligne('La hyène rôde', mots_dierese: ['hyène']).phones).to eq('la-i-jɛn-ʁod')
+      expect('hyacinthe').to match(Scansion::MOT_DIERESE)
+      expect('voyage').not_to match(Scansion::MOT_DIERESE)
+      expect('yeux').not_to match(Scansion::MOT_DIERESE)
+    end
+
     it 'coupe un i-glide en deux syllabes avec mode: :classique (violent -> vi-jɔ...)' do
       stub_espeak('un violent héros' => 'œ̃vjolɑ̃eʁo')
       r = described_class.traiter_ligne('un violent héros', mode: :classique)
@@ -1227,6 +1237,120 @@ RSpec.describe Scansion do
     end
   end
 
+  describe 'Classique.schema_periodique / cibles_du_schema (motif de longueurs)' do
+    it 'trouve la plus courte période et la longueur visée à chaque position' do
+      # « Des violons » (3 à la 1re passe) vise le 4 que les autres vers de sa
+      # position atteignent
+      s = Scansion::Classique.schema_periodique([4, 3, 3, 4, 4, 3, 4, 4, 3, 4, 4, 3])
+      expect(s).to eq(periode: 3, cibles: [4, 4, 3])
+    end
+
+    it 'vise la longueur où sont déjà le plus de vers, pas celle que des vers sur-comptés atteignent' do
+      # octosyllabes dont deux vers sont comptés 9 à la 1re passe (graphie
+      # ancienne, e compté) : la cible reste 8 (La Fontaine, Voiture)
+      expect(Scansion::Classique.cible_de_position([8, 8, 8, 9, 9])).to eq(8)
+      # à égalité, la longueur que le plus de vers atteignent (un vers à une
+      # syllabe en dessous)
+      expect(Scansion::Classique.cible_de_position([4, 3, 5, 4, 5])).to eq(5)
+      expect(Scansion::Classique.cible_de_position([4, 7, 10])).to be_nil
+    end
+
+    it 'motif strophe + refrain (période plus longue que la strophe)' do
+      motif = [5, 5, 7, 5, 5, 7, 7, 7]
+      expect(Scansion::Classique.schema_periodique(motif * 3)).to eq(periode: 8, cibles: motif)
+    end
+
+    it 'laisse hors du motif un vers compté 0 (pas de mètre)' do
+      s = Scansion::Classique.schema_periodique([4, 0, 3, 4, 0, 3, 4, 1, 3, 4, 0, 3])
+      expect(s[:cibles]).to eq([4, 1, 3]) # le seul vers non nul de la position
+    end
+
+    it 'aucun motif dans un vers libre' do
+      expect(Scansion::Classique.schema_periodique([12, 14, 14, 13, 12, 11, 10, 13, 11, 12, 9, 15])).to be_nil
+    end
+
+    it 'pas de cible pour un poème isométrique en mètre pair (règle générale de ligne_auto)' do
+      expect(Scansion::Classique.cibles_du_schema([12] * 10)).to eq([nil] * 10)
+      # mètre impair isométrique : le mètre est la cible
+      expect(Scansion::Classique.cibles_du_schema([7, 7, 6] + [7] * 9)).to eq([7] * 12)
+    end
+
+    it 'traiter_lignes : chaque vers vise la longueur de sa position (diérèse de « violons »)' do
+      stub_espeak('Les sanglots longs' => 'lesɑ̃glolɔ̃', 'Des violons' => 'devjolɔ̃',
+                  "De l'automne" => 'dəlotɔn', 'Blessent mon cœur' => 'blɛsmɔ̃kœʁ',
+                  "D'une langueur" => 'dynlɑ̃gœʁ', 'Monotone.' => 'monotɔn',
+                  'Tout suffocant' => 'tusyfokɑ̃', 'Et blême, quand' => 'eblɛmkɑ̃',
+                  "Sonne l'heure," => 'sɔnlœʁ', 'Je me souviens' => 'ʒəməsuvjɛ̃',
+                  'Des jours anciens' => 'deʒuʁzɑ̃sjɛ̃', 'Et je pleure ;' => 'eʒəplœʁ')
+      vers = ['Les sanglots longs', 'Des violons', "De l'automne", 'Blessent mon cœur',
+              "D'une langueur", 'Monotone.', 'Tout suffocant', 'Et blême, quand',
+              "Sonne l'heure,", 'Je me souviens', 'Des jours anciens', 'Et je pleure ;']
+      expect(described_class.detecter_mode(vers)).to eq(:classique)
+      res = described_class.traiter_lignes(vers)
+      expect(res.map(&:syllabes)).to eq([4, 4, 3] * 4)
+      expect(res[1].phones).to eq('de-vi-jo-lɔ̃')
+      expect(res[10].phones).to eq('de-ʒuʁ-zɑ̃-sjɛ̃') # déjà à 4 : pas de diérèse
+    end
+
+    it 'corriger_cibles : M-2, M-1 et M+1 visent le mètre pair M, pas une strophe 5-5-7' do
+      expect(Scansion::Classique.corriger_cibles([8, 8, 8, 7])).to eq([8, 8, 8, 8])
+      expect(Scansion::Classique.corriger_cibles([12, 10, 12, 12, 13])).to eq([12] * 5)
+      expect(Scansion::Classique.corriger_cibles([5, 5, 7])).to eq([5, 5, 7])
+      expect(Scansion::Classique.corriger_cibles([12, 12, 8, 12])).to eq([12, 12, 8, 12])
+      # M = mètre dominant du poème quand il y en a un : motif [9, 8] d'un
+      # poème en octosyllabes
+      expect(Scansion::Classique.corriger_cibles([9, 8], 8)).to eq([8, 8])
+      expect(Scansion::Classique.corriger_cibles([9, 8])).to eq([9, 8])
+    end
+  end
+
+  describe 'Classique : re-scan vers le mètre dominant (diérèses, règle 3.4)' do
+    let(:alexandrins) do
+      { 'Le soleil se couchait derrière les montagnes,' => 'ləsolɛjsəkuʃɛdɛʁjɛʁlemɔ̃tanj',
+        'Et la nuit descendait sur les vastes campagnes,' => 'elanyidɛsɑ̃dɛsyʁlevastkɑ̃panj',
+        'Le pâtre ramenait son troupeau vers le soir,' => 'ləpatʁʁamnɛsɔ̃tʁupovɛʁləswaʁ',
+        'Et les oiseaux du soir chantaient au fond du bois.' => 'elezwazodyswaʁʃɑ̃tɛtofɔ̃dybwa' }
+    end
+
+    def poeme(vers, ipa)
+      stub_espeak(alexandrins.merge(vers => ipa))
+      lignes = alexandrins.keys
+      described_class.traiter_lignes(lignes[0, 3] + [vers] + [lignes[3]], mode: :classique)[3]
+    end
+
+    it 'metre_dominant : mètre pair majoritaire, jamais impair' do
+      expect(Scansion::Classique.metre_dominant([10, 12, 12, 12, 11])).to eq(12)
+      expect(Scansion::Classique.metre_dominant([11, 11, 10, 11])).to be_nil
+      expect(Scansion::Classique.metre_dominant([12, 12, 12])).to be_nil
+    end
+
+    it 'un vers à 10 parmi des alexandrins vise 12 : paire de diérèses usuelles' do
+      r = poeme('Des vierges parmi les lueurs orientales', 'devjɛʁʒpaʁmilelyœʁzoʁjɑ̃tal')
+      expect(r.phones).to eq('de-vjɛʁ-ʒə-paʁ-mi-le-ly-œʁ-zo-ʁi-jɑ̃-tal') # pas vi-jɛʁ
+    end
+
+    it 'un vers déjà pair ne scinde pas les synérèses usuelles (Dieu, bien)' do
+      r = poeme('Dieu ! qui veux bien que de simples enfants', 'djøkivøbjɛ̃kədəsɛ̃plzɑ̃fɑ̃')
+      expect(r.phones).to eq('djø-ki-vø-bjɛ̃-kə-də-sɛ̃-plə-zɑ̃-fɑ̃')
+    end
+
+    it '1re passe non alignée (louange -> lwɑ̃) : le re-scan a lieu quand même' do
+      r = poeme("Et tantôt c'est louange, et tantôt c'est injure.", 'etɑ̃tosɛlwɑ̃ʒetɑ̃tosɛtɛ̃ʒyʁ')
+      expect(r.phones).to eq('e-tɑ̃-to-sɛ-lu-ɑ̃ʒ-e-tɑ̃-to-sɛ-tɛ̃-ʒyʁ')
+    end
+
+    it 'diérèses ciblées nouvelles : ruine (u+i lexical), tuer (u+e), hier (en dernier)' do
+      stub_espeak('Le Tibre a sur ses bords des ruines qui font' => 'lətibʁasyʁsebɔʁdeʁyinkifɔ̃',
+                  'De vous faire tuer cette femme, sachant' => 'dəvufɛʁtyesɛtfamsaʃɑ̃')
+      r = described_class.scander_ligne('Le Tibre a sur ses bords des ruines qui font',
+                                        dierese: true, mots_dierese: ['ruines'], pause_e: true)
+      expect(r.phones).to eq('lə-tibʁ-a-syʁ-se-bɔʁ-de-ʁy-i-nə-ki-fɔ̃')
+      expect(Scansion::Classique.mots_candidats_plus_un('De vous faire tuer cette femme, sachant')).to include('tuer')
+      expect(Scansion::Classique.mots_candidats_plus_un('Je vis hier des vierges et des lueurs').last).to eq('hier')
+      expect(Scansion::Classique.mots_candidats_plus_un('des vierges et des lueurs')).to eq(%w[lueurs vierges])
+    end
+  end
+
   describe 'Classique.detecter_mode (détection du régime, mode :auto)' do
     it ':classique si >= 70 % des comptes (1re passe) tombent sur un mètre pair [6,8,10,12]' do
       expect(Scansion::Classique.detecter_mode([12, 12, 12, 11, 12, 8, 12])).to eq(:classique)
@@ -1251,6 +1375,15 @@ RSpec.describe Scansion do
       expect(Scansion::Classique.detecter_mode([8] * 10, keys: (1..10).map { |i| "k#{i}" })).to eq(:contemporain)
       # moins de 4 vers : le critère de rime ne s'applique pas (mètres seuls)
       expect(Scansion::Classique.detecter_mode([12, 12, 12], keys: %w[a b c])).to eq(:classique)
+    end
+
+    it 'motif de longueurs qui se répète (strophes à mètres mêlés) : classique, s’il rime' do
+      # 4-4-3 tous les 3 vers (« Chanson d'automne ») : aucun mètre pair
+      comptes = [4, 3, 3, 4, 4, 3, 4, 4, 3, 4, 4, 3]
+      rimes = %w[a a b c c b d d e f f e]
+      expect(Scansion::Classique.detecter_mode(comptes, keys: rimes)).to eq(:classique)
+      # même motif sans rimes : contemporain
+      expect(Scansion::Classique.detecter_mode(comptes, keys: (1..12).map { |i| "k#{i}" })).to eq(:contemporain)
     end
 
     it 'Classique.cle_rime : voyelle de la dernière syllabe jusqu’à la fin, nasales aplaties' do
