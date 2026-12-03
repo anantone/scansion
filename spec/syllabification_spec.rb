@@ -583,7 +583,7 @@ RSpec.describe Scansion do
       stub_espeak('Ne voit-il pas ramper les hydres sur leurs ventres ?' => 'nəvwailpaʁɑ̃pelezidʁsyʁlœʁvɑ̃tʁ')
       r = process('Ne voit-il pas ramper les hydres sur leurs ventres ?', mode: :classique)
       expect(r).to have_attributes(aligne: true, syllabes: 12)
-      expect(r.phones).to eq('nə-vwa-il-pa-ʁɑ̃-pe-le-zi-dʁə-syʁ-lœʁ-vɑ̃tʁ')
+      expect(r.phones).to eq('nə-vwa-til-pa-ʁɑ̃-pe-le-zi-dʁə-syʁ-lœʁ-vɑ̃tʁ')
     end
     it 'pluriel en -s : tonnerres -> tɔ-nɛ-ʁə (8 syllabes)' do
       stub_espeak('Et les tonnerres dans la nue,' => 'eletɔnɛʁdɑ̃lany')
@@ -1569,16 +1569,19 @@ RSpec.describe Scansion do
       n = Scansion::Nombres
       expect(n.occurrences('600 000 habitants')).to eq([[0, 6, 'six cent mille']])
       expect(n.occurrences("de 10\u202F000 pas")).to eq([[3, 8, 'dix mille']])
-      expect(n.occurrences('soit 1,66 oeuf, 1,05 m')).to eq([[5, 8, 'un virgule soixante-six'], [16, 19, 'un virgule zéro cinq']])
-      expect(n.occurrences('vers 1h23, puis 5h et 21h01')).to eq([[5, 8, 'une heure vingt-trois'], [16, 17, 'cinq heures'],
-                                                                   [22, 26, 'vingt et une heures une']])
+      expect(n.occurrences('soit 1,66 oeuf, 1,05 m'))
+        .to eq([[5, 8, 'un virgule soixante-six'], [16, 19, 'un virgule zéro cinq']])
+      expect(n.occurrences('vers 1h23, puis 5h et 21h01'))
+        .to eq([[5, 8, 'une heure vingt-trois'], [16, 17, 'cinq heures'], [22, 26, 'vingt et une heures une']])
       expect(n.occurrences('1,2,3 partez')).to eq([])
       expect(n.occurrences('vers 00h86 et 25h')).to eq([])
       expect(%w[80000 200000 1000000 2300000 3000000000].map { |x| n.cardinal(x.to_i) })
-        .to eq(['quatre-vingt mille', 'deux cent mille', 'un million', 'deux millions trois cent mille', 'trois milliards'])
+        .to eq(['quatre-vingt mille', 'deux cent mille', 'un million', 'deux millions trois cent mille',
+                'trois milliards'])
       ligne = 'c’est 1h23 et 1,5 cm'
       expect(described_class.masque(ligne)).to eq('c’est      et     cm')
-      expect(described_class.normaliser_entree(ligne).split).to eq(%w[c’est une heure vingt-trois et un virgule cinq cm])
+      expect(described_class.normaliser_entree(ligne).split)
+        .to eq(%w[c’est une heure vingt-trois et un virgule cinq cm])
     end
 
     it 'lit tout nombre en lecture :tous (poème de l’auteur), seulement le sûr en lecture prudente' do
@@ -1709,6 +1712,28 @@ RSpec.describe Scansion do
       plain = described_class.traiter_ligne('Le vent se long du bois', mode: :contemporain)
       expect(styled.phones).to eq(plain.phones)
       expect(styled.repli?).to be(false)
+    end
+  end
+
+  describe 'sujet inversé : liaison en t' do
+    it 'restaure le t ou le d final devant il, elle, on' do
+      expect(process('vient-il ce soir', mode: :contemporain).phones).to eq('vjɛ̃-til-sə-swaʁ')
+      expect(process('que dit-elle encore', mode: :contemporain).phones).to start_with('kə-di-tɛl')
+      expect(process('prend-on un verre', mode: :contemporain).phones).to start_with('pʁɑ̃-tɔ̃')
+    end
+    it '-ent reste muet devant la liaison' do
+      expect(process('viennent-ils enfin', mode: :contemporain).phones).to start_with('vjɛn-til')
+    end
+    it 'pas de liaison en n après « on » inversé' do
+      expect(process('devient-on éditeur', mode: :contemporain).phones).to eq('də-vjɛ̃-tɔ̃-e-di-tœʁ')
+    end
+  end
+
+  describe '« ouï » : le tréma marque le hiatus' do
+    it 'u et i en deux syllabes' do
+      expect(process('un bruit inouï', mode: :contemporain).phones).to eq('œ̃-bʁyi-i-nu-i')
+      expect(process('un chouïa', mode: :contemporain).phones).to eq('œ̃-ʃu-ja')
+      expect(process('oui je viens', mode: :contemporain).phones).to eq('wi-ʒə-vjɛ̃')
     end
   end
 end

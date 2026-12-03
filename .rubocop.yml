@@ -14,7 +14,7 @@ Naming/AsciiIdentifiers:
   Enabled: false # « h aspiré » : H_ASPIRÉ, h_aspiré? (terme technique français)
 
 Naming/MethodParameterName:
-  AllowedNames: ['a', 'ch', 'i', 'n', 'on'] # index / lettre / nombre / drapeau : params courts idiomatiques
+  AllowedNames: ['a', 'ch', 'i', 'md', 'n', 'on'] # index / lettre / MatchData / nombre / drapeau : params courts idiomatiques
 
 Style/OptionalBooleanParameter:
   Enabled: false # API volontaire : dierese: false/true/:auto, drapeau interne big:
@@ -39,4 +39,4 @@ Metrics/ParameterLists:
 Metrics/ClassLength:
   Max: 575
 Metrics/ModuleLength:
-  Max: 1020
+  Max: 1050

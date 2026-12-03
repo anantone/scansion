@@ -39,7 +39,7 @@ module Scansion
   module Nombres
     ORDINAL = /(?:[eè]mes?|[eè]|ers?|res?|ères?|nde?s?)(?![[:alpha:]])/
     # séparateur des milliers : espace, insécable, fine insécable, fine
-    SEP = "[    ]"
+    SEP = '[    ]'
     # pas collé à une lettre, ni à / . , : % ou à un chiffre (13/11, %20),
     # ni après « 7- » (7-13)
     AVANT = %r{(?<![\d/.,:%[:alpha:]]|\d-)}

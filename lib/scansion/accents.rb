@@ -98,6 +98,11 @@ module Scansion
     # Adverbes collés au mot qui les suit (« très beau », « trop tard »,
     # « presque au même instant », « non pour », « ô ciel »).
     ADVERBES_ATTACHES = %w[très trop presque assez non ô bien].freeze
+    # Adverbes de quantité devant « de » : déterminants du nom qui suit
+    # (« pourquoi | tant de beauté », « boit | beaucoup de vin »).
+    # Pas « peu » (nom dans « du peu d'initiative ») ni « autant » (« tout autant |
+    # d'émotion »), lus autrement dans les lots.
+    QUANTITES_DE = %w[tant trop beaucoup assez combien tellement].freeze
     # Négation postverbale : pas de frontière AVANT (« ne meurt pas », « n'y
     # font guère ») ; elle ferme le groupe verbal : frontière APRÈS
     # (« n'est pas | oubliée », « ne suis pas | celui »), sauf restrictif
@@ -169,7 +174,7 @@ module Scansion
 
     # Règles de frontière de groupe, dans l'ordre où elles sont essayées.
     REGLES_FRONTIERE = %i[
-      frontiere_locution frontiere_apres_negation frontiere_negation frontiere_attachee
+      frontiere_locution frontiere_quantite frontiere_apres_negation frontiere_negation frontiere_attachee
       frontiere_modal frontiere_conjonction frontiere_auxiliaire frontiere_indefini
       frontiere_en frontiere_preposition frontiere_determinant frontiere_participe frontiere_mots_pleins
     ].freeze
@@ -214,6 +219,10 @@ module Scansion
       end
     end
 
+    # Ponctuation qui fait pause après un e posttonique (coupe lyrique,
+    # Analyse#mesures).
+    PAUSE_LYRIQUE = /[,;:.!?…—–()«»"]/
+
     # Résultat de l'analyse accentuelle d'un vers (voir
     # Scansion::Accents.analyser_ligne / .analyser_lignes) :
     # - +texte+        : vers d'origine ;
@@ -257,16 +266,33 @@ module Scansion
       end
 
       # Mesures : [début, fin] (indices de syllabes) ; chaque mesure finit
-      # sur son temps, la dernière garde les syllabes qui suivent le dernier
-      # temps (e final).
+      # sur son temps (règle 3.5 e), la dernière garde les syllabes qui
+      # suivent le dernier temps (e final). Le e posttonique d'un mot ouvre
+      # la mesure suivante (coupe enjambante : « ˈtʁu / blə-ˈpa ») sauf
+      # devant une pause (coupe lyrique : « ˈʁo-zə, / »).
       # @return [Array<Array(Integer, Integer)>]
       def mesures
         t = temps.to_a
         return [] if t.empty? || syllabes.empty?
 
-        coupes = t[0...-1]
-        ([-1] + coupes).zip(coupes + [syllabes.size - 1]).map { |a, b| [a + 1, b] }
+        coupes = t[0...-1].map { |i| coupe_de_mesure(i) }.uniq
+        ([-1] + coupes).zip(coupes + [syllabes.size - 1]).filter_map { |a, b| [a + 1, b] if b > a }
       end
+
+      private
+
+      # Dernière syllabe de la mesure qui finit sur le temps +i+ : le temps
+      # lui-même, ou la fin de son mot si une pause suit (coupe lyrique).
+      def coupe_de_mesure(i)
+        toks = tokens.each_with_index.sort_by { |t, k| [t.char_debut.to_i, k] }.map(&:first)
+        k = toks.index { |t| t.debut && t.fin && t.debut <= i && i <= t.fin }
+        return i if k.nil? || toks[k].fin == i
+
+        suivant = toks[k + 1]
+        suivant&.nature == :ponct && suivant.surface.match?(PAUSE_LYRIQUE) ? toks[k].fin : i
+      end
+
+      public
 
       # Transcription de lecture : « ˈ » sur chaque syllabe accentuée en
       # lisant (accents de groupe et autres temps), « | » entre les groupes.
@@ -308,7 +334,7 @@ module Scansion
           end
         end
 
-        cache = {}
+        cache = Scansion.cache_pour(nil)
         # régime résolu UNE fois, puis transmis : syllabification et accents
         # travaillent ainsi sous le même régime
         mode = Scansion.detecter_mode(lines, cache: cache) if mode == :auto
@@ -353,7 +379,7 @@ module Scansion
       def analyser_ligne(text, mode: :auto, registre: :soutenu, nombres: nil)
         return Scansion.avec_nombres(nombres) { analyser_ligne(text, mode: mode, registre: registre) } if nombres
 
-        cache = {}
+        cache = Scansion.cache_pour(nil)
         mode = Scansion.detecter_mode([text], cache: cache) if mode == :auto
         res = Scansion.traiter_ligne(text, mode: mode, cache: cache, registre: registre)
         tirage = mode == :contemporain && registre == :soutenu # 3.2 : registre soutenu seulement
@@ -454,6 +480,21 @@ module Scansion
       def premier_mot?(ctx)
         ctx.tokens[0...ctx.i].none? { |t| t.nature == :mot && !t.surface.match?(/\A["“”]\z/) }
       end
+
+      # adverbe de quantité + de (« tant de beauté ») : un déterminant. Pas de
+      # frontière avant « de » ; avant l'adverbe, celle d'un déterminant :
+      # coupe après un mot plein (« pourquoi | tant de », « boit | beaucoup
+      # de »), collé à un mot fonctionnel (« un peu de », « il y a tant de »)
+      def frontiere_quantite(ctx)
+        return false if de?(ctx.tok) && QUANTITES_DE.include?(ctx.tete_prec.to_s.downcase)
+        return unless ctx.morceaux.size == 1 && QUANTITES_DE.include?(ctx.tete.downcase) &&
+                      ctx.tokens[ctx.i + 1] && de?(ctx.tokens[ctx.i + 1])
+
+        prec_fonctionnel?(ctx) ? false : FORCE_SYNTAGME
+      end
+
+      # le mot commence-t-il par la préposition de (« de », « d'eau ») ?
+      def de?(tok) = tok.nature == :mot && %w[de d].include?(morceaux(tok).first.to_s.downcase)
 
       # après une négation postverbale, le groupe verbal est fermé :
       # « n'est pas | oubliée », « ne suis pas | celui » ; pas après « pas
@@ -612,7 +653,7 @@ module Scansion
 
         FORCE_MOTS_PLEINS
       end
-      private(*REGLES_FRONTIERE, :contexte_frontiere, :prec_plein?, :prec_fonctionnel?, :fonctionnel?,
+      private(*REGLES_FRONTIERE, :de?, :contexte_frontiere, :prec_plein?, :prec_fonctionnel?, :fonctionnel?,
               :majuscule?, :premier_mot?, :negation_postverbale?, :proposition_niee?, :que_conjonction?)
 
       # Analyse accentuelle d'un Resultat DÉJÀ calculé (ex. par traiter_ligne) :

@@ -49,6 +49,27 @@ RSpec.describe Scansion::Accents, 'temps et mesures' do
     end
   end
 
+  describe 'mesures : le e posttonique (règle 3.5 e)' do
+    def classique(texte, ipa)
+      stub_espeak(texte => ipa)
+      described_class.analyser_ligne(texte, mode: :classique)
+    end
+
+    it 'ouvre la mesure suivante (coupe enjambante) : ˈbɛʁ / sə-mɔ̃-ˈkœʁ' do
+      a = classique('Comme le vent d’automne bercent mon cœur', 'kɔmləvɑ̃dotɔnbɛʁsmɔ̃kœʁ')
+      expect(a.notation).to eq('kɔ-mə-lə-ˈvɑ̃ |-do-ˌtɔ-nə-ˈbɛʁ-sə |-mɔ̃-ˈkœʁ')
+      expect(a.mesures).to eq([[0, 3], [4, 7], [8, 10]])
+      expect(Scansion::Rythme.signature(a)).to eq([4, 5, 2])
+      expect(Scansion::Rythme.signature_mesures(a)).to eq([4, 4, 3])
+    end
+
+    it 'reste dans sa mesure devant une pause (coupe lyrique) : la ˈʁo-zə, / ˈblɑ̃ʃ' do
+      a = classique('La rose, blanche et pure', 'laʁɔzblɑ̃ʃepyʁ')
+      expect(a.mesures).to eq([[0, 2], [3, 5]])
+      expect(Scansion::Rythme.signature_mesures(a)).to eq([3, 3])
+    end
+  end
+
   it 'ne met pas de temps sur un mot fonctionnel qui mène à son groupe (« il n’a pas »)' do
     a = analyse('il n’a pas convenu', 'ilnapakɔ̃vəny')
     expect(a.notation_temps).to eq('il-na-ˈpa |-kɔ̃-və-ˈny')

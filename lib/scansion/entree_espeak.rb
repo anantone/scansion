@@ -17,7 +17,9 @@ module Scansion
     # puis le CLI `phonemize` qu'il fournit, puis espeak-ng directement.
     # Chaque stratégie renvoie nil en cas d'échec (LoadError compris), sauf le
     # dernier recours qui laisse l'erreur d'espeak-ng se propager.
-    def espeak(line)
+    # +frontieres+ : garder les espaces d'espeak entre les mots, en FRONTIERE
+    # (voir segments_repli) ; sinon la sortie est d'un seul tenant.
+    def espeak(line, frontieres: false)
       line = entree_espeak(normaliser_entree(line))
       raw = espeak_brut(line)
       # espeak-ng lit à l'anglaise certains mots (Mithridate -> mɪθɹɪdeɪt,
@@ -31,7 +33,7 @@ module Scansion
           break if changements_de_langue(raw).zero?
         end
       end
-      nettoyer_ipa(raw.to_s)
+      nettoyer_ipa(raw.to_s, frontieres: frontieres)
     end
 
     def espeak_brut(line)
@@ -139,6 +141,8 @@ module Scansion
     # Noms anglais lus à la française, selon les lectures corrigées (lot 3) :
     # Peter -> pi-tɛʁ, LinkedIn -> lin-kə-din (le ə vient de l'aligneur,
     # e interne compté, 1.1). Règle lexicale d'exception (2.1 e).
+    # « ouï » (ouïe, ouïr, inouï, chouïa, éblouï) : le tréma marque le hiatus,
+    # mais espeak-ng lit wi ou wj (inouï -> inwj) ; réécrit « ouhi » (u-i).
     ANGLAIS = { 'peter' => 'Pitère', 'linkedin' => 'Linnkedine' }.freeze
     ANGLAIS_LEXICAL = /\b(?:#{ANGLAIS.keys.join('|')})\b/i
 
@@ -148,6 +152,7 @@ module Scansion
           .gsub(/([éÉ])(c)(us)\b/i, '\\1\\2ues')
           .gsub(/(?<=si)ed(s?)\b/i, 'é\\1')
           .gsub(ANGLAIS_LEXICAL) { |m| ANGLAIS.fetch(m.downcase) }
+          .gsub(/(?<=[oO][uU])ï/, 'hi').gsub(/(?<=[oO][uU])Ï/, 'HI')
     end
 
     # Nombre de bascules d'espeak-ng vers une autre langue que le français

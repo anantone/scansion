@@ -14,6 +14,7 @@
 #   rythme.rb            Scansion::Rythme — caractéristiques rythmiques du vers
 #                        (signature, score de régularité) et tirage accentuel 3.2
 #   accents.rb           Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ)
+#   cache_lignes.rb      Scansion::CacheLignes — cache des lignes partagé entre analyses (opt-in)
 #   cli.rb               Scansion.lancer (ligne de commande, via bin/scansion)
 #   version.rb           Scansion::VERSION
 #

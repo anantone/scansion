@@ -14,6 +14,7 @@ require 'open3'
 require_relative 'version'
 require_relative 'classique'
 require_relative 'nombres'
+require_relative 'cache_lignes'
 require_relative 'e_caduc'
 require_relative 'graphies'
 require_relative 'entree_espeak'
@@ -1336,11 +1337,28 @@ module Scansion
     # caractères de largeur nulle/BOM, normalise U+0261 en g ASCII, et
     # « dé-anglicise » l'API anglaise d'espeak (ɹ→ʁ, θ→t, ð→d, ɪ→i, ʌ→a,
     # æ→a, ɒ→ɔ : rythme, macbeth, punch).
-    def nettoyer_ipa(raw)
-      raw.to_s.gsub(/\([a-z]{2,3}\)/i, '')
-         .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
-         .gsub(/[\sˈˌːˑ[[:punct:]]]/, '') # " ( ) _ | ‿ sont dans [[:punct:]]
+    def nettoyer_ipa(raw, frontieres: false)
+      ipa = raw.to_s.gsub(/\([a-z]{2,3}\)/i, '')
+               .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
+      ipa = ipa.strip.gsub(/\s+/, FRONTIERE) if frontieres
+      ipa.gsub(/[\sˈˌːˑ[[:punct:]]]/, '') # " ( ) _ | ‿ sont dans [[:punct:]]
          .tr('ɡɹθðɪʌæɒ', 'gʁtdiaaɔ')
+    end
+
+    # Marque d'une frontière de mot d'espeak (espeak(…, frontieres: true)).
+    FRONTIERE = 'ǂ' # ni espace ni ponctuation : nettoyer_ipa la garde
+
+    # Segments du repli (vers non aligné) : une suite de voyelles ne traverse
+    # pas une frontière de mot d'espeak. Sans cela « few abstrait » donnait
+    # la suite « ua » (fjuː + abstʁɛ), comptée pour une syllabe. Un schwa
+    # final devant un mot à initiale vocalique s'élide (espeak écrit
+    # « quelque armoire » kɛlkə aʁmwaʁ).
+    def segments_repli(line)
+      segs = segments(espeak(line, frontieres: true))
+      segs.each_with_index.reject do |s, k|
+        s == FRONTIERE ||
+          (s == SCHWA && segs[k + 1] == FRONTIERE && segs[k + 2].to_s.match?(/\A#{PHONEME_VOYELLE.source}/o))
+      end.map(&:first)
     end
 
     # Découpe l'IPA brute en segments suite-de-voyelles / consonne.
@@ -1475,10 +1493,11 @@ module Scansion
     # compte l'e muet (comptage classique) pour mesurer les longueurs et
     # extraire les rimes de fin de vers (clés de rime strictes).
     # @param lines [Array<String>] les vers du poème
-    # @param cache [Hash, nil] cache partagé optionnel
+    # @param cache [Hash, nil] cache partagé optionnel (sinon
+    #   Scansion.cache_pour)
     # @return [Symbol] :classique ou :contemporain
     def detecter_mode(lines, cache: nil)
-      detecter_mode_depuis(premiere_passe(lines, cache || {}))
+      detecter_mode_depuis(premiere_passe(lines, cache_pour(cache)))
     end
 
     # 1re passe (e muet compté, sans diérèse) : un Resultat aligné par ligne,
@@ -1599,7 +1618,7 @@ module Scansion
     #   couche accents pour le tirage contemporain, règle 3.2)
     # @return [Array<Scansion::Resultat>] un résultat par ligne (dans l'ordre)
     def traiter_lignes(lines, mode: :auto, cache: nil, registre: :soutenu)
-      cache ||= {}
+      cache = cache_pour(cache)
       first = premiere_passe(lines, cache)
       counts = first.map { |r| r&.syllabes }
       # même détection que Scansion.detecter_mode (longueurs + rimes), pour que
@@ -1625,8 +1644,9 @@ module Scansion
     end
 
     # Enveloppe mémoïsante autour de calculer_scansion : avec un cache partagé
-    # (voir traiter_lignes), chaque paire (ligne, dierese)
-    # n'est calculée — et espeak-ng relancé — qu'une fois.
+    # (voir traiter_lignes, Scansion::CacheLignes), chaque ligne n'est
+    # calculée — et espeak-ng relancé — qu'une fois par jeu d'options et par
+    # lecture des nombres (Nombres.lecture, qui change le texte lu).
     #
     # Ciblage mot à mot, indépendant du régime :
     # - mots_dierese: [mots] (avec dierese: false) — diérèse sur ces seuls
@@ -1647,8 +1667,10 @@ module Scansion
                parle: parle }
       return calculer_scansion(line, **opts) unless cache
 
-      key = [line, *opts.values]
-      cache.key?(key) ? cache[key] : (cache[key] = calculer_scansion(line, **opts))
+      # clé figée : ni la ligne ni les listes de mots de l'appelant ne
+      # peuvent la changer après coup (le cache peut survivre à l'appel)
+      key = [-line, Nombres.lecture, *opts.values.map { |v| v.is_a?(Array) ? v.dup.freeze : v }].freeze
+      cache[key] || (cache[key] = calculer_scansion(line, **opts))
     end
 
     # +opts+ : les options de scander_ligne (toutes présentes)
@@ -1666,13 +1688,16 @@ module Scansion
       words_out = aligner_ligne(words, segs, opts)
       unless words_out
         # repli sûr : sortie brute d'espeak, sans restauration
+        segs = segments_repli(clean)
         return Resultat.new(texte: line, brut: raw, phones: marquer_syllabes(segs),
                             syllabes: compter_syllabes(segs), aligne: false, dierese: 0)
       end
 
       paused = marques_pause(clean, words)
+      hyphened = marques_trait_union(clean, words)
       glide_pronom_y(words_out, words, paused, opts)
-      elaguer_schwas_restaures(words_out, paused, opts, marques_trait_union(clean, words))
+      liaison_inversion(words_out, hyphened)
+      elaguer_schwas_restaures(words_out, paused, opts, hyphened)
       flat, barriers, noyaux = aplatir_mots(words_out, words, paused)
       phones = marquer_syllabes(flat, barriers, noyaux)
       Resultat.new(texte: line, brut: raw, phones: phones,
@@ -1732,6 +1757,30 @@ module Scansion
                     initiale_vocalique?(words[k + 1].to_s)
 
         w[:pairs] = [['j', false]]
+      end
+    end
+
+    # Sujet inversé (il, elle, on, ils, elles après un trait d'union) : la
+    # liaison du t ou du d final est obligatoire (vient-il -> vjɛ̃-til,
+    # prend-on -> pʁɑ̃-tɔ̃, que dit-elle) ; espeak la perd une fois le trait
+    # d'union ôté. Après « on » inversé, pas de liaison en n (devient-on
+    # éditeur -> də-vjɛ̃-tɔ̃-e-di-tœʁ). Modifie words_out en place.
+    PRONOMS_INVERSES = %w[il elle on ils elles].freeze
+
+    def liaison_inversion(words_out, hyphened)
+      words_out.each_with_index do |w, k|
+        next unless k.positive? && hyphened[k] && PRONOMS_INVERSES.include?(w[:word])
+
+        prec = words_out[k - 1]
+        if prec[:word].match?(/[td]\z/) && prec[:pairs].last && prec[:pairs].last[0] != 't'
+          # -ent muet devant la liaison (viennent-ils -> vjɛn-til)
+          [prec[:pairs], prec[:tags]].each(&:pop) if prec[:word].end_with?('ent') && prec[:pairs].last[0] == SCHWA
+          prec[:pairs] << ['t', false]
+          prec[:tags] << [prec[:word].size - 1, prec[:word].size]
+        end
+        next unless w[:word] == 'on' && w[:pairs].last == ['n', false] && words_out[k + 1] && !hyphened[k + 1]
+
+        [w[:pairs], w[:tags]].each(&:pop)
       end
     end
 

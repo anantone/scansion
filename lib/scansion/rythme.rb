@@ -5,7 +5,8 @@
 #
 # La régularité rythmique n'est pas un jugement : c'est une caractéristique
 # mesurable du vers. Ce module la produit :
-#   - signature d'un vers = tailles de ses groupes rythmiques en syllabes ;
+#   - signature d'un vers = tailles de ses groupes rythmiques en syllabes
+#     (signature_mesures : tailles de ses mesures, que note claudel) ;
 #   - score de régularité de cette signature (tailles >= 2 RÉPÉTÉES, +1 par
 #     répétition, et paires ADJACENTES de même taille >= 2, +1) :
 #       [3,3,3,3] -> 6 ; [2,2,3,3] -> 4 ; [2,4,4,2] -> 3 ; [6,3,3] -> 2 ;
@@ -48,6 +49,23 @@ module Scansion
     # @return [Array<Integer>]
     def signature(analysis)
       analysis.groupes.map(&:taille)
+    end
+
+    # Signature par mesures = tailles des mesures en syllabes, d'un accent
+    # au suivant (Analyse#mesures, règle 3.5 e : le e posttonique ouvre la
+    # mesure suivante, sauf devant une pause). C'est le rythme entendu ;
+    # claudel le note. Les règles du vers (tirage 3.2, e caducs 1.2 b)
+    # gardent la signature des groupes (.signature).
+    # « Comme le vent d'automne bercent mon cœur » (classique) : groupes
+    # [4, 5, 2], mesures [4, 4, 3].
+    # @param analysis [Scansion::Accents::Analyse] analyse du vers
+    # @return [Array<Integer>]
+    def signature_mesures(analysis)
+      n = analysis.syllabes.size
+      return [] if n.zero?
+
+      mesures = analysis.mesures
+      mesures.empty? ? [n] : mesures.map { |debut, fin| fin - debut + 1 }
     end
 
     # Score de régularité rythmique d'une signature (voir en-tête).

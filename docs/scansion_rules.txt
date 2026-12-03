@@ -666,8 +666,14 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      e) une MESURE finit sur son temps : la coupe de mesure tombe juste après
         le temps, y compris dans un mot (« de souf / fles courts », « la
         mê / me ma / tinée ») ; seule une coupe de groupe ne tombe pas
-        dans un mot (3.3 h, sauf avant un e final marqué à la main). Les mesures se déduisent des temps : la
-        transcription ne les marque pas.
+        dans un mot (3.3 h, sauf avant un e final marqué à la main). Le e
+        posttonique d'un mot ouvre donc la mesure suivante (coupe
+        enjambante, Mazaleyrat : « ˈbɛʁ / sə-mɔ̃-ˈkœʁ ») ; devant une
+        ponctuation, il reste dans la sienne (coupe lyrique : « la ˈʁo-zə, /
+        ˈblɑ̃ʃ »). Les mesures se déduisent des temps : la transcription ne
+        les marque pas. Leurs tailles font la signature par mesures
+        (Rythme.signature_mesures), que note claudel ; tirage 3.2 et e
+        caducs 1.2 b gardent la signature des groupes.
      Choix segment par segment (entre deux accents de groupe) : le jeu de
      temps qui minimise le coût des écarts (1 : 4, 2 : 0, 3 : 1, 4 : 3)
      moins le poids des syllabes choisies (négation, ˌ : 3 ; initiale : 2 ;
