@@ -327,16 +327,27 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         (« Il te sied bien » -> il-tə-sje-bjɛ̃). Noms anglais lus à la
         française (ANGLAIS) : Peter -> pi-tɛʁ,
         LinkedIn -> lin-kə-din.
-     f) NOMBRES (nombres.rb) : dans un vers qui a d'autres mots, un nombre de
-        1 à 3 chiffres est lu en lettres, ordinal compris (« depuis 30 ans »
-        -> trente, « le 17è » -> dix-septième, « 1er », « 2nde », « 9 ans »
-        -> nœ-vɑ̃) ; ses mots portent la position des chiffres (tokens,
-        graphies). Restent muets : une ligne sans autre mot (date
-        _13/11/2008_), un titre markdown (## Uniformes 1), un numéro de
-        section (« 1. Titre »), une date (3 janvier, 7-13 janvier, 1852 :
-        4 chiffres), une fraction ou un décimal (13/11, 1,66), un nombre
-        collé à des lettres ou dans une adresse (OCR, %20), un appel de note
-        en fin de vers (« les colombes 1 »), et 0 (souvent un « O » mal lu).
+     f) NOMBRES (nombres.rb) : un nombre en chiffres est lu en lettres,
+        ordinal compris (« depuis 30 ans » -> trente, « le 17è » ->
+        dix-septième, « 1er », « 2nde », « 9 ans » -> nœ-vɑ̃), comme les
+        milliers groupés (« 600 000 » -> six cent mille, espace insécable ou
+        fine comprise), les décimaux (« 1,5 » -> un virgule cinq) et les
+        heures (« 1h23 » -> une heure vingt-trois, « 5h » -> cinq heures) ;
+        ses mots portent tout l'empan des chiffres (tokens, graphies), h et
+        virgule compris. Deux lectures (Scansion.avec_nombres, option
+        nombres: d'analyser_lignes) :
+        - prudente (défaut, textes récoltés) : seulement dans un vers qui a
+          d'autres mots. Restent muets une ligne sans autre mot (date
+          _13/11/2008_), une date (3 janvier, 1852 : un entier de 4
+          chiffres ou plus), un appel de note en fin de vers (« les
+          colombes 1 »), et 0 (souvent un « O » mal lu) ;
+        - :tous (poème tapé par son auteur) : tout nombre est lu, « j'en ai
+          40, », « 5000 », « en 1852 » et 0 compris.
+        Dans les deux, restent muets un titre markdown (## Uniformes 1), un
+        numéro de section (« 1. Titre »), une fraction ou une date en
+        chiffres (13/11, 7-13), un nombre collé à des lettres ou dans une
+        adresse (OCR, %20), une suite « 1,2,3 », et un entier de plus de 12
+        chiffres.
 
 2.2  PRINCIPE : RUNS ET E RESTAURÉ.
      La sortie phonétique est segmentée en « runs » voyelle/consonne ; un

@@ -76,7 +76,11 @@ module Scansion
       line = mots_composes(lettres_ordinaires(line))
       return ' ' * line.length if titre_romain?(line)
 
-      line.gsub(MASQUE_NORMALISATION) { |m| ' ' * m.length }
+      masque = line.gsub(MASQUE_NORMALISATION) { |m| ' ' * m.length }
+      # un nombre lu couvre aussi des lettres et signes (1h23, 1,5, 600 000) :
+      # tout son empan est masqué, comme normaliser_entree le remplace
+      Nombres.occurrences(line).each { |debut, fin, _| masque[debut..fin] = ' ' * (fin - debut + 1) }
+      masque
     end
 
     # Lettres de style (alphabets « mathématiques » 𝘊’𝘦𝘴𝘵, 𝐠𝐫𝐚𝐬, lettres pleine

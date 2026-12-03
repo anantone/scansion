@@ -1562,7 +1562,39 @@ RSpec.describe Scansion do
       expect(n.occurrences('ceux du 17è, situés')).to eq([[8, 10, 'dix-septième']])
       expect(n.occurrences('_13/11/2008_')).to eq([])
       expect(n.occurrences('## 1.')).to eq([])
-      expect(n.occurrences('soit 1,66 oeuf')).to eq([])
+      expect(n.occurrences('soit 13/11 oeufs')).to eq([])
+    end
+
+    it 'lit les milliers groupés, les décimaux et les heures, en masquant tout leur empan' do
+      n = Scansion::Nombres
+      expect(n.occurrences('600 000 habitants')).to eq([[0, 6, 'six cent mille']])
+      expect(n.occurrences("de 10\u202F000 pas")).to eq([[3, 8, 'dix mille']])
+      expect(n.occurrences('soit 1,66 oeuf, 1,05 m')).to eq([[5, 8, 'un virgule soixante-six'], [16, 19, 'un virgule zéro cinq']])
+      expect(n.occurrences('vers 1h23, puis 5h et 21h01')).to eq([[5, 8, 'une heure vingt-trois'], [16, 17, 'cinq heures'],
+                                                                   [22, 26, 'vingt et une heures une']])
+      expect(n.occurrences('1,2,3 partez')).to eq([])
+      expect(n.occurrences('vers 00h86 et 25h')).to eq([])
+      expect(%w[80000 200000 1000000 2300000 3000000000].map { |x| n.cardinal(x.to_i) })
+        .to eq(['quatre-vingt mille', 'deux cent mille', 'un million', 'deux millions trois cent mille', 'trois milliards'])
+      ligne = 'c’est 1h23 et 1,5 cm'
+      expect(described_class.masque(ligne)).to eq('c’est      et     cm')
+      expect(described_class.normaliser_entree(ligne).split).to eq(%w[c’est une heure vingt-trois et un virgule cinq cm])
+    end
+
+    it 'lit tout nombre en lecture :tous (poème de l’auteur), seulement le sûr en lecture prudente' do
+      n = Scansion::Nombres
+      lignes = ['j’en ai 40,', 'il a fait 5000 pas', 'le 3 janvier 1852', 'à 0 heure', '1914']
+      prudente = lignes.map { |l| n.occurrences(l).map(&:last) }
+      tous = described_class.avec_nombres(:tous) { lignes.map { |l| n.occurrences(l).map(&:last) } }
+      expect(prudente).to eq([[], [], [], [], []])
+      expect(tous).to eq([['quarante'], ['cinq mille'], ['trois', 'mille huit cent cinquante-deux'], ['zéro'],
+                          ['mille neuf cent quatorze']])
+      # restent muets dans les deux : titre markdown, numéro de section, date en chiffres
+      described_class.avec_nombres(:tous) do
+        expect(['## Uniformes 1', '2. Titre', '_13/11/2008_'].map { |l| n.occurrences(l) }).to eq([[], [], []])
+      end
+      expect(n.lecture).to eq(:prudente)
+      expect { described_class.avec_nombres(:toutes) { nil } }.to raise_error(ArgumentError)
     end
 
     it 'fait d’une ligne en chiffres romains un titre sans mot' do

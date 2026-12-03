@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 4.5.0 - 2026-12-03
+
+- **Plus de nombres lus en lettres** (règle 2.1 f) : les milliers groupés (« 600 000 habitants » -> six cent mille, et non plus six cents), les décimaux (« 1,5 cm » -> un virgule cinq, jusqu'ici muets) et les heures (« 1h23 » -> une heure vingt-trois ; jusqu'ici les chiffres étaient muets et le h lu comme une lettre). Les mots lus portent tout l'empan du nombre : `Scansion.masque` masque aussi le h, la virgule et les espaces entre groupes. `Nombres.cardinal` va jusqu'aux milliards (« deux cent mille », « quatre-vingt mille » sans s).
+- **Lecture :tous des nombres**, pour un poème tapé par son auteur : `analyser_lignes(…, nombres: :tous)` / `analyser_ligne(…, nombres: :tous)`, ou `Scansion.avec_nombres(:tous) { … }` autour de tout appel (variable locale à la fibre). Lit aussi ce que la lecture prudente (défaut, textes récoltés) laisse muet : un nombre en fin de vers après un mot (« j'en ai 40, », que la lecture prudente prend pour un appel de note), les entiers de 4 chiffres ou plus (« 5000 », « en 1852 »), le jour d'une date et 0. Sur les 39 vers à chiffres d'un recueil contemporain, la lecture :tous donne les mêmes syllabes et le même alignement que les vers écrits en toutes lettres.
+
 ## 4.4.0 - 2026-12-03
 
 - **Strophes à mètres mêlés et mètres impairs : un motif de longueurs.** `Classique.schema_periodique` cherche une suite de longueurs qui se répète (période 2 à 16, au moins 6 paires, score ≥ 0,75 ; « Chanson d'automne » 4-4-3, « L'Invitation au voyage » 5-5-7 + refrain 7-7) ; `cibles_du_schema` en tire la longueur visée par chaque vers (celle où le plus de vers de la position sont déjà, puis celle que le plus atteignent, à une syllabe près), et `ligne_auto` vise cette longueur au lieu d'un mètre pair : « Des violons » -> de-vi-jo-lɔ̃ (4). `detecter_mode` reconnaît aussi le vers mesuré à ce motif (rimes toujours requises) : sur 33 363 poèmes du lab, 1 642 passent de contemporain à classique (Malherbə surtout : heptasyllabes, strophes 4-8), aucun dans l'autre sens. Les vers de 0 syllabe sont laissés hors du motif.

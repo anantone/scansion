@@ -297,8 +297,17 @@ module Scansion
       #   lecture porte des marques (Scansion.marques_lecture), « | » coupe
       #   les groupes et « ˈ » place leurs accents (les autres ˈ sont des
       #   temps) ; sans marques, groupes et accents en sont recalculés
+      # @param nombres [Symbol, nil] lecture des nombres en chiffres
+      #   (Scansion::Nombres) : :prudente (défaut, textes récoltés) ou :tous
+      #   (poème tapé par son auteur : appels de note, années et 0 lus)
       # @return [Array<Scansion::Accents::Analyse>]
-      def analyser_lignes(lines, mode: :auto, registre: :soutenu, transcriptions: {})
+      def analyser_lignes(lines, mode: :auto, registre: :soutenu, transcriptions: {}, nombres: nil)
+        if nombres
+          return Scansion.avec_nombres(nombres) do
+            analyser_lignes(lines, mode: mode, registre: registre, transcriptions: transcriptions)
+          end
+        end
+
         cache = {}
         # régime résolu UNE fois, puis transmis : syllabification et accents
         # travaillent ainsi sous le même régime
@@ -341,7 +350,9 @@ module Scansion
       # @param text [String] le vers
       # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
       # @return [Scansion::Accents::Analyse]
-      def analyser_ligne(text, mode: :auto, registre: :soutenu)
+      def analyser_ligne(text, mode: :auto, registre: :soutenu, nombres: nil)
+        return Scansion.avec_nombres(nombres) { analyser_ligne(text, mode: mode, registre: registre) } if nombres
+
         cache = {}
         mode = Scansion.detecter_mode([text], cache: cache) if mode == :auto
         res = Scansion.traiter_ligne(text, mode: mode, cache: cache, registre: registre)

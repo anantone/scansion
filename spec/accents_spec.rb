@@ -401,6 +401,20 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
     expect(a.graphies.flatten.first.char_debut).to eq(2)
   end
 
+  it 'lit l’heure et, en lecture :tous, le nombre en fin de vers ; leurs sons portent tout l’empan' do
+    stub_espeak('Paris, c’est  une heure vingt-trois ' => 'paʁisɛtynœʁvɛ̃tʁwa')
+    a = described_class.analyser_ligne('Paris, c’est 1h23', mode: :contemporain)
+    expect(a.tokens.select { |t| t.char_debut == 13 }.map(&:surface)).to eq(%w[une heure vingt-trois])
+    expect(lettres(a).last(4).flatten(1).map(&:last).uniq).to eq(['1h23'])
+
+    stub_espeak('j’en ai  quarante ,' => 'ʒɑ̃nekaʁɑ̃t', 'j’en ai  ,' => 'ʒɑ̃ne')
+    expect(described_class.analyser_ligne('j’en ai 40,', mode: :contemporain).syllabes.size).to eq(2)
+    a = described_class.analyser_ligne('j’en ai 40,', mode: :contemporain, nombres: :tous)
+    expect(a.syllabes).to eq(%w[ʒɑ̃ ne ka ʁɑ̃t])
+    expect(lettres(a).last.map(&:last)).to eq(%w[40 40 40])
+    expect(Scansion::Nombres.lecture).to eq(:prudente)
+  end
+
   it 'vaut nil quand la scansion n’a pas pu aligner les lettres' do
     stub_espeak('aiguille' => 'ɛgyij')
     a = described_class.analyser_ligne('aiguille', mode: :contemporain)
