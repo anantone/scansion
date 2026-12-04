@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.8.0 - 2026-12-04
+
+Aucune lecture ne change : syllabes, groupes, accents et mesures sont les mêmes qu'en 4.7.0.
+
+- **Correction : une interruption n'écarte plus le backend d'espeak.** `Scansion.phonemizer_ffi` rattrapait toute `StandardError` et tenait alors le backend FFI pour absent jusqu'à la fin du processus. Un appelant qui borne la durée d'une analyse par `Timeout.timeout(durée, UneErreurALui)` voyait donc son interruption avalée si elle tombait pendant la phonétisation : l'analyse continuait par les replis (gem `phonemizer`, CLI, exécutable `espeak-ng`), et toutes les suivantes aussi — ou échouaient, sans ces replis. Seuls un chargement impossible (`LoadError`) et un refus d'espeak-ng (`Phonemizer::Error`) écartent désormais le backend ; toute autre erreur se propage.
+- **Cache partagé : l'analyse accentuelle de chaque vers est gardée aussi.** Avec `Scansion.cache_lignes`, `Accents.analyser_resultat` garde l'analyse (groupes, accents, temps) d'un `Resultat` sorti du cache, sous l'identité de celui-ci. Un poème renvoyé après une frappe ne réanalyse que le vers modifié, et les variantes d'un vers contemporain (règles 1.2 b et 3.2) ne sont notées qu'une fois. Ces analyses sont gelées, comme les résultats : qui veut en modifier une la copie. Les lectures imposées ne sont pas gardées. Sans cache partagé (défaut), rien ne change.
+- **`Analyse#sons` : calculées une fois par analyse, et gelées.** Les positions sonores étaient recalculées à chaque appel (claudel les lit plusieurs fois par critère). Elles suivent `syllabes` et `tokens` : les remplacer les fait recalculer. Qui modifiait le tableau rendu doit le copier.
+- **Licence : GNU AGPL, version 3 ou ultérieure**, à partir de cette version (`LICENSE`, gemspec `AGPL-3.0-or-later`). Les versions jusqu'à 4.7.0 restent sous licence MIT. espeak-ng, que le gem charge en processus, est sous GPL v3 ou ultérieure.
+- README : prérequis (la bibliothèque `libespeak-ng` est nécessaire à `require "scansion"`), options `registre:`, `nombres:`, `transcriptions:`, cache partagé.
+
 ## 4.7.0 - 2026-12-04
 
 - **La césure ne force plus de frontière, et son absence n'est plus un avertissement.** En vers classique, un alexandrin ou un octosyllabe dont aucun groupe ne finit à la césure (ou avant) recevait une frontière imposée et l'avertissement « pas de frontière de groupe à la césure » : les groupes restent désormais tels que les règles 3.3 les donnent (règle 3.3 i). La césure reste repérée (ictus de césure des accents de mot) ; claudel ne la compte comme position que si un groupe s'y arrête, comme avant. L'avertissement de rime (dernier accent hors de la dernière syllabe) est inchangé.

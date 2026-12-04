@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # e caduc et diérèse u du vers CONTEMPORAIN (règle 1.2 b), tirée des
-# lectures corrigées des lots 1 à 3 ; provisoire, la recherche continue au
-# laboratoire (ruby/options_contemporaines.rb).
+# lectures corrigées à la main ; provisoire, la recherche continue.
 #
 # e final d'un mot (-e, -es, -ex), selon ce qui suit :
 #   - une pause ou la fin du vers : non compté ;

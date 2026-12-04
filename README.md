@@ -2,12 +2,10 @@ scansion
 ========
 
 [![Gem Version](https://badge.fury.io/rb/scansion.svg)](https://badge.fury.io/rb/scansion)
-[![Licence MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Licence AGPL v3+](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-rubydoc.info-blue.svg)](https://rubydoc.info/gems/scansion)
 
 Phonétise des vers français avec [espeak-ng](https://github.com/espeak-ng/espeak-ng), puis accentue et compte les syllabes — en détectant automatiquement le régime du texte (vers classique rimé à mètres pairs, ou vers contemporain).
-
-ATTENTION: PROJET EN DÉVELOPPEMENT - ne pas utiliser sans vérification
 
 La liste complète des règles, avec exemples travaillés, est dans [`docs/scansion_rules.txt`](docs/scansion_rules.txt).
 
@@ -16,13 +14,13 @@ Prérequis
 ----------------------------------------------------------------
 
 - Ruby 3.1+
-- **espeak-ng** sur le `$PATH` (backend de dernier recours) :
+- **espeak-ng** et sa bibliothèque partagée `libespeak-ng` :
   ```bash
-  apt install espeak-ng     # Debian/Ubuntu
-  brew install espeak-ng    # macOS
+  apt install espeak-ng libespeak-ng-dev   # Debian/Ubuntu
+  brew install espeak-ng                   # macOS
   ```
-- Backend préféré (en processus, sans fork/exec par mot) : le gem [`phonemizer_ffi`](https://rubygems.org/gems/phonemizer_ffi), dépendance déclarée de `scansion` — il tire lui-même le gem `ffi` et a besoin de `libespeak-ng` (`apt install libespeak-ng-dev` ; sur macOS avec un espeak-ng Homebrew « keg-only », définir `PHONEMIZER_ESPEAK_LIB`).
-- Replis, dans l'ordre : l'API du gem [`phonemizer`](https://rubygems.org/gems/phonemizer), le CLI `phonemize` qu'il fournit, puis espeak-ng directement.
+  Le gem [`phonemizer_ffi`](https://rubygems.org/gems/phonemizer_ffi), dépendance de `scansion`, l'appelle en processus (sans fork/exec par mot). Sur macOS avec un espeak-ng Homebrew « keg-only », définir `PHONEMIZER_ESPEAK_LIB`.
+- Sans la bibliothèque, `require "scansion"` échoue (LoadError). Le cœur seul (`require "scansion/syllabification"` : syllabes, sans accents) se replie alors sur le gem [`phonemizer`](https://rubygems.org/gems/phonemizer), son CLI `phonemize`, puis l'exécutable `espeak-ng`, bien plus lents.
 
 
 Installation
@@ -34,10 +32,10 @@ Ajoutez au Gemfile :
 gem "scansion"
 ```
 
-Ou installez depuis ce répertoire :
+Ou installez-le :
 
 ```bash
-gem build scansion.gemspec && gem install ./scansion-4.0.0.gem
+gem install scansion
 ```
 
 
@@ -74,7 +72,7 @@ Utilisation comme bibliothèque
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "4.0.0"
+Scansion::VERSION                      # => "4.8.0"
 res = Scansion.traiter_ligne("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllabes                          # => 6
@@ -86,6 +84,20 @@ res.aligne                            # => true
 Scansion.traiter_lignes(lines)                    # mode :auto (détection automatique)
 Scansion.traiter_lignes(lines, mode: :classique)   # ou :contemporain pour forcer
 ```
+
+Autres options de `traiter_lignes` et de `Scansion::Accents.analyser_lignes` :
+
+- `registre: :parle` — vers contemporain au ton de la conversation : les e caducs tombent davantage (« samedi » -> sam-di). Défaut `:soutenu`.
+- `nombres: :tous` (`analyser_lignes`) — lit tous les nombres en chiffres (« j'en ai 40 », « en 1852 »), pour un poème tapé par son auteur. Par défaut (`:prudente`, textes récoltés), les années, les appels de note et le 0 restent muets (règle 2.1 f).
+- `transcriptions: { indice => "lecture" }` (`analyser_lignes`) — lecture imposée d'un vers, en API : syllabes séparées par `-`, `ˈ` devant une syllabe accentuée, `|` en fin de groupe (`"mɔ̃-nɑ̃-ˈfɑ̃ |-ma-ˈsœʁ"`). C'est la notation que rend `Analyse#notation_temps`.
+
+Un processus qui analyse sans cesse des poèmes proches (un éditeur qui renvoie tout le poème à chaque frappe) peut garder les vers déjà lus et leur analyse :
+
+```ruby
+Scansion.cache_lignes = Scansion::CacheLignes.new(max: 20_000) # nil par défaut : rien n'est gardé
+```
+
+Le cache est borné, protégé par un verrou, et ce qui en sort est gelé : qui veut modifier un résultat le copie.
 
 Accents de phrase et accents secondaires
 ----------------------------------------
@@ -154,6 +166,10 @@ Structure
 ├── bin/scansion                  exécutable (scansion [options] [FILE|-])
 ├── lib/scansion.rb               point d'entrée du gem (require "scansion")
 ├── lib/scansion/syllabification.rb  cœur : alignement + e muet + compte des syllabes
+├── lib/scansion/regles_alignement.rb, syllabes.rb, graphies.rb  règles de l'aligneur, coupe en syllabes, lettres de chaque son
+├── lib/scansion/entree_espeak.rb appel d'espeak-ng et préparation du texte
+├── lib/scansion/lecture_imposee.rb  lectures corrigées à la main
+├── lib/scansion/cache_lignes.rb  Scansion::CacheLignes — cache partagé des vers lus (facultatif)
 ├── lib/scansion/classique.rb     Scansion::Classique — détection du régime, re-scan classique
 ├── lib/scansion/rythme.rb        Scansion::Rythme — signature/score + tirage 3.2
 ├── lib/scansion/e_caduc.rb       Scansion::ECaduc — e caduc et diérèse u du vers contemporain (1.2 b)
@@ -163,7 +179,7 @@ Structure
 ├── lib/scansion/sons.rb          positions sonores (voyelle, attaque) et e caducs de chaque syllabe (5)
 ├── lib/scansion/cli.rb           Scansion.lancer (ligne de commande)
 ├── lib/scansion/version.rb       Scansion::VERSION
-├── spec/                         suite RSpec (syllabification_spec.rb, rythme_spec.rb, accents_spec.rb, temps_spec.rb, sons_spec.rb, cli_spec.rb)
+├── spec/                         suite RSpec
 └── docs/scansion_rules.txt       règles de scansion avec exemples travaillés
 ```
 
@@ -171,3 +187,12 @@ Structure
 charger que le cœur (`require "scansion/syllabification"`, sans charger
 `phonemizer_ffi` au require) ou seulement les accents
 (`require "scansion/accents"`).
+
+## Licence
+
+Copyright (C) 2026 anantone.
+
+scansion est un logiciel libre, sous licence GNU Affero General Public License,
+version 3 ou toute version ultérieure : voir [LICENSE](LICENSE). Il est
+distribué sans aucune garantie. Les versions jusqu'à 4.7.0 ont été publiées
+sous licence MIT.

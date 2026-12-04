@@ -759,14 +759,40 @@ module Scansion
       # Analyse accentuelle d'un Resultat DÉJÀ calculé (ex. par traiter_ligne) :
       # utile aux outils en aval (gem claudel) qui réutilisent une scansion
       # existante. Public.
+      #
+      # Avec le cache partagé (Scansion.cache_lignes), l'analyse d'un Resultat
+      # qui en sort est gardée à côté de lui, gelée comme lui (qui veut la
+      # modifier la copie) : un poème renvoyé après une frappe ne réanalyse
+      # que le vers modifié, et les variantes d'un vers contemporain (1.2 b,
+      # 3.2) ne sont notées qu'une fois. Pas les lectures imposées, ni un
+      # Resultat construit hors du cache (non gelé : un autre objet à chaque
+      # demande, que rien ne retrouverait).
       # @param res [Scansion::Resultat] résultat de traiter_ligne/scander_ligne
       # @param text [String] le vers d'origine
       # @param contemporain [Boolean] applique les règles de groupement du
       #   vers contemporain (voir frontiere_avant?)
-      # @return [Scansion::Accents::Analyse]
       # @param marques [Hash, nil] marques d'une lecture imposée
       #   (Scansion.marques_lecture) : groupes et accents voulus à la main
+      # @return [Scansion::Accents::Analyse]
       def analyser_resultat(res, text, contemporain: false, marques: nil)
+        cache = Scansion.cache_lignes
+        return calculer_analyse(res, text, contemporain, marques) unless cache && marques.nil? && res.frozen?
+
+        # l'identité du Resultat fait la clé ; l'entrée le garde et le
+        # revérifie (un identifiant ne dit rien d'un objet disparu)
+        cle = [:analyse, res.object_id, -text, contemporain, Nombres.lecture].freeze
+        garde = cache[cle]
+        return garde[1] if garde && garde[0].equal?(res)
+
+        analyse = calculer_analyse(res, text, contemporain, nil)
+        analyse.sons # avant le gel : calculées une fois, gardées avec l'analyse
+        cache[cle] = [res, analyse]
+        analyse
+      end
+
+      private
+
+      def calculer_analyse(res, text, contemporain, marques)
         warns = []
         warns << "scansion n'a pas pu aligner (res.aligne faux)" if res.respond_to?(:aligne) && !res.aligne
 
@@ -805,8 +831,6 @@ module Scansion
         analysis.avertissements.concat(valider(analysis))
         analysis
       end
-
-      private
 
       # Groupes d'une lecture imposée, coupés après les syllabes +coupes+ : un
       # groupe se ferme à la fin du mot qui contient la coupe ; la ponctuation

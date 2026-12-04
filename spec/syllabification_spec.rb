@@ -1204,6 +1204,29 @@ RSpec.describe Scansion do
       expect(described_class.espeak('la belle table')).to eq('labɛltabl')
       expect(described_class.instance_variable_get(:@ffi_unavailable)).to be_nil
     end
+
+    context 'quand le backend FFI lève une erreur' do
+      before do
+        skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+        described_class.espeak('la belle table') # charge le backend
+      end
+
+      after { described_class.instance_variable_set(:@ffi_unavailable, nil) }
+
+      it "laisse passer l'erreur d'un appelant (Timeout à classe d'erreur) sans écarter le backend" do
+        interruption = Class.new(StandardError)
+        allow(Phonemizer).to receive(:phonemize).and_raise(interruption)
+        expect { described_class.espeak('la table ronde') }.to raise_error(interruption)
+        expect(described_class.instance_variable_get(:@ffi_unavailable)).to be_nil
+      end
+
+      it 'écarte le backend refusé par espeak-ng (Phonemizer::Error) et passe au repli' do
+        allow(Phonemizer).to receive(:phonemize).and_raise(Phonemizer::Error, 'espeak_Initialize failed')
+        allow(described_class).to receive(:phonemizer_gem).and_return('labɛltabl')
+        expect(described_class.espeak('la belle table')).to eq('labɛltabl')
+        expect(described_class.instance_variable_get(:@ffi_unavailable)).to be(true)
+      end
+    end
   end
 
   describe 'tirage contextuel vers le mètre (traiter_lignes, mode plain)' do

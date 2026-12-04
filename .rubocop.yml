@@ -24,7 +24,7 @@ Style/OptionalBooleanParameter:
 # et servent de fil d'alarme ; les plafonds de module/classe reflètent le
 # nombre de règles (une règle = une méthode commentée).
 Metrics/BlockLength:
-  Exclude: ['spec/**/*']
+  Exclude: ['spec/**/*', '*.gemspec']
   Max: 30
 Metrics/MethodLength:
   Max: 45

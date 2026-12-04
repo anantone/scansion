@@ -55,6 +55,28 @@ RSpec.describe Scansion::CacheLignes do
       expect(Scansion::Accents.analyser_lignes(vers).map(&:syllabes)).to eq(avec)
     end
 
+    it 'garde aussi l’analyse accentuelle de chaque vers, gelée' do
+      vers = ['Le vent se lève, il faut tenter de vivre', 'La mer, la mer, toujours recommencée']
+      premieres = Scansion::Accents.analyser_lignes(vers)
+      Scansion::Accents.analyser_lignes(vers).zip(premieres).each { |a, b| expect(a).to equal(b) }
+      expect(premieres.first).to be_frozen
+      expect(premieres.first.sons).to equal(premieres.first.sons)
+      expect { premieres.first.groupes.first.accent = 0 }.to raise_error(FrozenError)
+      Scansion.cache_lignes = nil
+      sans = Scansion::Accents.analyser_lignes(vers)
+      expect(sans).to eq(premieres)
+      expect(sans.first).not_to be_frozen
+    end
+
+    it 'ne garde pas l’analyse d’une lecture imposée' do
+      vers = ['Le vent se lève, il faut tenter de vivre']
+      lue = { 0 => 'lə-ˈvɑ̃-sə-ˈlɛv |-il-fo-tɑ̃-te-də-ˈvivʁ' }
+      a, b = Array.new(2) { Scansion::Accents.analyser_lignes(vers, transcriptions: lue).first }
+      expect(b).to eq(a)
+      expect(b).not_to equal(a)
+      expect(a.groupes.size).to eq(2)
+    end
+
     it 'distingue les lectures des nombres' do
       vers = ['Il avait 40 ans et pas un sou']
       prudente = Scansion::Accents.analyser_lignes(vers, nombres: :prudente).map(&:syllabes)

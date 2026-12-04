@@ -13,7 +13,10 @@
 #                        vers mesuré (re-scan vers un mètre pair, diérèses, e des -re)
 #   rythme.rb            Scansion::Rythme — caractéristiques rythmiques du vers
 #                        (signature, score de régularité) et tirage accentuel 3.2
-#   accents.rb           Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ)
+#   accents.rb           Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ) ;
+#                        temps.rb (temps, mesures) et sons.rb (positions sonores) le complètent
+#   e_caduc.rb, nombres.rb, lecture_imposee.rb   e caduc du vers contemporain (1.2 b),
+#                        nombres lus en lettres (2.1 f), lectures corrigées à la main
 #   cache_lignes.rb      Scansion::CacheLignes — cache des lignes partagé entre analyses (opt-in)
 #   cli.rb               Scansion.lancer (ligne de commande, via bin/scansion)
 #   version.rb           Scansion::VERSION

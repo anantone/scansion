@@ -33,23 +33,38 @@ module Scansion
 
     # Positions sonores et e caducs d'une analyse (voir sons.rb).
     class Analyse
-      # Une position sonore par syllabe.
+      # Une position sonore par syllabe. Calculées une fois par analyse (tant
+      # que +syllabes+ et +tokens+ restent les mêmes objets) et gelées : qui
+      # veut en modifier une la copie.
       # @return [Array<Scansion::Accents::Son>]
       def sons
-        debuts = tokens.to_a.select { |t| t.nature == :mot && t.debut }.map(&:debut)
-        syllabes.each_with_index.map do |syl, i|
-          phones = Scansion.phones_de(syl)
-          noyau = phones.index { |ph| PHONEME_VOYELLE.match?(ph) }
-          initiale = i.zero? || debuts.include?(i)
-          Son.new(phones: phones, voyelle: noyau && phones[noyau], attaque: noyau&.positive? ? phones[0] : nil,
-                  initiale: initiale, e_caduc: noyau && phones[noyau] == Accents::SCHWA && !initiale ? true : false)
-        end
+        return @sons if @sons && @sons_de[0].equal?(syllabes) && @sons_de[1].equal?(tokens)
+
+        calcules = calculer_sons
+        return calcules if frozen?
+
+        @sons_de = [syllabes, tokens]
+        @sons = calcules
       end
 
       # Indices des syllabes e caduc (Son#e_caduc).
       # @return [Array<Integer>]
       def e_caducs
         sons.each_with_index.filter_map { |son, i| i if son.e_caduc }
+      end
+
+      private
+
+      def calculer_sons
+        debuts = tokens.to_a.select { |t| t.nature == :mot && t.debut }.map(&:debut)
+        syllabes.each_with_index.map do |syl, i|
+          phones = Scansion.phones_de(syl).each(&:freeze).freeze
+          noyau = phones.index { |ph| PHONEME_VOYELLE.match?(ph) }
+          initiale = i.zero? || debuts.include?(i)
+          Son.new(phones: phones, voyelle: noyau && phones[noyau], attaque: noyau&.positive? ? phones[0] : nil,
+                  initiale: initiale,
+                  e_caduc: noyau && phones[noyau] == Accents::SCHWA && !initiale ? true : false).freeze
+        end.freeze
       end
     end
   end

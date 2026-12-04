@@ -26,6 +26,21 @@ RSpec.describe Scansion::Accents::Analyse, 'positions sonores' do
     expect(b.e_caducs).to be_empty
   end
 
+  it 'ne calcule les positions qu’une fois par analyse, et les gèle' do
+    a = analyse('le regard', 'ləʁəɡaʁ')
+    expect(a.sons).to equal(a.sons)
+    expect(a.sons).to be_frozen
+    expect { a.sons.first.phones << 'x' }.to raise_error(FrozenError)
+  end
+
+  it 'les recalcule quand les syllabes de l’analyse sont remplacées' do
+    a = analyse('le regard', 'ləʁəɡaʁ').dup # copie : l'analyse peut sortir gelée du cache partagé
+    avant = a.sons
+    a.syllabes = %w[lə ʁgaʁ]
+    expect(a.sons).not_to equal(avant)
+    expect(a.sons.map { |s| s.phones.join }).to eq(%w[lə ʁgaʁ])
+  end
+
   it 'garde les marques combinantes avec leur phone' do
     expect(Scansion.phones_de('stɑ̃s')).to eq(%w[s t ɑ̃ s])
   end

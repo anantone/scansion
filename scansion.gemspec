@@ -17,14 +17,15 @@ Gem::Specification.new do |spec|
                        'rimés, diérèses, césure) ou contemporain (e caduc selon le contexte, ' \
                        'tirage vers le mètre dominant). Temps, mesures et positions sonores.'
   spec.homepage      = 'https://github.com/anantone/scansion'
-  spec.license       = 'MIT'
+  spec.license       = 'AGPL-3.0-or-later'
   spec.required_ruby_version = '>= 3.1'
 
   spec.metadata = {
     'source_code_uri' => 'https://github.com/anantone/scansion',
     'changelog_uri' => 'https://github.com/anantone/scansion/blob/main/CHANGELOG.md',
     'bug_tracker_uri' => 'https://github.com/anantone/scansion/issues',
-    'documentation_uri' => 'https://rubydoc.info/gems/scansion'
+    'documentation_uri' => 'https://rubydoc.info/gems/scansion',
+    'rubygems_mfa_required' => 'true'
   }
 
   spec.files         = Dir['lib/**/*.rb', 'docs/**/*.txt', 'README.md', 'LICENSE', 'CHANGELOG.md', '.yardopts']

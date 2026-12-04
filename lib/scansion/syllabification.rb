@@ -7,8 +7,9 @@
 # Le point d'entrée du gem est lib/scansion.rb (qui require aussi
 # scansion/accents et scansion/cli) ; on peut aussi ne charger que le cœur :
 #   require "scansion/syllabification"
-# (aucun require de phonemizer_ffi au chargement : les backends sont
-# chargés paresseusement dans Scansion.espeak).
+# (aucun require de phonemizer_ffi au chargement de ce fichier seul : les
+# backends sont chargés paresseusement dans Scansion.espeak ; scansion/accents,
+# lui, le charge d'emblée).
 
 require 'open3'
 require_relative 'version'
@@ -1280,14 +1281,24 @@ module Scansion
     # scansion) : même API Phonemizer.phonemize, mais en processus, appelant
     # libespeak-ng directement. Mémoïsé comme indisponible après le premier
     # échec (gem ffi ou libespeak-ng manquants) pour ne pas retenter toute la
-    # chaîne de repli à chaque mot.
+    # chaîne de repli à chaque mot. Seuls un chargement impossible (LoadError)
+    # et un refus d'espeak-ng (Phonemizer::Error : données ou voix absentes)
+    # disent que le backend manque : toute autre erreur se propage. La
+    # rattraper ici prenait pour une panne l'interruption d'un appelant
+    # (Timeout.timeout avec une classe d'erreur à lui), et le backend
+    # restait écarté pour toute la vie du processus.
     def phonemizer_ffi(line)
       return nil if @ffi_unavailable
 
       require 'phonemizer_ffi'
       # marqueurs de langue gardés (nettoyer_ipa les retire) : espeak les compte
       Phonemizer.phonemize(line, language: 'fr', language_switch: :keep)
-    rescue StandardError, LoadError
+    rescue LoadError
+      @ffi_unavailable = true
+      nil
+    rescue StandardError => e
+      raise unless defined?(Phonemizer::Error) && e.is_a?(Phonemizer::Error)
+
       @ffi_unavailable = true
       nil
     end
