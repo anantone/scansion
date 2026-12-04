@@ -133,7 +133,7 @@ RSpec.describe Scansion::Accents do
     end
   end
 
-  describe 'avertissement de césure' do
+  describe 'césure sans frontière' do
     # octosyllabe en un seul groupe : pas de frontière après la 4e syllabe
     def octosyllabe(regime)
       syls = %w[a e i o u y a e]
@@ -143,11 +143,8 @@ RSpec.describe Scansion::Accents do
                                      accents_mots: [], avertissements: [], regime: regime)
     end
 
-    it 'signale l’absence de frontière à la césure en vers classique' do
-      expect(described_class.send(:valider, octosyllabe(:classique))).to include(/frontière de groupe à la césure/)
-    end
-
-    it 'ne la signale pas en vers contemporain (pas de césure)' do
+    it 'ne signale pas l’absence de frontière à la césure (règle 3.3 i), dans aucun régime' do
+      expect(described_class.send(:valider, octosyllabe(:classique))).to be_empty
       expect(described_class.send(:valider, octosyllabe(:contemporain))).to be_empty
     end
   end
@@ -205,11 +202,12 @@ RSpec.describe Scansion::Accents, 'règles de groupement (édition manuelle)' do
     expect(a.notation).to eq('sɛ-la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
   end
 
-  it '« Le dogue Liberté gronde… » : 12 syllabes en classique, frontière à la césure' do
+  it '« Le dogue Liberté gronde… » : 12 syllabes en classique, la césure ne force pas de frontière (3.3 i)' do
     stub_espeak('Le dogue Liberté gronde et montre ses crocs ;' => 'lədoglibɛʁtegʁɔ̃demɔ̃tʁsekʁo')
     a = described_class.analyser_ligne('Le dogue Liberté gronde et montre ses crocs ;', mode: :classique)
     expect(a.syllabes.size).to eq(12)
-    expect(a.notation).to eq('lə-ˌdo-gə-li-bɛʁ-ˈte |-ˈgʁɔ̃d |-e-ˈmɔ̃-tʁə |-se-ˈkʁo')
+    expect(a.notation).to eq('lə-ˌdo-gə-li-bɛʁ-ˌte-ˈgʁɔ̃d |-e-ˈmɔ̃-tʁə |-se-ˈkʁo')
+    expect(a.avertissements).to be_empty
   end
 
   it '« Viens, lève-toi ! Flairant dans l’ombre les escrocs, » : PP puis COD séparés' do
@@ -572,5 +570,94 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
     it 'ignore une coupe en fin de vers' do
       expect(Scansion.marques_lecture('ma-ˈsœʁ |')).to eq(accents: [1], coupes: [])
     end
+  end
+end
+
+RSpec.describe Scansion::Accents, 'frontière sujet | verbe (règle 3.3 f, classique)' do
+  def stub_espeak(mapping)
+    allow(Scansion).to receive(:espeak) do |line|
+      mapping.fetch(line.strip) { raise KeyError, "espeak non stubbé : #{line.inspect}" }
+    end
+  end
+
+  def notation(texte, ipa, mode: :classique)
+    stub_espeak(texte => ipa)
+    described_class.analyser_ligne(texte, mode: mode).notation
+  end
+
+  it 'coupe avant un -ent muet (3e personne du pluriel), pas avant un -ent prononcé' do
+    expect(notation('Les étoiles du soir brillent dans le ciel noir', 'lezetwaldyswaʁbʁijdɑ̃ləsjɛlnwaʁ'))
+      .to eq('le-ze-ˈtwa-lə |-dy-ˈswaʁ |-ˈbʁi-jə |-dɑ̃-lə-ˌsjɛl-ˈnwaʁ')
+    expect(notation('Les vents violents soufflent sur la mer', 'levɑ̃vjolɑ̃suflsyʁlamɛʁ'))
+      .to eq('le-ˌvɑ̃-vi-jo-ˈlɑ̃ |-ˈsu-flə |-syʁ-la-ˈmɛʁ')
+  end
+
+  it 'coupe avant un imparfait en -ait, un futur, un sujet inversé' do
+    expect(notation('Tandis que les repus commençaient de se tordre', 'tɑ̃dikəleʁəpykɔmɑ̃sɛdəsətɔʁdʁ'))
+      .to eq('tɑ̃-di-kə-le-ʁə-ˈpy |-kɔ-mɑ̃-ˈsɛ |-də-sə-ˈtɔʁdʁ')
+    expect(notation('Le vent du large emplira les voiles blanches', 'ləvɑ̃dylaʁʒɑ̃pliʁalevwalblɑ̃ʃ'))
+      .to eq('lə-ˈvɑ̃ |-dy-ˈlaʁʒ |-ɑ̃-pli-ˈʁa |-le-ˌvwa-lə-ˈblɑ̃ʃ')
+  end
+
+  it 'ne coupe pas avant un nom en -ait (« portrait parfait ») ni un nom en -ia' do
+    expect(notation('Un portrait parfait de ma mère', 'œ̃pɔʁtʁɛpaʁfɛdəmamɛʁ')).to eq('œ̃-pɔʁ-tʁɛ-paʁ-ˈfɛ |-də-ma-ˈmɛʁ')
+    expect(notation('Comme un camélia rose', 'kɔmœ̃kameljaʁɔz')).to eq('kɔm-œ̃-ka-me-lja-ˈʁɔz')
+  end
+
+  it 'fait passer les clitiques préverbaux avec le verbe' do
+    expect(notation('Des ondulations leur donna la mollesse.', 'dezɔ̃dylasjɔ̃lœʁdɔnalamɔlɛs'))
+      .to eq('de-zɔ̃-dy-la-si-ˈjɔ̃ |-lœʁ-dɔ-ˈna |-la-mɔ-ˈlɛs')
+    expect(notation('Les flots se brisent sur les rochers noirs', 'leflosəbʁizsyʁleʁoʃenwaʁ'))
+      .to eq('le-ˈflo |-sə-ˈbʁi-zə |-syʁ-le-ʁo-ˌʃe-ˈnwaʁ')
+  end
+
+  it 'envoie une conjonction seule vers la suite, mais laisse un adverbe finir son groupe (3.3 g)' do
+    expect(notation('Que l’ennui vient d’entrer et que le plaisir sort,', 'kəlɑ̃nyivjɛ̃dɑ̃tʁeekələplɛziʁsɔʁ'))
+      .to eq('kə-lɑ̃-ˈnyi |-ˌvjɛ̃-dɑ̃-ˈtʁeʁ |-e-kə-lə-plɛ-ˌziʁ-ˈsɔʁ')
+    expect(notation('Sachant plus que la leçon donnée,', 'saʃɑ̃plykəlaləsɔ̃dɔne'))
+      .to eq('sa-ˌʃɑ̃-ˈply |-kə-la-lə-ˈsɔ̃ |-dɔ-ˈne')
+  end
+
+  it 'lit « or » après un déterminant comme un nom, pas comme la conjonction' do
+    expect(notation('Je célèbre cet or, parure de ton sein.', 'ʒəselɛbʁsɛtɔʁpaʁyʁdətɔ̃sɛ̃'))
+      .to eq('ʒə-se-ˈlɛ-bʁə |-sɛ-ˈtɔʁ |-pa-ˈʁy-ʁə |-də-tɔ̃-ˈsɛ̃')
+  end
+
+  it 'ne s’applique pas en contemporain (frontiere_mots_pleins y sépare, plus faiblement)' do
+    expect(notation('Les vents violents soufflent sur la mer', 'levɑ̃vjolɑ̃suflsyʁlamɛʁ', mode: :contemporain))
+      .to eq('le-ˈvɑ̃ |-vjo-ˌlɑ̃-ˈsufl |-syʁ-la-ˈmɛʁ')
+  end
+end
+
+RSpec.describe Scansion::Accents, 'participe après un nom : terminaisons de nom exclues (règle 3.3 f, classique)' do
+  def notation(texte, ipa)
+    allow(Scansion).to receive(:espeak) do |line|
+      { texte => ipa }.fetch(line.strip) { raise KeyError, "espeak non stubbé : #{line.inspect}" }
+    end
+    described_class.analyser_ligne(texte, mode: :classique).notation
+  end
+
+  it 'ne coupe pas avant un nom en voyelle + u ou en -ui (« grand oiseau », « sombre ennui »)' do
+    expect(notation('Le grand oiseau des mers passe au-dessus des flots', 'ləgʁɑ̃twazodemɛʁpasodəsydeflo'))
+      .to eq('lə-ˌgʁɑ̃-twa-ˈzo |-de-ˌmɛʁ-ˈpas |-o-də-sy-de-ˈflo')
+    expect(notation('Et mon sombre ennui monte avec la nuit noire', 'emɔ̃sɔ̃bʁɑ̃nyimɔ̃tavɛklanyinwaʁ'))
+      .to eq('e-mɔ̃-ˌsɔ̃bʁ-ɑ̃-ˌnyi-ˈmɔ̃t |-a-vɛk-la-nyi-ˈnwaʁ')
+  end
+
+  it 'ne coupe pas avant un adjectif en -que ou -eu, ni avant un nom en -oi (« fleur antique », « ciel bleu »)' do
+    expect(notation('La fleur antique dort sous le ciel bleu des soirs', 'laflœʁɑ̃tikdɔʁsuləsjɛlblødeswaʁ'))
+      .to eq('la-ˌflœʁ-ɑ̃-ˌti-kə-ˈdɔʁ |-su-lə-ˌsjɛl-ˈblø |-de-ˈswaʁ')
+    expect(notation('Le vieux roi pleurait sous la voûte ébranlée', 'ləvjøʁwapløʁɛsulavutebʁɑ̃le'))
+      .to eq('lə-vi-ˌjø-ˈʁwa |-plø-ˈʁɛ |-su-la-ˈvut |-e-bʁɑ̃-ˈle')
+  end
+
+  it 'coupe avant un article élidé, que le participe ne couvre plus (« lion | l’effroi »)' do
+    expect(notation('Tu donnes au lion l’effroi de ses regards,', 'tydɔnzoljɔ̃lefʁwadəseʁəgaʁ'))
+      .to eq('ty-ˈdɔ-nə |-zo-li-ˈjɔ̃ |-le-ˈfʁwa |-də-se-ʁə-ˈgaʁ')
+  end
+
+  it 'coupe toujours avant un vrai participe (« la date | choisie »)' do
+    expect(notation('La date choisie au fond de ta pensée', 'ladatʃwaziofɔ̃dətapɑ̃se'))
+      .to eq('la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
   end
 end

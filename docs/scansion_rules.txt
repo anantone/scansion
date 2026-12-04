@@ -33,8 +33,8 @@ CLI) prennent `mode: :auto | :classique | :contemporain` :
   ligne à ligne : en poésie contemporaine, la diérèse ne peut pas être déduite
   d'un nombre cible.
 - :classique — e muet compté devant une consonne (1.2) ; tout vers hors mètre
-  pair est re-scanné vers 6/8/10/12 (3.4) ; césure et accents de groupe
-  classiques ; AUCUN tirage 3.1 ni 3.2.
+  pair est re-scanné vers 6/8/10/12 (3.4) ; ictus de césure sur les accents
+  de mot (la césure ne force pas de frontière, 3.3 i) ; AUCUN tirage 3.1 ni 3.2.
 - :contemporain — e caduc compté ou non selon la règle 1.2 b (consonnes en
   contact, -re, rythme des groupes), diérèse seulement pour « u » + a/e
   interne ; tirage 3.1 vers le mètre dominant des vers voisins, puis tirage
@@ -571,7 +571,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         plein, y compris le complément en de (« combinaisons | de tubes »,
         « au cœur | des silences ») et l'objet d'un verbe (« je nourrirai |
         ma gorge ») ; collés après un mot fonctionnel (« c'est pour », « vu
-        de si loin », « que le fond ») ;
+        de si loin », « que le fond ») ; en classique, l'article ou le pronom
+        élidé aussi (« au lion | l'effroi », « Paul | l'aime ») ;
      d) restent dans le groupe : modal + infinitif (« peuvent taper », « doit
         se tourner »), adverbe devant son mot (« très beau », « trop tard »),
         démonstratif et sa suite (« celui que », « ça résiste »), pronom
@@ -582,19 +583,45 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      f) mode contemporain : deux mots pleins se séparent (« reflets |
         dérisoires », « mes pères | criaient ») ; en classique, non (« la
         belle table ronde ») ; le participe après un nom ouvre un groupe en
-        classique (« la date | choisie ») ;
+        classique (« la date | choisie »), reconnu à sa terminaison (-é, -i,
+        -u, -is, -it…) sauf celles qu'aucun participe n'a : -que/-gue
+        (« fleur antique »), voyelle + u hors « eu » (« grand oiseau »,
+        « ciel bleu »), -ai/-oi hors -ait/-oit (« vieux roi », « joie »),
+        -ui hors -oui (« sombre ennui » ; « ébloui » reste), -nuit/-ruit
+        hors -truit (« nuit », « bruit ») ; « esprit », « génie », « ami »,
+        « beauté » restent pris pour des participes ; un verbe fini aussi, frontière
+        sujet | verbe (« les repus | commençaient », « les étoiles du soir |
+        brillent »), avec ses clitiques (« des ondulations | leur donna »,
+        « les flots | se brisent »). Sans dictionnaire, le verbe n'est
+        reconnu que sur indice sûr : sujet inversé (« vient-il »), -ent muet
+        dans l'IPA (« brillent » bʁi-jə, « vient » vjɛ̃ ; pas « vent » vɑ̃),
+        futur en -er-/-ir- (« emplira »), passé simple en -a après consonne
+        (« enchanta »), imparfait en -ait hors fait, trait, lait, hait
+        (« portrait », « parfait »). Le présent en -e (« gronde », « sort »)
+        reste indiscernable d'un nom et n'ouvre pas de groupe. Force de
+        proposition : un verbe d'une syllabe rejoint ses compléments
+        (« Tout rayonnement | vient du centre ») ;
      g) un groupe d'UNE syllabe rejoint un voisin, à travers la plus faible
         de ses frontières (mots pleins < syntagme < proposition ; jamais une
         ponctuation), à force égale le voisin le plus court : « un premier
         fond », « tu deviens vieux », « goût du sang », « de bile noire »,
-        « truffé d'or | en ta chair » ;
+        « truffé d'or | en ta chair » ; un mot qui ouvre la suite
+        (conjonction hors « donc » et « or », préposition, clitique
+        préverbal, article, possessif) rejoint toujours le groupe suivant
+        (« vient d'entrer | et que le plaisir sort »), un pronom, adverbe
+        ou nombre garde la règle commune (« sachant plus | que ») ; « or »
+        après un déterminant est le nom (« cet or », « l'or », « d'or ») ;
      h) une frontière de groupe ne tombe JAMAIS à l'intérieur d'un mot
         (« cerveau alors » -> sɛʁ-vo | a-lɔʁ ; voir aussi 2.10) ; seule
         exception, dans une lecture imposée : une coupe marquée avant les
         syllabes en e qui finissent un mot reste où elle est, ces syllabes
         passant au groupe suivant (« e-ki-ˈlɛ |-sə-lə-ˈkɔʁ » : 3 3) ; une
         autre coupe dans un mot ferme le groupe à la fin du mot ;
-     i) la césure 6//6, 4//4 force une frontière en classique seulement.
+     i) la césure 6//6, 4//4 ne force aucune frontière : les groupes restent
+        tels que les règles précédentes les donnent, et un groupe peut la
+        traverser sans avertissement. Elle reste repérée (ictus de césure
+        des accents de mot) ; claudel la compte comme position forte quand
+        un groupe s'y arrête.
      Les groupes nourrissent le score de rythme (3.2) et donc la règle du e
      caduc (1.2 b, « moins réguliers ») : changer les groupes change des e.
 

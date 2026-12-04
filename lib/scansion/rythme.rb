@@ -57,7 +57,7 @@ module Scansion
     # claudel le note. Les règles du vers (tirage 3.2, e caducs 1.2 b)
     # gardent la signature des groupes (.signature).
     # « Comme le vent d'automne bercent mon cœur » (classique) : groupes
-    # [4, 5, 2], mesures [4, 4, 3].
+    # [4, 3, 2, 2], mesures [4, 2, 2, 3].
     # @param analysis [Scansion::Accents::Analyse] analyse du vers
     # @return [Array<Integer>]
     def signature_mesures(analysis)

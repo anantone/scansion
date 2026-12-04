@@ -24,8 +24,9 @@
 #      Aucune frontière ne tombe à l'intérieur d'un mot. Voir
 #      docs/scansion_rules.txt, 3.3.
 #      Un accent par groupe, sur sa dernière syllabe accentuable ; l'accent
-#      du dernier groupe est la rime. En classique, si aucun groupe ne se
-#      termine avant la césure (6//6, 4//4), une frontière y est forcée.
+#      du dernier groupe est la rime. La césure (6//6, 4//4) ne force aucune
+#      frontière : un groupe peut la traverser (claudel ne la compte comme
+#      position que si un groupe s'y arrête).
 #
 # L'alignement mot -> syllabe consomme Scansion::Resultat#etendues_mots (calculé
 # par le gem lui-même, donc sans dérive) ; le matching IPA sur mot isolé
@@ -122,6 +123,14 @@ module Scansion
     # Participes passés / adjectifs verbaux (terminaisons) — « la date choisie »,
     # « pris ».
     PARTICIPES = /(?:é|ée|és|ées|i|ie|is|ies|u|ue|us|ues|it|ît)s?\z/
+    # Terminaisons qu'aucun participe n'a, et que portent des noms ou des
+    # adjectifs : -que/-gue (« antique », « vague »), voyelle + u (« oiseau »,
+    # « peu », « bleu » ; mais « eu »), -ai/-oi (« roi », « fois », « frais »,
+    # « joie » ; mais -ait/-oit, verbes), -ui sans o (« ennui », « appui » ;
+    # mais « ébloui »), -nuit/-ruit sans t (« nuit », « bruit » ; mais
+    # « détruit »).
+    NON_PARTICIPES = /(?:[qg]ues?|[aeiouœ]u(?:es?|s|x)?|[ao]i(?:es?|s|x)?|[^o]uis?|(?:\A|[^t])[nr]uits?)\z/
+    PARTICIPE_EU = /\Aeu(?:es?|s)?\z/
     # Infinitif (heuristique orthographique) — « laissée frotter ».
     # -er/-ir seulement : -re entre en collision avec prêtre, frère, mère…
     INFINITIF = /\A[[:alpha:]-]+(?:er|ir)\z/
@@ -135,6 +144,14 @@ module Scansion
                fai[st]|font|fais\w*|fit|laiss\w*|os\w*|vien[st]|viennent|ven\w*)\z/x
     # Clitiques entre un modal et son infinitif (« doit se tourner »)
     CLITIQUES_OBJET = %w[se s me m te t le la les l lui leur y en nous vous].freeze
+    # Clitiques qui précèdent le verbe et restent avec lui (frontiere_verbe :
+    # « des ondulations | leur donna », « les flots | se brisent »).
+    CLITIQUES_PREVERBAUX = (CLITIQUES_OBJET + %w[ne n]).freeze
+    # Mots qui ouvrent ce qui les suit (fusion_cote : un groupe d'une syllabe
+    # fait de ces mots rejoint le groupe suivant).
+    MOTS_OUVRANTS = (CONJONCTIONS.keys - %w[donc or] + PREPOSITIONS.keys + CLITIQUES_PREVERBAUX +
+                     %w[le la les l du des au aux ce cet cette ces mon ton son ma ta sa mes tes ses
+                        notre votre nos vos]).to_h { |w| [w, true] }.freeze
     # Locutions soudées en un seul groupe : paires de têtes de mots.
     LOCUTIONS_SANS_FRONTIERE = [%w[nulle part], %w[peu partout], %w[en tout], %w[peu près], %w[quelque chose],
                                 %w[trop tard], %w[mot dire]].freeze
@@ -155,6 +172,21 @@ module Scansion
     # accents de mot (un verbe fini ne porte pas d'accent secondaire).
     TERMINAISONS_VERBE_FINI = /(?:ont|ez|ons|ais|aient|ait|ai|as|a|is|it|ît)\z/
 
+    # Indices SÛRS d'un verbe fini, pour la frontière sujet | verbe du vers
+    # classique (frontiere_verbe, règle 3.3 f). Bien plus étroits que
+    # TERMINAISONS_VERBE_FINI, qui prend aussi « nuit », « front »,
+    # « chansons » : sujet inversé (« étaient-ils », « saura-t-il ») ;
+    # futur en -er-/-ir- (« emplira », « jetteront ») ; passé simple en -a
+    # après consonne (« enchanta », sauf -ia : « camélia ») ; imparfait en
+    # -ait, hors la famille de fait, trait, lait, hait (« parfait »,
+    # « portrait », « souhait »). Le -ent muet (« brillent ») se lit sur
+    # l'IPA (verbe_fini_sur?).
+    INVERSION_SUJET = /-(?:t-)?(?:je|tu|il|elle|on|nous|vous|ils|elles)\z/
+    FUTUR = /[ei]r(?:ai|as|a|ez|ont)\z/
+    PASSE_SIMPLE_A = /[^aeiouyr]a\z/
+    IMPARFAIT_AIT = /ait\z/
+    NOMS_EN_AIT = /(?:fait|trait|lait|hait)\z/
+
     # Indice 0-based de la syllabe de césure selon la longueur du vers :
     # 6//6 pour l'alexandrin, 4//4 pour l'octosyllabe.
     CESURES = { 12 => 5, 8 => 3 }.freeze
@@ -162,7 +194,7 @@ module Scansion
     # Contexte d'une décision de frontière (voir Accents.frontiere_avant?) :
     # le mot courant, ses morceaux, sa tête, et les têtes des voisins.
     ContexteFrontiere = Struct.new(:tokens, :i, :tok, :morceaux, :tete, :dernier, :tete_suiv, :prec, :tete_prec,
-                                   :tete_prec2, :contemporain, keyword_init: true)
+                                   :tete_prec2, :contemporain, :syllabes, keyword_init: true)
 
     # Force d'une frontière de groupe (voir fusionner_monosyllabes) : une
     # frontière faible cède la première quand un groupe d'une syllabe doit
@@ -176,7 +208,8 @@ module Scansion
     REGLES_FRONTIERE = %i[
       frontiere_locution frontiere_quantite frontiere_apres_negation frontiere_negation frontiere_attachee
       frontiere_modal frontiere_conjonction frontiere_auxiliaire frontiere_indefini
-      frontiere_en frontiere_preposition frontiere_determinant frontiere_participe frontiere_mots_pleins
+      frontiere_verbe frontiere_en frontiere_preposition frontiere_determinant frontiere_participe
+      frontiere_mots_pleins
     ].freeze
 
     # Token mot : caractères de mot Unicode, plus les apostrophes (élisions :
@@ -231,7 +264,7 @@ module Scansion
     # - +groupes+      : groupes rythmiques (frontière « | », accent de phrase ˈ) ;
     # - +accents_mots+ : indices des syllabes portant un accent de mot ˌ ;
     # - +temps+        : indices des syllabes portant un temps (voir temps.rb) ;
-    # - +avertissements+ : avertissements (ex. pas de frontière à la césure) ;
+    # - +avertissements+ : avertissements (ex. rime hors de l'accent final) ;
     # - +graphies+     : pour chaque syllabe, ses morceaux phonétiques avec
     #                    les lettres de +texte+ qui les écrivent
     #                    (Array<Array<Scansion::Graphie>>, voir Resultat#graphies ;
@@ -312,8 +345,8 @@ module Scansion
       # Analyse accentuelle d'un poème entier (syllabification via
       # Scansion.traiter_lignes, puis groupes rythmiques et accents de mot).
       # Le régime se règle par `mode` (:auto par défaut — détection sur une
-      # 1re passe, voir Scansion.detecter_mode) : :classique = césure et
-      # accents de groupe classiques, aucun tirage 3.2 ; :contemporain =
+      # 1re passe, voir Scansion.detecter_mode) : :classique = ictus de
+      # césure, aucun tirage 3.2 ; :contemporain =
       # règles de groupement 3.3 + tirage accentuel 3.2 (Scansion::Rythme)
       # appliqué à chaque vers.
       # @param lines [Array<String>] les vers
@@ -419,13 +452,15 @@ module Scansion
       # renvoie une force (FORCE_*, frontière), false (pas de frontière,
       # décision finale) ou nil (ne s'applique pas). Aucune ne s'applique :
       # pas de frontière.
+      # +syllabes+ (IPA du vers) sert aux règles qui lisent la prononciation
+      # (frontiere_verbe : -ent muet).
       # @return [Integer, false] force de la frontière, ou false
-      def frontiere_avant?(tokens, i, contemporain: false)
+      def frontiere_avant?(tokens, i, contemporain: false, syllabes: nil)
         tok = tokens[i]
         return false unless tok.nature == :mot
         return false if i.zero?
 
-        ctx = contexte_frontiere(tokens, i, contemporain)
+        ctx = contexte_frontiere(tokens, i, contemporain, syllabes)
         REGLES_FRONTIERE.each do |regle|
           decision = send(regle, ctx)
           return decision unless decision.nil?
@@ -433,7 +468,7 @@ module Scansion
         false
       end
 
-      def contexte_frontiere(tokens, i, contemporain)
+      def contexte_frontiere(tokens, i, contemporain, syllabes = nil)
         tok = tokens[i]
         pcs = morceaux(tok)
         nxt = tokens[i + 1]
@@ -446,7 +481,7 @@ module Scansion
           tete_suiv: nxt ? tete_de(nxt) : nil,
           prec: prev, tete_prec: prev ? queue_de(prev) : nil,
           tete_prec2: prev2 ? tete_de(prev2) : nil,
-          contemporain: contemporain
+          contemporain: contemporain, syllabes: syllabes
         )
       end
 
@@ -613,7 +648,10 @@ module Scansion
       # gorge », « l'ombre | les escrocs ») ; reste avec un mot fonctionnel
       # (« que le fond », « sans l'accuser »)
       def frontiere_determinant(ctx)
-        return unless DETERMINANTS.key?(ctx.tete)
+        # vers classique : article ou pronom élidé (« lion | l'effroi ») — la
+        # tête saute le l' ; en contemporain, frontiere_mots_pleins le couvre
+        elide = !ctx.contemporain && ctx.morceaux.size > 1 && ctx.morceaux.first.downcase == 'l'
+        return unless DETERMINANTS.key?(ctx.tete) || elide
 
         # « Après tout, | l'autre langage » : tout après une préposition est
         # un pronom, pas un déterminant
@@ -628,14 +666,75 @@ module Scansion
         FORCE_SYNTAGME
       end
 
+      # vers classique : un verbe fini après un mot plein ouvre un groupe, la
+      # frontière sujet | verbe (« les repus | commençaient », « les étoiles
+      # du soir | brillent », « du large | emplira », « ennui | vient-il ») ;
+      # ses clitiques passent avec lui (« des ondulations | leur donna »,
+      # « les flots | se brisent »). Force de proposition : un verbe d'une
+      # syllabe rejoint ses compléments, pas son sujet. Seulement sur indice
+      # sûr (verbe_fini_sur?) ; en contemporain, frontiere_mots_pleins sépare
+      # déjà deux mots pleins.
+      def frontiere_verbe(ctx)
+        return if ctx.contemporain
+        return false if clitique_preverbal?(ctx.prec) && verbe_apres_clitiques(ctx.tokens, ctx.i - 1, ctx.syllabes)
+        return unless prec_plein?(ctx)
+
+        verbe = clitique_preverbal?(ctx.tok) ? verbe_apres_clitiques(ctx.tokens, ctx.i, ctx.syllabes) : ctx.tok
+        return unless verbe && !fonctionnel?(tete_de(verbe).to_s.downcase)
+
+        FORCE_PROPOSITION if verbe_fini_sur?(verbe, ctx.syllabes)
+      end
+
+      # token entièrement fait de clitiques préverbaux (« se », « leur », « n'y »)
+      def clitique_preverbal?(tok)
+        tok&.nature == :mot && morceaux(tok).all? { |p| CLITIQUES_PREVERBAUX.include?(p.downcase) }
+      end
+
+      # le verbe qui suit la suite de clitiques commençant en tokens[idx], s'il
+      # est sûr ; nil sinon (« leur donna » -> donna ; « les flots » -> nil)
+      def verbe_apres_clitiques(tokens, idx, syllabes)
+        j = idx
+        j += 1 while clitique_preverbal?(tokens[j])
+        verbe = tokens[j]
+        verbe if verbe&.nature == :mot && j > idx && verbe_fini_sur?(verbe, syllabes)
+      end
+
+      # verbe fini reconnu sans dictionnaire (voir INVERSION_SUJET) : sujet
+      # inversé, futur, passé simple en -a, imparfait en -ait, ou -ent muet
+      # (« brillent » bʁi-jə, « vient » vjɛ̃ ; pas « vent » vɑ̃)
+      def verbe_fini_sur?(tok, syllabes)
+        return true if tok.surface.downcase.match?(INVERSION_SUJET)
+
+        tete = tete_de(tok).to_s.downcase
+        return true if tete.match?(FUTUR) || (tete.size >= 4 && tete.match?(PASSE_SIMPLE_A)) ||
+                       (tete.match?(IMPARFAIT_AIT) && !tete.match?(NOMS_EN_AIT))
+
+        ent_muet?(tok, tete, syllabes)
+      end
+
+      def ent_muet?(tok, tete, syllabes)
+        return false unless syllabes && tok.debut && tok.fin && tete.match?(/[^m]ent\z/)
+
+        !syllabes[tok.debut..tok.fin].join.match?(/ɑ̃\z/)
+      end
+
       # vers classique : un participe en -é/-i/-u après un nom ouvre un groupe
       # (« la date | choisie »), sauf nom propre capitalisé (« le dogue
-      # Liberté ») ; en contemporain, frontiere_mots_pleins le couvre
+      # Liberté ») et terminaison de nom ou d'adjectif (NON_PARTICIPES :
+      # « grand oiseau », « sombre ennui ») ; en contemporain, frontiere_mots_pleins le couvre
       def frontiere_participe(ctx)
         return if ctx.contemporain
 
         FORCE_MOTS_PLEINS if prec_plein?(ctx) && !tete_verbe_fini?(ctx.tete_prec) &&
-                             !majuscule?(ctx.tok) && ctx.tete.match?(PARTICIPES)
+                             !majuscule?(ctx.tok) && participe?(ctx.tete)
+      end
+
+      # les mots fonctionnels (« qui », « nous ») gardent la frontière : le
+      # filtre NON_PARTICIPES ne vise que les noms et adjectifs
+      def participe?(tete)
+        return false unless tete.match?(PARTICIPES)
+
+        fonctionnel?(tete) || !tete.match?(NON_PARTICIPES) || tete.match?(PARTICIPE_EU)
       end
 
       # deux mots pleins se séparent (« bile | noire », « reflets |
@@ -654,7 +753,8 @@ module Scansion
         FORCE_MOTS_PLEINS
       end
       private(*REGLES_FRONTIERE, :de?, :contexte_frontiere, :prec_plein?, :prec_fonctionnel?, :fonctionnel?,
-              :majuscule?, :premier_mot?, :negation_postverbale?, :proposition_niee?, :que_conjonction?)
+              :majuscule?, :premier_mot?, :negation_postverbale?, :proposition_niee?, :que_conjonction?,
+              :verbe_fini_sur?, :ent_muet?, :clitique_preverbal?, :verbe_apres_clitiques, :participe?)
 
       # Analyse accentuelle d'un Resultat DÉJÀ calculé (ex. par traiter_ligne) :
       # utile aux outils en aval (gem claudel) qui réutilisent une scansion
@@ -685,10 +785,8 @@ module Scansion
         # correspondent alors un à un à Scansion.mots_de / Resultat#etendues_mots
         tokens = tokeniser(text)
         aligner_mots(res, tokens, syls, warns)
-        groups = construire_groupes(tokens, contemporain: contemporain)
+        groups = construire_groupes(tokens, contemporain: contemporain, syllabes: syls)
         groups = fusionner_monosyllabes(groups)
-        # césure 6//6, 4//4 : notion du vers classique seulement
-        groups = couper_cesure(groups, syls) unless contemporain
         groups = fusionner_groupes_fonctionnels(groups)
         # lecture marquée : ses « | » décrivent TOUS les groupes (sans « | »,
         # un seul groupe : effacer une coupe fusionne les deux groupes)
@@ -950,7 +1048,7 @@ module Scansion
       # groupe garde la force de la frontière qui le ferme (Groupe#force,
       # utilisée par fusionner_monosyllabes). L'accent ira sur la dernière
       # syllabe portant un noyau du groupe.
-      def construire_groupes(tokens, contemporain: false)
+      def construire_groupes(tokens, contemporain: false, syllabes: nil)
         groups = []
         current = []
         tokens.each_with_index do |tok, i|
@@ -960,7 +1058,7 @@ module Scansion
               current = []
             end
           else
-            force = current.empty? ? false : frontiere_avant?(tokens, i, contemporain: contemporain)
+            force = current.empty? ? false : frontiere_avant?(tokens, i, contemporain: contemporain, syllabes: syllabes)
             if force
               groups << Groupe.new(current, nil, nil, force)
               current = []
@@ -1004,12 +1102,27 @@ module Scansion
         return nil if gauche.nil? && droite.nil?
         return :droite if gauche.nil?
         return :gauche if droite.nil?
+        # un mot qui ouvre ce qui suit (« et », « que », « dans », « se »)
+        # rejoint la suite : « vient d'entrer | et que le plaisir sort »
+        return :droite if ouvrant?(groups[idx])
 
         return gauche < droite ? :gauche : :droite unless gauche == droite
 
         # à force égale, vers le voisin le plus court (« truffé d'or | en ta
         # chair »), puis vers le suivant
         syllabes_de(groups[idx - 1]) < syllabes_de(groups[idx + 1]) ? :gauche : :droite
+      end
+
+      # groupe fait de mots qui appellent la suite : conjonction (hors
+      # « donc », « or », souvent adverbe ou nom), préposition, clitique
+      # préverbal, article ou possessif. Pas les pronoms, adverbes ni nombres,
+      # qui finissent souvent leur groupe (« sachant plus | que », « qui
+      # prête tout | et », « Louis quinze | et »).
+      def ouvrant?(group)
+        mots = group.tokens.select { |t| t.nature == :mot }
+        !mots.empty? && mots.all? do |t|
+          morceaux(t).all? { |p| MOTS_OUVRANTS.key?(p.downcase) }
+        end
       end
 
       def syllabes_de(group)
@@ -1045,46 +1158,28 @@ module Scansion
                               NEGATIONS.include?(tete_de(t).to_s.downcase))
         end
 
-        group.tokens.all? do |t|
+        group.tokens.each_with_index.all? do |t, k|
           # « d'or » (de + nom) n'est PAS fonctionnel : « or » est ici le nom,
-          # pas la conjonction — sinon le groupe « d'or » collerait au suivant
+          # pas la conjonction — sinon le groupe « d'or » collerait au suivant ;
+          # de même après un déterminant (« l'or », « cet or », « son or »)
           next false if t.nature == :mot && t.surface.match?(/\Ad['’]/i)
+          next false if or_nom?(t, k.positive? ? group.tokens[k - 1] : nil)
 
           t.nature == :ponct || morceaux(t).all? { |p| MOTS_FONCTIONNELS.key?(p.downcase) }
         end
       end
 
-      # Impose une frontière de groupe à la césure (6//6 de l'alexandrin, 4//4
-      # de l'octosyllabe) quand aucune ponctuation ne la marque déjà : elle tombe
-      # sur la dernière syllabe accentuable à l'indice de césure (0-based) ou avant.
-      def couper_cesure(groups, syls)
-        c = indice_cesure(syls.size)
-        return groups if c.nil?
+      # « or » nom : élidé après l' (« l'or ») ou précédé d'un déterminant
+      def or_nom?(tok, prec)
+        return false unless tok.nature == :mot && tete_de(tok).to_s.downcase == 'or'
 
-        s = c
-        s -= 1 while s.positive? && (syls[s].nil? || !porte_accent?(syls[s]))
-        # une frontière de groupe (mot plein ou ponctuation) avant la césure suffit
-        return groups if groups.any? { |g| g.fin && g.fin <= c }
-
-        out = []
-        groups.each do |g|
-          cover = g.tokens.index { |t| t.debut && t.fin && t.debut <= s && t.fin >= s }
-          cover = nil if cover == g.tokens.size - 1 && g.tokens.last.fin == s
-          if cover && cover < g.tokens.size - 1
-            out << Groupe.new(g.tokens[0..cover], nil, nil, FORCE_SYNTAGME)
-            out << Groupe.new(g.tokens[(cover + 1)..], nil, g.dure, g.force)
-          else
-            out << g
-          end
-        end
-        out
+        morceaux(tok).size > 1 || (prec&.nature == :mot && DETERMINANTS.key?(queue_de(prec).to_s.downcase))
       end
 
       # ---- place de l'accent ---------------------------------------------------
 
       # Règle 2 : on remonte de la dernière syllabe du groupe jusqu'à la première
-      # syllabe accentuable. Les frontières de groupe viennent de la ponctuation
-      # et de la césure (règle 3).
+      # syllabe accentuable.
       def placer_accent(group, syls)
         return nil if group.tokens.empty?
 
@@ -1122,27 +1217,20 @@ module Scansion
       # ---- validation ----------------------------------------------------------
       #
       # L'alexandrin et l'octosyllabe fournissent une référence gratuite : la
-      # dernière syllabe (la rime) doit porter l'accent du dernier groupe, et
-      # une frontière de groupe doit tomber à la césure (syllabe 6 sur 12, 4
-      # sur 8) ou avant.
+      # dernière syllabe (la rime) doit porter l'accent du dernier groupe.
+      # L'absence de frontière à la césure n'est pas une anomalie : un groupe
+      # peut la traverser.
 
       def valider(a)
         w = []
         n = a.syllabes.size
-        c = indice_cesure(n)
-        return w if c.nil?
+        return w unless indice_cesure(n)
 
         last = a.groupes.last
         if last.nil? || last.accent != n - 1
           w << "vers de #{n} : la rime (syllabe #{n}) n'est pas l'accent du dernier groupe"
         elsif !porte_accent?(a.syllabes[n - 1])
           w << "vers de #{n} : la syllabe de rime n'a pas de noyau accentuable — élision suspecte en fin de vers"
-        end
-
-        # la césure est une notion du vers classique : en contemporain, un
-        # groupe peut la traverser sans que le vers soit suspect
-        unless a.regime == :contemporain || a.groupes.any? { |g| g.fin && g.fin <= c }
-          w << "vers de #{n} : pas de frontière de groupe à la césure (syllabe #{c + 1})"
         end
         w
       end
