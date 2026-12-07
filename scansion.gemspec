@@ -18,7 +18,7 @@ Gem::Specification.new do |spec|
                        'tirage vers le mètre dominant). Temps, mesures et positions sonores.'
   spec.homepage      = 'https://github.com/anantone/scansion'
   spec.license       = 'AGPL-3.0-or-later'
-  spec.required_ruby_version = '>= 3.1'
+  spec.required_ruby_version = '>= 3.3'
 
   spec.metadata = {
     'source_code_uri' => 'https://github.com/anantone/scansion',
@@ -31,7 +31,7 @@ Gem::Specification.new do |spec|
   spec.files         = Dir['lib/**/*.rb', 'docs/**/*.txt', 'README.md', 'LICENSE', 'CHANGELOG.md', '.yardopts']
   spec.require_paths = ['lib']
 
-  spec.add_dependency 'phonemizer_ffi', '~> 0.1'
+  spec.add_dependency 'phonemizer_ffi', '~> 1.0'
 
   spec.add_development_dependency 'kramdown'
   spec.add_development_dependency 'rake'

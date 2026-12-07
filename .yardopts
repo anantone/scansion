@@ -2,4 +2,5 @@
 --readme README.md
 --title "scansion"
 --charset utf-8
+--no-private
 lib/**/*.rb

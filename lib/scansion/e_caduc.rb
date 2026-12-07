@@ -23,6 +23,7 @@
 # les -Cre déjà comptés (1.7) ne sont pas des options du vers.
 module Scansion
   # Règle du e caduc du vers contemporain (voir l'en-tête).
+  # @private
   module ECaduc
     # « u » écrit après une consonne (pas g/q) devant un a ou un e/ê
     # interne (suave, puant, actuel, perpétuelle) ; pas les diérèses
@@ -44,6 +45,7 @@ module Scansion
     def appliquer(line, plain, cache: nil, parle: false)
       return plain unless plain.aligne && plain.etendues_mots
 
+      charger_accents
       norm = Scansion.normaliser_entree(line)
       words = Scansion.mots_de(norm)
       base, mots_dierese = dierese_u(line, plain, words, cache, parle)
@@ -54,6 +56,21 @@ module Scansion
 
       r = Scansion.scander_ligne(line, mots_e: chosen, mots_dierese: mots_dierese, cache: cache, parle: parle)
       r.aligne ? r : base
+    end
+
+    # La règle se sert du rythme (Rythme.score_de, qui passe par
+    # Scansion::Accents), de Rythme::MARQUEURS_ORALITE et de Scansion.phones_de
+    # (sons.rb) : `require "scansion"` charge tout cela, le cœur seul
+    # (`require "scansion/syllabification"`) non. On charge donc la couche
+    # accents au premier vers contemporain ; elle a besoin de phonemizer_ffi,
+    # dont le cœur seul se passe pour le vers classique.
+    def charger_accents
+      return if defined?(Scansion::Accents)
+
+      require_relative 'accents'
+    rescue LoadError => e
+      raise LoadError, 'le vers contemporain a besoin de la couche accents de scansion, ' \
+                       "donc de phonemizer_ffi et de libespeak-ng (#{e.message})"
     end
 
     # Mots qui suivent un marqueur d'oralité (« c'est une » -> sɛ-tyn) : leur
@@ -114,5 +131,9 @@ module Scansion
     def consonnes_finales(syl) = phones_de(syl).reverse.take_while { |p| !p.match?(PHONEME_VOYELLE) }.reverse
 
     def consonnes_initiales(syl) = phones_de(syl).take_while { |p| !p.match?(PHONEME_VOYELLE) }
+
+    # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+    private_class_method :charger_accents, :apres_marqueur, :dierese_u, :compte?, :devant_consonne?, :phones_de,
+                         :consonnes_finales, :consonnes_initiales
   end
 end

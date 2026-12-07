@@ -193,6 +193,7 @@ module Scansion
 
     # Contexte d'une décision de frontière (voir Accents.frontiere_avant?) :
     # le mot courant, ses morceaux, sa tête, et les têtes des voisins.
+    # @private
     ContexteFrontiere = Struct.new(:tokens, :i, :tok, :morceaux, :tete, :dernier, :tete_suiv, :prec, :tete_prec,
                                    :tete_prec2, :contemporain, :syllabes, keyword_init: true)
 
@@ -455,6 +456,7 @@ module Scansion
       # +syllabes+ (IPA du vers) sert aux règles qui lisent la prononciation
       # (frontiere_verbe : -ent muet).
       # @return [Integer, false] force de la frontière, ou false
+      # @private
       def frontiere_avant?(tokens, i, contemporain: false, syllabes: nil)
         tok = tokens[i]
         return false unless tok.nature == :mot
@@ -468,6 +470,7 @@ module Scansion
         false
       end
 
+      # @private
       def contexte_frontiere(tokens, i, contemporain, syllabes = nil)
         tok = tokens[i]
         pcs = morceaux(tok)
@@ -485,22 +488,26 @@ module Scansion
         )
       end
 
+      # @private
       def fonctionnel?(head) = MOTS_FONCTIONNELS.key?(head.to_s)
 
       # le mot précédent est PLEIN (qui/jamais/rien/leur(s) comptent comme
       # pleins côté précédent)
+      # @private
       def prec_plein?(ctx)
         ctx.prec.nature == :mot && ctx.tete_prec &&
           (!fonctionnel?(ctx.tete_prec) || CONTEMP_PRONOMS_PLEINS.include?(ctx.tete_prec))
       end
 
       # le mot précédent est-il un mot fonctionnel qui appelle la suite ?
+      # @private
       def prec_fonctionnel?(ctx)
         ctx.prec.nature == :mot && !prec_plein?(ctx)
       end
 
       # locutions soudées (« à peu près », « quelque chose », « lors de »,
       # « tant que »), noms propres (« Peter Pan », « le dogue Liberté »)
+      # @private
       def frontiere_locution(ctx)
         prev = ctx.tete_prec.to_s
         return false if LOCUTIONS_SANS_FRONTIERE.include?([prev, ctx.tete])
@@ -510,8 +517,10 @@ module Scansion
         false if ctx.prec.nature == :mot && majuscule?(ctx.tok) && !premier_mot?(ctx)
       end
 
+      # @private
       def majuscule?(tok) = tok.surface.match?(/\A\p{Lu}/)
 
+      # @private
       def premier_mot?(ctx)
         ctx.tokens[0...ctx.i].none? { |t| t.nature == :mot && !t.surface.match?(/\A["“”]\z/) }
       end
@@ -520,6 +529,7 @@ module Scansion
       # frontière avant « de » ; avant l'adverbe, celle d'un déterminant :
       # coupe après un mot plein (« pourquoi | tant de », « boit | beaucoup
       # de »), collé à un mot fonctionnel (« un peu de », « il y a tant de »)
+      # @private
       def frontiere_quantite(ctx)
         return false if de?(ctx.tok) && QUANTITES_DE.include?(ctx.tete_prec.to_s.downcase)
         return unless ctx.morceaux.size == 1 && QUANTITES_DE.include?(ctx.tete.downcase) &&
@@ -529,11 +539,13 @@ module Scansion
       end
 
       # le mot commence-t-il par la préposition de (« de », « d'eau ») ?
+      # @private
       def de?(tok) = tok.nature == :mot && %w[de d].include?(morceaux(tok).first.to_s.downcase)
 
       # après une négation postverbale, le groupe verbal est fermé :
       # « n'est pas | oubliée », « ne suis pas | celui » ; pas après « pas
       # que » restrictif (« Ya pas qu'ça »), ni entre deux négations
+      # @private
       def frontiere_apres_negation(ctx)
         return unless negation_postverbale?(ctx.tokens, ctx.i - 1)
         return false if (%w[que qu].include?(ctx.tete) && !que_conjonction?(ctx)) ||
@@ -544,6 +556,7 @@ module Scansion
 
       # « que » suivi d'un pronom sujet est une conjonction (« n'oublie pas |
       # que je », « pas | qu'il ») ; sinon restrictif (« pas qu'ça »)
+      # @private
       def que_conjonction?(ctx)
         suite = ctx.morceaux.drop(1).map(&:downcase)
         suite = [ctx.tete_suiv.to_s.downcase] if suite.empty?
@@ -552,6 +565,7 @@ module Scansion
 
       # pas de frontière avant une négation postverbale (« ne meurt pas »,
       # « ne gicle plus », « n'y font guère »)
+      # @private
       def frontiere_negation(ctx)
         false if negation_postverbale?(ctx.tokens, ctx.i)
       end
@@ -559,6 +573,7 @@ module Scansion
       # tokens[k] est-il une négation qui suit un verbe ? pas/guère/point/
       # rien : après n'importe quel mot ; plus/jamais/moins : après un
       # verbe fini ou dans une proposition niée (« ne … plus »)
+      # @private
       def negation_postverbale?(tokens, idx)
         tok = tokens[idx]
         return false unless idx.positive? && tok&.nature == :mot && tokens[idx - 1].nature == :mot
@@ -575,6 +590,7 @@ module Scansion
 
       # un « ne/n' » plus tôt dans la même proposition (jusqu'à la
       # ponctuation précédente)
+      # @private
       def proposition_niee?(tokens, idx)
         proposition = tokens[0...idx].reverse.take_while { |t| t.nature == :mot }
         proposition.any? { |t| morceaux(t).map(&:downcase).intersect?(%w[ne n]) }
@@ -582,6 +598,7 @@ module Scansion
 
       # adverbe collé au mot suivant (« très beau », « trop tard ») ;
       # démonstratif qui appelle la suite (« ça résiste », « celui que »)
+      # @private
       def frontiere_attachee(ctx)
         prev = ctx.tete_prec.to_s.downcase
         return unless ctx.prec.nature == :mot
@@ -593,6 +610,7 @@ module Scansion
       end
 
       # modal + infinitif (« peuvent taper », « doit se tourner », « pu être »)
+      # @private
       def frontiere_modal(ctx)
         return unless ctx.prec.nature == :mot && ctx.tete_prec.to_s.downcase.match?(MODAUX)
 
@@ -602,6 +620,7 @@ module Scansion
 
       # conjonction (que, et, comme…), « alors » en contemporain ; « si »
       # adverbe après une préposition (« de si loin ») ne coupe pas
+      # @private
       def frontiere_conjonction(ctx)
         return false if ctx.tete == 'si' && PREPOSITIONS.key?(ctx.tete_prec.to_s)
 
@@ -614,6 +633,7 @@ module Scansion
 
       # auxiliaire (est, a, c'est…) : coupe après un mot plein (« Agonie
       # lente | est description »), collé à un pronom (« s'il est »)
+      # @private
       def frontiere_auxiliaire(ctx)
         return unless AUXILIAIRES.key?(ctx.dernier)
 
@@ -621,6 +641,7 @@ module Scansion
       end
 
       # aucun, chacun… seuls ouvrent un groupe (« qu'amer | aucun s'efface »)
+      # @private
       def frontiere_indefini(ctx)
         FORCE_SYNTAGME if ctx.morceaux.size == 1 && INDEFINIS_OUVRANTS.include?(ctx.tete) && prec_plein?(ctx)
       end
@@ -628,6 +649,7 @@ module Scansion
       # « en » : un mot plein suivi de « en » coupe (« je prie | en
       # silence ») ; sinon préposition devant un déterminant (« en ta
       # toison ») coupe, pronom (« en finir ») ne coupe pas
+      # @private
       def frontiere_en(ctx)
         return unless ctx.tete == 'en'
         return FORCE_SYNTAGME if prec_plein?(ctx)
@@ -638,6 +660,7 @@ module Scansion
       # préposition (y compris « de » complément, séparé ou soudé :
       # « combinaisons | de tubes », « peau | d'ange ») : coupe après un mot
       # plein, collée à un mot fonctionnel (« c'est pour », « vu de si loin »)
+      # @private
       def frontiere_preposition(ctx)
         return unless PREPOSITIONS.key?(ctx.tete) || %w[de d].include?(ctx.morceaux.first.to_s.downcase)
 
@@ -647,6 +670,7 @@ module Scansion
       # déterminant : ouvre un syntagme après un mot plein (« nourrirai | ma
       # gorge », « l'ombre | les escrocs ») ; reste avec un mot fonctionnel
       # (« que le fond », « sans l'accuser »)
+      # @private
       def frontiere_determinant(ctx)
         # vers classique : article ou pronom élidé (« lion | l'effroi ») — la
         # tête saute le l' ; en contemporain, frontiere_mots_pleins le couvre
@@ -674,6 +698,7 @@ module Scansion
       # syllabe rejoint ses compléments, pas son sujet. Seulement sur indice
       # sûr (verbe_fini_sur?) ; en contemporain, frontiere_mots_pleins sépare
       # déjà deux mots pleins.
+      # @private
       def frontiere_verbe(ctx)
         return if ctx.contemporain
         return false if clitique_preverbal?(ctx.prec) && verbe_apres_clitiques(ctx.tokens, ctx.i - 1, ctx.syllabes)
@@ -686,12 +711,14 @@ module Scansion
       end
 
       # token entièrement fait de clitiques préverbaux (« se », « leur », « n'y »)
+      # @private
       def clitique_preverbal?(tok)
         tok&.nature == :mot && morceaux(tok).all? { |p| CLITIQUES_PREVERBAUX.include?(p.downcase) }
       end
 
       # le verbe qui suit la suite de clitiques commençant en tokens[idx], s'il
       # est sûr ; nil sinon (« leur donna » -> donna ; « les flots » -> nil)
+      # @private
       def verbe_apres_clitiques(tokens, idx, syllabes)
         j = idx
         j += 1 while clitique_preverbal?(tokens[j])
@@ -702,6 +729,7 @@ module Scansion
       # verbe fini reconnu sans dictionnaire (voir INVERSION_SUJET) : sujet
       # inversé, futur, passé simple en -a, imparfait en -ait, ou -ent muet
       # (« brillent » bʁi-jə, « vient » vjɛ̃ ; pas « vent » vɑ̃)
+      # @private
       def verbe_fini_sur?(tok, syllabes)
         return true if tok.surface.downcase.match?(INVERSION_SUJET)
 
@@ -712,6 +740,7 @@ module Scansion
         ent_muet?(tok, tete, syllabes)
       end
 
+      # @private
       def ent_muet?(tok, tete, syllabes)
         return false unless syllabes && tok.debut && tok.fin && tete.match?(/[^m]ent\z/)
 
@@ -722,6 +751,7 @@ module Scansion
       # (« la date | choisie »), sauf nom propre capitalisé (« le dogue
       # Liberté ») et terminaison de nom ou d'adjectif (NON_PARTICIPES :
       # « grand oiseau », « sombre ennui ») ; en contemporain, frontiere_mots_pleins le couvre
+      # @private
       def frontiere_participe(ctx)
         return if ctx.contemporain
 
@@ -731,6 +761,7 @@ module Scansion
 
       # les mots fonctionnels (« qui », « nous ») gardent la frontière : le
       # filtre NON_PARTICIPES ne vise que les noms et adjectifs
+      # @private
       def participe?(tete)
         return false unless tete.match?(PARTICIPES)
 
@@ -742,6 +773,7 @@ module Scansion
       # (« l'autre langage | te ressemble », « rien | qui jaillisse ») —
       # frontière faible : un mot d'une syllabe la fait céder
       # (fusionner_monosyllabes : « un premier fond », « deviens vieux »)
+      # @private
       def frontiere_mots_pleins(ctx)
         return unless prec_plein?(ctx)
         return FORCE_PROPOSITION if %w[qui dont où].include?(ctx.tete)
@@ -1041,6 +1073,7 @@ module Scansion
       # @param syls [Array<String>] syllabes IPA
       # @param caesura [Integer, nil] indice de la syllabe de césure
       # @return [Array<Integer>]
+      # @private
       def accents_mots(tokens, syls, caesura = nil)
         acc = []
         tokens.each do |t|
@@ -1259,6 +1292,9 @@ module Scansion
         w
       end
     end
+
+    # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+    private_class_method :tete_de, :tete_verbe_fini?, :queue_de
   end
 end
 

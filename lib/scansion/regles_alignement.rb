@@ -12,6 +12,7 @@ module Scansion
                     nombril nombrils baril barils fournil grésil coutil].freeze
 
   # Règles de Scansion::Aligneur rangées à part (voir l'en-tête du fichier).
+  # @private
   module ReglesAlignement
     # terminaison muette : le segment unique est le phone initial du mot
     # suivant (noms célestes -> nɔ̃selɛst, est son -> ɛsɔ̃, nœud de ->

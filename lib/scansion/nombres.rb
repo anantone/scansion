@@ -74,6 +74,7 @@ module Scansion
     end
 
     # Chaque nombre lisible du vers : [début, fin incluse, texte en lettres].
+    # @private
     def occurrences(line)
       return [] unless line.match?(/\d/) && lisible?(line)
 
@@ -138,6 +139,7 @@ module Scansion
     end
 
     # @param suffixe [String, nil] suffixe ordinal (è, e, ème, er, re, nde…)
+    # @private
     def en_lettres(nombre, suffixe = nil)
       return cardinal(nombre) if suffixe.nil?
 
@@ -155,6 +157,7 @@ module Scansion
       "#{cardinal(nombre).sub(/cinq\z/, 'cinqu').sub(/neuf\z/, 'neuv').sub(/[es]\z/, '')}ième"
     end
 
+    # @private
     def cardinal(nombre)
       return UNITES[nombre] if nombre <= 16
       return grands(nombre, 1_000_000_000, 'milliard') if nombre >= 1_000_000_000
@@ -207,5 +210,10 @@ module Scansion
 
       "quatre-vingt-#{dizaine == 8 ? UNITES[unite] : cardinal(10 + unite)}"
     end
+
+    # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+    private_class_method :lisible?, :simple_lu?, :lettres_de, :entier, :decimales, :heure, :feminin, :appel_de_note?,
+                         :numero_de_section?, :ordinal, :grands, :milliers, :centaines, :dizaines,
+                         :soixante_dix_quatre_vingt
   end
 end

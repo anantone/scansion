@@ -65,6 +65,7 @@ module Scansion
     # vers participent à une rime de fin de vers (critère appliqué seulement
     # à partir de 4 vers) ; :contemporain sinon (comptes impairs, irrégularité
     # de vers en vers, absence de rimes).
+    # @private
     def detecter_mode(counts, keys: nil, meter_threshold: 0.7, rhyme_threshold: 0.7)
       cs = counts.compact
       return :contemporain if cs.empty?
@@ -101,6 +102,7 @@ module Scansion
     # Un vers compté 0 (ponctuation seule…) est laissé hors du motif.
     # @param counts [Array<Integer, nil>] décomptes de la 1re passe
     # @return [Hash, nil] { periode: p, cibles: [longueur ou nil] * p }
+    # @private
     def schema_periodique(counts, seuil: 0.75, tolerance: 0.05)
       counts = counts.map { |c| c&.positive? ? c : nil } # un vers sans syllabe n'a pas de mètre
       n = counts.size
@@ -124,6 +126,7 @@ module Scansion
     end
 
     # Voir .schema_periodique.
+    # @private
     def cible_de_position(vals)
       return nil if vals.empty?
 
@@ -138,6 +141,7 @@ module Scansion
     # mètre pair (alexandrins, octosyllabes…) garde la règle générale de
     # .ligne_auto (viser un mètre de METRES).
     # @return [Array<Integer, nil>] une cible par vers
+    # @private
     def cibles_du_schema(counts)
       s = schema_periodique(counts)
       aucune = Array.new(counts.size)
@@ -158,6 +162,7 @@ module Scansion
     # violon », 7, dans des octosyllabes), et non une strophe à mètres
     # mêlés, dont les longueurs s'écartent plus (12/8, 8/4, 5-5-7). Si le
     # re-scan n'atteint pas M, le vers garde son compte (.ligne_auto).
+    # @private
     def corriger_cibles(cibles, dominant = nil)
       m, n = cibles.compact.tally.max_by { |_k, v| v }
       m = dominant if dominant
@@ -170,6 +175,7 @@ module Scansion
     # fréquente parmi les voisins, si elle est majoritaire (>= 70 %).
     # Sert à « tirer » un vers contemporain régulier vers le mètre du poème
     # (ex. octosyllabe : un vers de 7 tire l'e caduc pour faire 8).
+    # @private
     def metre_du_contexte(counts, idx, window: 5, threshold: 0.7)
       lo = [idx - window, 0].max
       hi = [idx + window, counts.size - 1].min
@@ -188,6 +194,7 @@ module Scansion
     # Ordre d'essai (.priorite_candidat) : les diérèses usuelles du vers
     # classique d'abord, puis les « ie » le plus souvent synérèses (vierge,
     # premier, ciel), « hier » en dernier.
+    # @private
     def mots_candidats_plus_un(line)
       mots = Scansion.mots_de(Scansion.normaliser_entree(line)).select do |w|
         w.match?(Scansion::MOT_DIERESE) || w.sub(/s\z/, '').end_with?('re') ||
@@ -230,6 +237,7 @@ module Scansion
     # Un vers déjà sur un mètre pair qui vise une autre longueur (cible ou
     # mètre dominant) est re-scanné en +strict+ (voir .rescanner).
     # Une 1re passe non alignée (louange -> lwɑ̃) est re-scannée elle aussi.
+    # @private
     def ligne_auto(line, premiere_passe, cache: nil, cible: nil, dominant: nil)
       r = premiere_passe
       # vers déjà sur un mètre pair : aucune synérèse usuelle n'est scindée
@@ -304,6 +312,7 @@ module Scansion
     # vers, ou pas de mètre majoritaire). Sert de cible à .ligne_auto. Les
     # mètres impairs n'y sont pas : une strophe dont la 1re passe manque
     # partout la même diérèse (11, 11, 10, 11) viserait 11.
+    # @private
     def metre_dominant(counts, seuil: 0.5)
       cs = counts.compact
       return nil if cs.size < 4
@@ -315,6 +324,7 @@ module Scansion
     # Mots en -es qu'un poète classique peut élider devant une voyelle : noms
     # propres (écrits avec majuscule dans le vers, hors premier mot ; mots_de
     # met en minuscules) et « certes ».
+    # @private
     def candidats_elision(line)
       words = Scansion.mots_de(Scansion.normaliser_entree(line))
       words.each_cons(2).with_index(1).filter_map do |(w, nxt), k|
@@ -328,6 +338,7 @@ module Scansion
     # voisins sont unanimes (>= 70 %) sur un mètre M ; retenu si le résultat
     # fait exactement M (« les gouttes du dernier envol » -> 8).
     # Retourne le Resultat tiré, ou nil.
+    # @private
     def tirer_vers_metre(line, counts, idx, cache: nil)
       m = metre_du_contexte(counts, idx)
       return nil unless m
@@ -335,5 +346,8 @@ module Scansion
       r2 = Scansion.scander_ligne(line, dierese: false, cache: cache, compter_e_muet: true)
       r2 if r2.aligne && r2.syllabes == m
     end
+
+    # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+    private_class_method :priorite_candidat, :rescanner
   end
 end

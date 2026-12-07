@@ -36,6 +36,7 @@ module Scansion
       nettoyer_ipa(raw.to_s, frontieres: frontieres)
     end
 
+    # @private
     def espeak_brut(line)
       raw = phonemizer_ffi(line)
       raw = phonemizer_gem(line) if raw.nil?
@@ -63,6 +64,7 @@ module Scansion
     # l'ordre de mots_de(normaliser_entree(line)) : [[mot, position], …]. Les
     # mots d'un nombre lu en lettres (Nombres) portent [début, fin] des
     # chiffres au lieu d'une position.
+    # @private
     def mots_et_positions(line)
       mots = []
       masque(line).downcase.gsub(/['’-]/, ' ').scan(/[a-zà-ÿœ]+/u) { |m| mots << [m, Regexp.last_match.begin(0)] }
@@ -74,6 +76,7 @@ module Scansion
 
     # Ce que normaliser_entree retire, masqué par AUTANT d'espaces : mêmes
     # mots, positions du texte d'origine (Accents.tokeniser, Graphies).
+    # @private
     def masque(line)
       line = mots_composes(lettres_ordinaires(line))
       return ' ' * line.length if titre_romain?(line)
@@ -94,6 +97,7 @@ module Scansion
     # restent valables (masque, Graphies, tokens).
     STYLES_DE_LETTRES = /[\u{1D400}-\u{1D7FF}\u{FF01}-\u{FF5E}\u{2100}-\u{214F}]/
 
+    # @private
     def lettres_ordinaires(line)
       return line unless line.match?(STYLES_DE_LETTRES)
 
@@ -120,6 +124,7 @@ module Scansion
 
     # Ligne réduite à un numéro de section en chiffres romains (II, IV.) :
     # un titre, sans syllabe (espeak-ng lirait « II » « deux romain »).
+    # @private
     def titre_romain?(line)
       line.gsub(MASQUE_NORMALISATION, '').match?(/\A\s*[IVXLC]+\.?\s*\z/)
     end
@@ -146,6 +151,7 @@ module Scansion
     ANGLAIS = { 'peter' => 'Pitère', 'linkedin' => 'Linnkedine' }.freeze
     ANGLAIS_LEXICAL = /\b(?:#{ANGLAIS.keys.join('|')})\b/i
 
+    # @private
     def entree_espeak(line)
       line.gsub(/-([Tt])-(?=[[:alpha:]])/, ' \\1')
           .gsub(/\b([Qq]u)['’](?=[^\s'’aeiouyhàâäéèêëîïôöùûüœAEIOUYHÀÂÄÉÈÊËÎÏÔÖÙÛÜŒ])/, '\\1’ ')
@@ -157,6 +163,7 @@ module Scansion
 
     # Nombre de bascules d'espeak-ng vers une autre langue que le français
     # (marqueurs « (en) » ; 0 si le backend ne les donne pas).
+    # @private
     def changements_de_langue(raw) = raw.to_s.scan(/\((?!fr\))[a-z]{2,3}\)/).size
 
     # Réécritures d'un vers qu'espeak-ng a lu en partie à l'anglaise, dans
@@ -169,6 +176,7 @@ module Scansion
     # devant voyelle garde son apostrophe : sans elle, « c'est » devient
     # « cest » (sɛst) et « qu'il » « quil ». Règles générales, aucun mot
     # codé en dur.
+    # @private
     def relectures(line)
       th = reecrire_th(line)
       sans = th.gsub(/\b(qu)['’](?=h)/i, '\\1’ ')
@@ -182,9 +190,13 @@ module Scansion
     # (Macbeth, Élisabeth : ɛt), « th » en « te » (Judith -> Judite, luths ->
     # lutes : t prononcé) ; « t » ailleurs. Les mots du vers, eux, gardent
     # leur « th » (digramme th -> t de l'aligneur).
+    # @private
     def reecrire_th(line)
       line.gsub(/([Tt])her(?=s?\b)/, '\\1ère').gsub(/eth(?=s?\b)/, 'ète')
           .gsub(/([Tt])h(?=s?\b)/, '\\1e').gsub(/([Tt])h(?=[[:alpha:]])/, '\\1')
     end
   end
+
+  # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+  private_class_method :mots_composes
 end

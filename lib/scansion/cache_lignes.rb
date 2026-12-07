@@ -51,6 +51,7 @@ module Scansion
     def vider = @verrou.synchronize { @entrees.clear }
 
     # Gèle +objet+ et ce qu'il contient (Struct, Array, Hash, String).
+    # @private
     def self.geler(objet)
       case objet
       when Struct, Array then objet.each { |v| geler(v) }

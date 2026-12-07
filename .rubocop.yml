@@ -1,5 +1,5 @@
 AllCops:
-  TargetRubyVersion: 3.1
+  TargetRubyVersion: 3.3
   NewCops: disable
   SuggestExtensions: false
 
@@ -39,4 +39,4 @@ Metrics/ParameterLists:
 Metrics/ClassLength:
   Max: 575
 Metrics/ModuleLength:
-  Max: 1050
+  Max: 1060 # dont la liste des méthodes privées (private_class_method)

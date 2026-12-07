@@ -24,6 +24,7 @@ module Scansion
   Graphie = Struct.new(:phones, :char_debut, :char_fin, keyword_init: true)
 
   # Voir Graphies.de_ligne (appelé par Scansion.calculer_scansion).
+  # @private
   module Graphies
     class << self
       # Graphies de chaque syllabe de +phones+ pour le vers +line+, ou nil si
@@ -121,5 +122,8 @@ module Scansion
         tags.map { |t| wide.fetch(t, t) }
       end
     end
+
+    # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+    private_class_method :decalages_mots, :graphies_pour, :graphie_lettres, :lettres_muettes_rattachees
   end
 end

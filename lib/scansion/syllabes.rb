@@ -39,6 +39,7 @@ module Scansion
     #    (per-clus -> pɛʁ-kly, re-tourne -> ʁə-tuʁn).
     # Une coda finale ne reçoit pas de séparateur ; un hiatus (pas de
     # consonne) est coupé.
+    # @private
     def marquer_syllabes(phones, barriers = [], noyaux = [])
       cuts = {}
       prev_vowel = nil
@@ -105,6 +106,7 @@ module Scansion
     # y/ɥ suivi d'une voyelle n'est un glide (non compté) que si la voyelle
     # appartient AU MÊME mot (fuyait -> f-yi-jɛ = 2) ; entre deux mots c'est
     # un hiatus et le y est le noyau /y/ compté (étendue où -> ...-dy-u = 2)
+    # @private
     def compter_syllabes(phones, barriers = [], noyaux = [])
       word_starts = barriers.map { |b| b[0] }
       phones.each_index.count { |k| noyau_syllabique?(phones, k, word_starts, noyaux) }
@@ -134,4 +136,8 @@ module Scansion
         !phones[idx - 2][0].match?(PHONEME_VOYELLE) && !word_starts.include?(idx - 1)
     end
   end
+
+  # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+  private_class_method :attaque_valide?, :liaison_avant_glide?, :liaison_phone?, :noyau_syllabique?,
+                       :apres_groupe_liquide?
 end

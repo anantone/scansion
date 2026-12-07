@@ -19,6 +19,7 @@ module Scansion
     # @param calcule [Resultat] lecture calculée du même vers
     # @return [Resultat] +impose+ avec ses étendues de mots, ou +impose+ tel
     #   quel si le report échoue (les mots sont alors alignés par l'IPA)
+    # @private
     def transposer_etendues(impose, calcule)
       spans = calcule.etendues_mots
       return impose unless calcule.aligne && spans
@@ -38,6 +39,7 @@ module Scansion
     #   la lecture ne porte aucune marque (groupes et accents sont alors
     #   calculés). Dès qu'il y a une marque, les « | » décrivent tous les
     #   groupes : sans « | », le vers est un seul groupe.
+    # @private
     def marques_lecture(phones)
       accents = []
       coupes = []

@@ -177,6 +177,7 @@ module Scansion
   # continue), :done (arrêt : alignement réussi tôt — terminaison muette alors
   # que les segments sont épuisés) ou false (alignement impossible → le vers
   # entier retombe sur espeak brut).
+  # @private
   Aligneur = Struct.new(
     :mot, :segs, :sortie, :marques, :i, :curseur, :n,
     :cons_prec, :voyelle_prec, :coupe_serie,
@@ -1122,13 +1123,17 @@ module Scansion
   class << self
     # -- petits prédicats sur les lettres (partagés avec Aligneur) ------
 
+    # @private
     def lettre_voyelle?(ch) = ch.to_s.match?(LETTRE_VOYELLE)
 
+    # @private
     def finale_muette_depuis?(word, i)
       word[i..].to_s.match?(FINALES_MUETTES) || (word[i..].to_s.match?(/\Als?\z/) && L_FINAL_MUET.include?(word))
     end
 
+    # @private
     def finale_e_muet?(word, i) = word[(i + 1)..].to_s.match?(FINALE_E_MUET)
+    # @private
     def finale_ent?(word, i) = word[(i + 1)..].to_s.match?(FINALE_ENT)
 
     # Forme courte : word[i] est un e muet quasi final devant un mot suivant
@@ -1139,6 +1144,7 @@ module Scansion
     # tête est le sien (remet à -> ʁəmɛ-ta), même quand espeak-ng l'a fondu
     # avec la voyelle du mot suivant en une seule suite (stylet infondable
     # -> « ɛɛ̃ »).
+    # @private
     def e_final_avant_voyelle?(word, i, head, out, suivant_vocalique)
       word[i] == 'e' && suivant_vocalique && head[0] != SCHWA &&
         finale_e_muet?(word, i) &&
@@ -1162,6 +1168,7 @@ module Scansion
     # seule de leur e — muet, ou prononcé devant r, une labiale ou un h
     # aspiré (sombre héros -> sɔ̃-bʁə-e-ʁo, voir re_e_garde_devant?) ;
     # EXCEPTIONS_E_PRONONCE (voir cr_e_prononce?) est exempté.
+    # @private
     def e_final_elidable?(word, i, head, out, suivant_vocalique, mot_suivant, dierese = false)
       return false unless e_final_avant_voyelle?(word, i, head, out, suivant_vocalique)
       return false if mot_suivant && glide_y?(mot_suivant) # pas d'élision devant /j/
@@ -1182,6 +1189,7 @@ module Scansion
     # e muet + s/x final (pluriel : « âmes », « nouvelles », « tables ») :
     # devant un mot à initiale vocalique, le e est PRONONCÉ avec liaison
     # du s (« âmes hautaines » -> â-mə-zɔ-tɛn) — l'élagage ne le retire pas.
+    # @private
     def pluriel_e_muet?(word)
       w = word.to_s.downcase
       return false unless w.match?(/e[sx]\z/)
@@ -1194,11 +1202,13 @@ module Scansion
     # « u » que seul le re-scan ciblé scinde : devant a/e/ê interne (suaves,
     # actuel, tuer) ou devant le « i » de la famille de « ruine »
     # (UI_DIERESE_CLASSIQUE).
+    # @private
     def u_dierese_ciblee?(mot, i) =
       mot[i + 1].to_s.match?(/[aeê]/) || (mot[i + 1] == 'i' && mot.match?(UI_DIERESE_CLASSIQUE))
 
     # « y » après consonne ou h, que la diérèse peut scinder comme un « i »
     # (hyacinthe, hyène) ; pas après voyelle (voyage) ni en tête de mot (yeux).
+    # @private
     def y_scindable?(mot, i, ch)
       ch == 'y' && i.positive? && !lettre_voyelle?(mot[i - 1])
     end
@@ -1207,18 +1217,21 @@ module Scansion
     # nom/adjectif ne garde PAS son e de liaison devant une voyelle
     # (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt) — sauf déterminants (« les yeux »
     # -> le-zjø, DETERMINANTS_PLURIEL_ES) ; la règle 1.2 b peut l'ajouter ensuite.
+    # @private
     def pluriel_es_contemporain?(word, dierese, compter_e_muet, mots_e = nil)
       !dierese && !compter_e_muet && pluriel_e_muet?(word) &&
         !DETERMINANTS_PLURIEL_ES.include?(word.to_s.downcase) && !cr_e_prononce?(word) &&
         !(mots_e && mots_e.include?(word.to_s.downcase))
     end
 
+    # @private
     def cr_e_prononce?(word)
       EXCEPTIONS_E_PRONONCE.any? { |w| word == w || ["#{w}s", "#{w}x"].include?(word) }
     end
 
     # « e fixe » des monosyllabes grammaticaux (le, de, me, te, se, que, ne,
     # je, ce) : schwa stable, jamais élidé devant une consonne.
+    # @private
     def schwa_stable?(word)
       SCHWA_STABLE.include?(word.to_s.downcase)
     end
@@ -1233,6 +1246,7 @@ module Scansion
     # (notre -> no-tʁə, vivre -> vi-vʁə, mais aussi -ère/-oire/-ire :
     # mère -> mè-re, chère -> chè-re, gloire -> gloi-re, terre -> ter-re…).
     # `on` = false en mode contemporain, true sinon (ou ciblage mots_re).
+    # @private
     def re_prononce?(word, on)
       w = word.sub(/s\z/, '') # tolérance pour le pluriel en -s (pauvres, gloires…)
       on && (w.end_with?('re') || w.match?(/[cgq]u?e\z/))
@@ -1252,6 +1266,7 @@ module Scansion
     #   héros » -> sɔ̃-bʁə-e-ʁo, règle 1.8).
     # Jamais devant une voyelle (élision), ni devant une pause (+paused+) :
     # « sombre, la nuit » -> sɔ̃bʁ-la-nɥi, « noires, mornes » -> nwaʁ-mɔʁn.
+    # @private
     def re_e_garde_devant?(word, mot_suivant, on, paused: false, parle: false)
       return false if on || paused || mot_suivant.nil?
       return false unless re_prononce?(word, true)
@@ -1304,6 +1319,7 @@ module Scansion
     end
 
     # L'API du gem phonemizer.
+    # @private
     def phonemizer_gem(line)
       require 'phonemizer'
       begin
@@ -1348,6 +1364,7 @@ module Scansion
     # caractères de largeur nulle/BOM, normalise U+0261 en g ASCII, et
     # « dé-anglicise » l'API anglaise d'espeak (ɹ→ʁ, θ→t, ð→d, ɪ→i, ʌ→a,
     # æ→a, ɒ→ɔ : rythme, macbeth, punch).
+    # @private
     def nettoyer_ipa(raw, frontieres: false)
       ipa = raw.to_s.gsub(/\([a-z]{2,3}\)/i, '')
                .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
@@ -1373,6 +1390,7 @@ module Scansion
     end
 
     # Découpe l'IPA brute en segments suite-de-voyelles / consonne.
+    # @private
     def segments(phones)
       segs = []
       vowel = false
@@ -1396,6 +1414,7 @@ module Scansion
 
     # -- alignement lettres/phones --------------------------------------
 
+    # @private
     def consonne_attendue(ch, nxt)
       case ch
       when 'c' then VOYELLES_ADOUCISSANTES.include?(nxt) ? 's' : 'k'
@@ -1435,6 +1454,7 @@ module Scansion
     # CONSONANTIQUE pour l'élision (peintre Yosen -> pein-tʁə, pas d'élision),
     # mais la liaison d'une consonne finale du mot précédent a bien lieu
     # (les yeux ->lez-jø, des yachts -> de-zjat).
+    # @private
     def glide_y?(word)
       w = word.to_s.downcase
       w[0] == 'y' && w[1].to_s.match?(LETTRE_VOYELLE)
@@ -1445,6 +1465,7 @@ module Scansion
       initiale_vocalique?(word) || glide_y?(word)
     end
 
+    # @private
     def initiale_vocalique?(word)
       first = word[0].to_s
       # « y » suivi d'une voyelle est le glide /j/ (CONSONNE) : Yosen, yacht,
@@ -1456,6 +1477,7 @@ module Scansion
     end
 
     # h aspiré (petite liste, familles par préfixe) : bloque élision/liaison.
+    # @private
     def h_aspiré?(word)
       return false unless word[0].to_s == 'h' && word[1].to_s.match?(LETTRE_VOYELLE)
 
@@ -1464,6 +1486,7 @@ module Scansion
 
     # L'élision/la liaison a lieu devant une voyelle ou un h MUET — jamais
     # devant un h aspiré (« le hasard » n'élide pas, « l'homme » élide).
+    # @private
     def elide_devant?(word) = initiale_vocalique?(word) && !h_aspiré?(word)
 
     def mots_de(line)
@@ -1481,6 +1504,7 @@ module Scansion
       toks.map { |lead, _w| lead.end_with?('-') }.first(words.size)
     end
 
+    # @private
     def marques_pause(line, words)
       toks = line.downcase.gsub(/&[a-zA-Z#0-9]+;/, ' ')
                  .scan(/([a-zà-ÿœ]+)([^a-zà-ÿœ]*)/u)
@@ -1538,6 +1562,7 @@ module Scansion
     # @param line [String] le vers
     # @param phones [String] ex. « la-bɛl-tabl »
     # @return [Scansion::Resultat]
+    # @private
     def resultat_impose(line, phones)
       syls = phones.to_s.gsub(%r{\s*[|/]\s*}, '-').gsub(/[ˈˌ'\s]/, '').split('-').reject(&:empty?)
       Resultat.new(texte: line, brut: syls.join, phones: syls.join('-'), syllabes: syls.size, aligne: true,
@@ -1685,6 +1710,7 @@ module Scansion
     end
 
     # +opts+ : les options de scander_ligne (toutes présentes)
+    # @private
     def calculer_scansion(line, **opts)
       # normalise une fois pour que mots_de et espeak voient les mêmes lettres
       clean = normaliser_entree(line)
@@ -1925,4 +1951,12 @@ module Scansion
       end
     end
   end
+
+  # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+  private_class_method :cr_e_final_muet?, :phonemizer_ffi, :phonetiser_cli_protege, :espeak_ng, :phonetiser_cli,
+                       :segments_repli, :aligner_mot, :marques_trait_union, :metre_du_contexte, :valider_registre!,
+                       :valider_mode!, :mots_candidats_plus_un, :aligner_ligne, :elider_avant_liaison,
+                       :t_euphonique_geminee?, :glide_pronom_y, :liaison_inversion, :elaguer_schwas_restaures,
+                       :elaguer_e_internes, :retirer_schwa_final?, :e_final_prononce?, :aplatir_mots,
+                       :compter_dierese, :etendues_mots_pour
 end

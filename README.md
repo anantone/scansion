@@ -13,14 +13,14 @@ La liste complète des règles, avec exemples travaillés, est dans [`docs/scans
 Prérequis
 ----------------------------------------------------------------
 
-- Ruby 3.1+
+- Ruby 3.3+
 - **espeak-ng** et sa bibliothèque partagée `libespeak-ng` :
   ```bash
   apt install espeak-ng libespeak-ng-dev   # Debian/Ubuntu
   brew install espeak-ng                   # macOS
   ```
   Le gem [`phonemizer_ffi`](https://rubygems.org/gems/phonemizer_ffi), dépendance de `scansion`, l'appelle en processus (sans fork/exec par mot). Sur macOS avec un espeak-ng Homebrew « keg-only », définir `PHONEMIZER_ESPEAK_LIB`.
-- Sans la bibliothèque, `require "scansion"` échoue (LoadError). Le cœur seul (`require "scansion/syllabification"` : syllabes, sans accents) se replie alors sur le gem [`phonemizer`](https://rubygems.org/gems/phonemizer), son CLI `phonemize`, puis l'exécutable `espeak-ng`, bien plus lents.
+- Sans la bibliothèque, `require "scansion"` échoue (LoadError). Le cœur seul (`require "scansion/syllabification"` : syllabes, sans accents) se replie alors sur le gem [`phonemizer`](https://rubygems.org/gems/phonemizer), son CLI `phonemize`, puis l'exécutable `espeak-ng`, bien plus lents. Il ne lit alors que le vers classique (`mode: :classique`, ou `:auto` quand il le détecte) : la règle du e caduc du vers contemporain tient compte du rythme, donc de la couche accents, et lève LoadError sans la bibliothèque.
 
 
 Installation
@@ -72,7 +72,7 @@ Utilisation comme bibliothèque
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "4.8.0"
+Scansion::VERSION                      # => "4.9.0"
 res = Scansion.traiter_ligne("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllabes                          # => 6
@@ -154,6 +154,7 @@ Développement
 ```bash
 bundle install
 bundle exec rspec     # ou : rake
+bundle exec rake autres_ruby   # avant de publier : les specs sous les autres Ruby installés (rbenv)
 ```
 
 La couche espeak-ng (`Scansion.espeak`) est bouchonnée dans les specs : la suite est déterministe et tourne sans espeak-ng.
@@ -185,8 +186,20 @@ Structure
 
 `require "scansion"` charge tout le gem sans effet de bord ; on peut aussi ne
 charger que le cœur (`require "scansion/syllabification"`, sans charger
-`phonemizer_ffi` au require) ou seulement les accents
-(`require "scansion/accents"`).
+`phonemizer_ffi` au require : la couche accents se charge au premier vers
+contemporain) ou seulement les accents (`require "scansion/accents"`).
+
+L'API tient en peu de méthodes : `Scansion.traiter_lignes`,
+`Scansion.traiter_ligne`, `Scansion.detecter_mode`, `Scansion.avec_nombres`,
+`Scansion.cache_lignes`, `Scansion.phones_de`, `Scansion.espeak` et
+`Scansion.lancer` ; `Scansion::Accents.analyser_lignes` et `.analyser_ligne` ;
+`Scansion::Rythme.signature_mesures` et `.score` ; `Scansion::Nombres.lecture` ;
+et les objets rendus (`Scansion::Resultat`, `Scansion::Accents::Analyse` avec
+ses `Token`, `Groupe` et `Son`, `Scansion::Graphie`). Les autres méthodes
+restées publiques servent d'un module du gem à l'autre, aux specs ou à
+l'outillage d'évaluation : la documentation générée ne les montre pas, et
+elles peuvent changer d'une version à l'autre. `spec/surface_spec.rb` en tient
+la liste.
 
 ## Licence
 

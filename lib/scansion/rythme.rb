@@ -86,6 +86,7 @@ module Scansion
     # @param cache [Hash, nil] cache partagé optionnel (voir Scansion.scander_ligne)
     # @param target [Integer, nil] nombre de syllabes cible
     # @return [Scansion::Resultat] le Resultat retenu
+    # @private
     def attraction_accent(line, plain_res, cache: nil, target: nil)
       return plain_res unless plain_res.aligne && target && target > plain_res.syllabes
 
@@ -126,6 +127,7 @@ module Scansion
     # Score rythmique d'un Resultat : signature des groupes de son analyse
     # accentuelle (Scansion::Accents.analyser_resultat). `contemporain: true`
     # note les groupes avec les règles du vers contemporain (3.3 f).
+    # @private
     def score_de(res, line, contemporain: false)
       score(signature(Scansion::Accents.analyser_resultat(res, line, contemporain: contemporain)))
     end
@@ -142,6 +144,9 @@ module Scansion
         !(marqueur && norm.match?(/#{MARQUEURS_ORALITE.source}#{Regexp.escape(w.downcase)}\b/i))
       end
     end
+
+    # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
+    private_class_method :tirer_vers_cible, :variantes, :candidats_e_muet
   end
 end
 
