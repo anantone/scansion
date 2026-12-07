@@ -148,6 +148,13 @@ module Scansion
     # e interne compté, 1.1). Règle lexicale d'exception (2.1 e).
     # « ouï » (ouïe, ouïr, inouï, chouïa, éblouï) : le tréma marque le hiatus,
     # mais espeak-ng lit wi ou wj (inouï -> inwj) ; réécrit « ouhi » (u-i).
+    # De même « aï », « oï » en fin de mot (haï, haïe, Sinaï, Mastaï) ou devant
+    # « -le(s) » (zoïle) : espeak-ng lit le ï glide (aj, zɔjl) ; réécrit « ahi »,
+    # « ohi » (a-i, zo-il). Ailleurs il le lit déjà voyelle (naïf, Moïse).
+    # « -y » pronom après un trait d'union en fin de mot (songez-y,
+    # allons-y.) : seul, espeak-ng lit la lettre (« i grec ») ; réécrit « -i »,
+    # « -zi » après s, x, z (liaison : songez-y -> sɔ̃-ʒe-zi ; phonemizer_ffi
+    # lit chaque morceau entre tirets à part, sans liaison).
     ANGLAIS = { 'peter' => 'Pitère', 'linkedin' => 'Linnkedine' }.freeze
     ANGLAIS_LEXICAL = /\b(?:#{ANGLAIS.keys.join('|')})\b/i
 
@@ -159,6 +166,9 @@ module Scansion
           .gsub(/(?<=si)ed(s?)\b/i, 'é\\1')
           .gsub(ANGLAIS_LEXICAL) { |m| ANGLAIS.fetch(m.downcase) }
           .gsub(/(?<=[oO][uU])ï/, 'hi').gsub(/(?<=[oO][uU])Ï/, 'HI')
+          .gsub(/(?<=[aAoO])ï(?=(?:es?|les?)?\b)/, 'hi').gsub(/(?<=[aAoO])Ï(?=(?:ES?|LES?)?\b)/, 'HI')
+          .gsub(/(?<=[sxzSXZ]-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'zi' : 'ZI' }
+          .gsub(/(?<=-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'i' : 'I' }
     end
 
     # Nombre de bascules d'espeak-ng vers une autre langue que le français

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 4.10.0 - 2026-12-07
+
+Lectures : des vers que l'aligneur ne lisait pas (repli sur la sortie brute d'espeak-ng) sont lus. Sur les quatre corpus de contrôle (vos échantillons, *Châtiments*, Racine, 1 000 sonnets d'Oupoco), 121 vers non alignés de moins (1 097 -> 976) et aucun nouveau ; Métrique en ligne : 194 934 -> 195 060 vers au compte juste sur 197 928 (98,49 -> 98,55 %), 127 gagnés, 1 perdu (« Changaï », 2 syllabes chez Apollinaire, lu désormais en 3 comme « Sinaï »). Les lots corrigés à la main ne changent pas.
+
+- **« -y » après un trait d'union** (songez-y, retournons-y, consentez-y, mettez-y) : espeak-ng lisait la lettre, « i grec » ; la ligne est réécrite pour lui seul, « -zi » après s, x, z (la liaison : sɔ̃-ʒe-zi), « -i » ailleurs (règle 2.1 d).
+- **« ï » final après a, o** (haï, haïe, Sinaï, Mastaï, zoïle) : espeak-ng le lisait glide (aj) ; réécrit « hi » pour lui seul, comme « ouï » : a-i, si-na-i (règle 2.1 d).
+- **Queues muettes « -cts », « -pt », « -pts »** (instincts, prompt, corrompt, rompt, exempts) ; et une queue qu'espeak-ng a prononcée n'est plus prise pour l'attaque du mot suivant (« respect qui », « respects que », « abjects qu'un », « aspects charmants ») (règles 2.6 a, 2.10 c).
+- **y entre voyelles** : moyenne, Troyenne, citoyenne, doyenne (le n après la voyelle reste une consonne quand espeak-ng ne l'a pas lue nasale), voyions, croyiez, essuyions (deux glides) (règle 2.8 f).
+- **Nasale en coda devant un glide** : « rond noir », « fond noir », « rang noir » (ʁɔ̃-nwaʁ) (règle 2.10 c).
+
 ## 4.9.0 - 2026-12-07
 
 Les lectures ne changent que par phonemizer_ffi 1.0 (premier point), et seulement sur des vers que l'aligneur ne lit pas : 34 analyses de poèmes sur 836, classiques et contemporains, changent (48 vers). Le code de scansion, lui, ne change aucune lecture : avec le même phonemizer_ffi, syllabes, groupes, accents, mesures, lettres, sons et signatures sont les mêmes qu'en 4.8.0 (vérifié à l'identique sur ces 836 analyses).

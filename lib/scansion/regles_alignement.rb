@@ -29,17 +29,34 @@ module Scansion
                 Scansion.consonne_attendue(mot_suivant[0].to_s, mot_suivant[1].to_s)
               end
       return unless Scansion.finale_muette_depuis?(mot, i) && onset == head[0] &&
-                    !(segs[curseur + 1] && segs[curseur + 1][0] == head[0])
+                    !(segs[curseur + 1] && segs[curseur + 1][0] == head[0]) &&
+                    !finale_prononcee?(onset)
 
       self.i = n
       true
+    end
+
+    # espeak-ng a prononcé la terminaison (respect qui -> ʁɛspɛkt-ki, respects
+    # que, abjects qu'un, aspects charmants) : la tête est la consonne du mot,
+    # suivie des consonnes des lettres suivantes (au moins une), puis de
+    # l'attaque du mot suivant (« ch » : ʃ ou k, charmants, chaos) ; les
+    # lettres restantes sont muettes (s). Pas « est stérile » : le t lu
+    # après le s est celui de stérile.
+    def finale_prononcee?(onset)
+      reste = mot[(i + 1)..].to_s.chars
+      lues = reste.each_with_index.take_while do |c, k|
+        segs[curseur + 1 + k].to_s == Scansion.consonne_attendue(c, reste[k + 1].to_s)
+      end.size
+      attaque = segs[curseur + 1 + lues].to_s[0]
+      lues.positive? && (lues == reste.size || Scansion.finale_muette_depuis?(mot, i + 1 + lues)) &&
+        (attaque == onset || (mot_suivant.start_with?('ch') && %w[ʃ k].include?(attaque)))
     end
 
     # une nasale en coda que le mot suivant commence aussi par cette nasale
     # peut être l'initiale du mot suivant (quand nous -> kɑ̃-nu : le n
     # appartient à « nous ») : si la nasale suit une voyelle, que le reste du
     # mot courant est une terminaison muette et que la tête est suivie d'une
-    # voyelle, ne pas consommer ici (sinon « nous nous » perdrait son n)
+    # voyelle ou d'un glide (rond noir -> ʁɔ̃-nwaʁ), ne pas consommer ici (sinon « nous nous » perdrait son n)
     # (pas quand la fin de mot porte une voyelle prononcée : devenu norme,
     # ni pour -ment quand espeak-ng a lu ɑ̃ puis l'attaque du mot suivant :
     # mouvement mon -> muv-mɑ̃-mɔ̃)
@@ -48,7 +65,7 @@ module Scansion
       return unless mot_suivant && mot_suivant[0] == ch && head[0] == exp &&
                     ch.match?(/[nm]/) && i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) &&
                     tail.match?(FINALES_MUETTES) &&
-                    segs[curseur + 1] && segs[curseur + 1][0].match?(PHONEME_VOYELLE) &&
+                    segs[curseur + 1] && segs[curseur + 1][0].match?(VOYELLE_OU_GLIDE) &&
                     (!tail.match?(LETTRE_VOYELLE) || tail.match?(/\Aents?\z/)) &&
                     !(tail.match?(/\Aents?\z/) && segs[curseur + 1].start_with?('ɑ̃') &&
                       segs[curseur + 2].to_s[0] == head[0])
@@ -122,8 +139,30 @@ module Scansion
       end
       self.cons_prec = nil
       self.voyelle_prec = true
-      # digramme (joyeux : eu -> ø) : les deux lettres
-      absorber_nasale_fermante(DIGRAPHE_UN_PHONEME.key?(mot[i, 2]) ? 2 : 1, false)
+      # digramme (joyeux : eu -> ø) : les deux lettres ; un n/m après la
+      # voyelle n'est absorbé que si espeak-ng l'a lue nasale (moyen -> mwa-jɛ̃,
+      # mais moyenne, Troyenne -> mwa-jɛn : le n reste une consonne)
+      eat = DIGRAPHE_UN_PHONEME.key?(mot[i, 2]) ? 2 : 1
+      if sortie.last[0].match?(/\u0303/)
+        absorber_nasale_fermante(eat, false)
+      else
+        self.i += eat
+      end
+      true
+    end
+
+    # « i » après y devant deux glides (voyions, essuyiez -> vwa-jjɔ̃,
+    # e-sɥi-jje) : le i prend le premier j ; la voyelle suivante prend le
+    # second avec sa voyelle (voyelle_apres_glide_y).
+    def voyelle_i_apres_y_double_j(ch, head)
+      return unless ch == 'i' && i.positive? && mot[i - 1] == 'y' && head == 'j' &&
+                    segs[curseur + 1] == 'j' && Scansion.lettre_voyelle?(mot[i + 1])
+
+      sortie << [head, false]
+      self.curseur += 1
+      self.i += 1
+      self.cons_prec = nil
+      self.voyelle_prec = false
       true
     end
 
@@ -213,6 +252,9 @@ module Scansion
     # schwa d'espeak reste : Gnossienne -> ɲɔ-sjən).
     def e_interne_apres_voyelle(head)
       return unless i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) && !mot[i - 2, 2].to_s.match?(/[gq]u/) &&
+                    # après y, le glide j attend sa voyelle (moyenne, Troyenne -> mwa-jɛn) :
+                    # voyelle_apres_glide_y
+                    !(mot[i - 1] == 'y' && head == 'j') &&
                     !Scansion.finale_e_muet?(mot, i) && !Scansion.finale_ent?(mot, i) &&
                     ((head == SCHWA && mot[i - 1] == 'u') || !head[0].match?(PHONEME_VOYELLE)) &&
                     mot[(i + 1)..].to_s.match?(/\A[^aeiouyàâäéèêëîïôöùûüœ]+[aeiouyàâäéèêëîïôöùûüœ]/)

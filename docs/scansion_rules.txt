@@ -319,6 +319,15 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
           élision devant voyelle garde son apostrophe (« cest » se lirait
           sɛst, « quil » kil collé). La relecture n’est retenue que si elle
           bascule moins.
+        - « -y » pronom en fin de mot après un trait d’union (songez-y,
+          retournons-y.) : seul, espeak-ng lisait la lettre (« i grec ») ;
+          réécrit « -zi » après s, x, z (liaison, que phonemizer_ffi perd en
+          lisant chaque morceau entre tirets à part : songez-y -> sɔ̃-ʒe-zi),
+          « -i » ailleurs ;
+        - « aï », « oï » en fin de mot (haï, haïe, Sinaï, Mastaï) ou devant
+          -le(s) (zoïle) : espeak-ng lisait le ï glide (aj, zɔjl) ; réécrit
+          « ahi », « ohi » (a-i, zo-il), comme « ouï » -> « ouhi ». Ailleurs,
+          espeak-ng le lit déjà voyelle (naïf, Moïse, haïr).
      e) Réécritures LEXICALES (exceptionnelles : un mot courant, sans motif
         général qui le couvre) : « -écus » (vécus, survécus, écus) ->
         « -écues » — espeak-ng prononçait le s comme dans focus ; vaincus,
@@ -389,11 +398,13 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 
 2.6  LETTRES MUETTES.
      a) Queues muettes (FINALES_MUETTES : ent, nt, nts, nte, ns, nc, ms, cs,
-        s, t, ts, d, x, z, p, ps, g, gt, st, ut, r, n, it, ds, rs, c, f, ôt,
+        ct, cts, pt, pts, s, t, ts, d, x, z, p, ps, g, gt, st, ut, r, n, it,
+        ds, rs, c, f, ôt,
         u, au, aux, eau, eaux, eux, ux, ous, ufs, oeufs…), à n'importe quelle
         position quand la tête ne correspond pas : « fronts » -> fʁɔ̃,
         « coups » -> ku, « raconter » -> ʁakɔ̃te, « flanc » -> flɑ̃, « doigt »
-        -> dwa, « serf ». Segments épuisés (fin de vers) : toute queue
+        -> dwa, « serf », « instincts » -> ɛ̃stɛ̃, « prompt » -> pʁɔ̃,
+        « corrompt point » -> ko-ʁɔ̃-pwɛ̃. Segments épuisés (fin de vers) : toute queue
         restante est absorbée au lieu de faire échouer le vers.
      b) Lettre voyelle ouvrant une queue muette de 2+ lettres devant un phone
         consonne : sautée avec toute la queue (boeufs -> bø). Sauf queues en
@@ -464,7 +475,12 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      f) Voyelle après y/ï/i dont le glide j n’a pas été pris (Loyola, païen,
         essuya, déployée, alleluia) : elle prend le glide ET la voyelle (la
         1re voyelle seulement d’un run fondu avec le mot suivant : voyant un
-        -> « ɑ̃œ̃ ») ; un digramme (eu de joyeux) prend ses deux lettres.
+        -> « ɑ̃œ̃ ») ; un digramme (eu de joyeux) prend ses deux lettres. Le
+        n/m qui suit n'est pris avec elle que si espeak-ng l'a lue nasale
+        (moyen -> mwa-jɛ̃ ; moyenne, Troyenne, citoyenne -> mwa-jɛn). Le e
+        qui suit un y n'est pas un e interne muet (2.6 e) quand le glide
+        attend encore sa voyelle (moyenne). Un i après y face à deux glides
+        prend le premier (voyions, croyiez -> vwa-jjɔ̃).
      g) Un glide ne mange jamais la voyelle NASALE qui le suit : elle
         appartient au n/m suivant (voyant -> vwa-j-ɑ̃-t, pas vwa-ja-nt).
      h) DIÉRÈSE OBLIGATOIRE après consonne + l/r, dans les deux régimes : un
@@ -513,7 +529,11 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         voyelle prononcée : devenu norme ; ni pour -ment lu ɑ̃ : mouvement
         mon), consonne redoublée (telle la, celle-là, personne ne : tɛl-la).
         Sauf si espeak a doublé le phone (« cher raison » -> ʁʁ : chacun le
-        sien). Le mot élidé c’ commence par s : une queue muette devant
+        sien), ou s’il a prononcé la queue avant l’attaque (« respect qui » ->
+        ʁɛs-pɛkt-ki, « respects que », « aspects charmants » : la tête est le
+        c du mot, suivi du t ; « ch » peut être ʃ ou k). Pas « est stérile » :
+        le t lu après le s est celui de stérile. Une nasale en coda est
+        cédée aussi devant un glide (« rond noir » -> ʁɔ̃-nwaʁ). Le mot élidé c’ commence par s : une queue muette devant
         « c’est » ne lui vole pas son s (citoyens, c’est ; vous, c’est ->
         vu-sɛ), sauf -st prononcé (Brest, c’est).
      d) « oe » dont le run franchit la frontière (boeufs au -> « øo ») : une

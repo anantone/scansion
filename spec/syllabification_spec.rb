@@ -1651,6 +1651,35 @@ RSpec.describe Scansion do
       expect(described_class.entree_espeak('un siège, le pied')).to eq('un siège, le pied')
     end
 
+    it 'réécrit le pronom -y final (-zi après s, x, z) et le ï final pour espeak' do
+      expect(described_class.entree_espeak('Songez-y, je'))
+        .to eq('Songez-zi, je')
+      expect(described_class.entree_espeak('Retournons-y. Vas-y')).to eq('Retournons-zi. Vas-zi')
+      expect(described_class.entree_espeak('allez-y donc, y-a-t-il')).to eq('allez-zi donc, y-a til')
+      expect(described_class.entree_espeak('haï, haïe, Sinaï, zoïle')).to eq('hahi, hahie, Sinahi, zohile')
+      expect(described_class.entree_espeak('naïf, Moïse, haïr, païen')).to eq('naïf, Moïse, haïr, païen')
+    end
+
+    it 'aligne les queues -cts et -pt, prononcées ou non (instincts, prompt, respect qui)' do
+      stub_espeak('les instincts' => 'lezɛ̃stɛ̃', 'trop prompt pour' => 'tʁopʁɔ̃puʁ',
+                  'le respect qui' => 'ləʁɛspɛktki', 'aux aspects charmants' => 'ozaspɛktʃaʁmɑ̃',
+                  'il est stupide' => 'ilɛstypid')
+      expect(plain('les instincts').phones).to eq('le-zɛ̃s-tɛ̃')
+      expect(plain('trop prompt pour').phones).to eq('tʁo-pʁɔ̃-puʁ')
+      expect(plain('le respect qui').phones).to eq('lə-ʁɛs-pɛkt-ki')
+      expect(plain('aux aspects charmants').phones).to eq('o-zas-pɛkt-ʃaʁ-mɑ̃')
+      expect(plain('il est stupide').phones).to eq('il-ɛ-sty-pid')
+    end
+
+    it 'aligne y entre voyelles : moyenne, voyions (deux glides), et la nasale devant un glide' do
+      stub_espeak('la moyenne' => 'lamwajɛn', 'le moyen' => 'ləmwajɛ̃', 'nous voyions' => 'nuvwajjɔ̃',
+                  'un rond noir' => 'œ̃ʁɔ̃nwaʁ')
+      expect(plain('la moyenne').phones).to eq('la-mwa-jɛn')
+      expect(plain('le moyen').phones).to eq('lə-mwa-jɛ̃')
+      expect(plain('nous voyions').phones).to eq('nu-vwaj-jɔ̃')
+      expect(plain('un rond noir').phones).to eq('œ̃-ʁɔ̃-nwaʁ')
+    end
+
     it 'fluide, druide : « ui » en deux voyelles (fly-id), bruit et bruyant non' do
       stub_espeak('le fluide dort' => 'ləflyiddɔʁ', 'le bruyant dort' => 'ləbʁyijɑ̃dɔʁ')
       expect(plain('le fluide dort').phones).to eq('lə-fly-id-dɔʁ')

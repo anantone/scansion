@@ -51,6 +51,8 @@ module Scansion
   # une élision)
   INITIALE_VOYELLE = /\A[àaâäiîïoôöuùûüywœ]/u
   PHONEME_GLIDE = /\A[jɥw]/
+  # segment qui commence par une voyelle ou un glide (rond noir -> nwaʁ)
+  VOYELLE_OU_GLIDE = /\A(?:#{PHONEME_VOYELLE.source}|[jɥw])/
   VOYELLES_ADOUCISSANTES = %w[e i y é è ê].freeze # lettres qui adoucissent c/g
 
   DIGRAPHES_CONSONNES = {
@@ -71,7 +73,7 @@ module Scansion
   # pour rester lisible ; l'expression régulière en est déduite. Ancrage aux
   # deux extrémités, donc l'ordre des alternatives est sans importance.
   LISTE_FINALES_MUETTES = %w[
-    ent ents nt nts nte ntes ns nc ms cs gts ct s t ts d x z p ps g gt
+    ent ents nt nts nte ntes ns nc ms cs gts ct cts pt pts s t ts d x z p ps g gt
     st ut ôt u au aux eau eaux eux ux ous r n it ds rs c f ufs oeufs m
   ].freeze
   FINALES_MUETTES = /\A(?:#{LISTE_FINALES_MUETTES.map { |t| Regexp.escape(t) }.join('|')})\z/
@@ -310,6 +312,7 @@ module Scansion
         voyelle_dierese_ou(ch, head) ||
         voyelle_i_synerese(ch, head) ||
         voyelle_u_apres_groupe_liquide(ch, head) ||
+        voyelle_i_apres_y_double_j(ch, head) ||
         (ch == 'e' && e_interne_apres_voyelle(head)) || voyelle_noyau(ch, head, head_vowel) ||
         voyelle_apres_glide_y(head) || voyelle_ou_sans_noyau(ch, head) ||
         voyelle_glide(ch, head) ||

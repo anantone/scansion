@@ -37,6 +37,6 @@ Metrics/PerceivedComplexity:
 Metrics/ParameterLists:
   Max: 12
 Metrics/ClassLength:
-  Max: 575
+  Max: 580
 Metrics/ModuleLength:
   Max: 1060 # dont la liste des méthodes privées (private_class_method)
