@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 4.11.0 - 2026-12-13
 
 - **Aaron : deux syllabes** (règle 2.1 e, réécriture lexicale d’exception). espeak-ng lisait les deux a (a-a-ʁɔ̃) ; « Aaron » s’écrit « Aron » pour lui seul (a-ʁɔ̃). Sur les 53 vers des corpus classiques qui le portent, 43 alexandrins justes au lieu de 7.
 - **« sh » aligné sur ʃ** (règle 2.3 a : Ashod, shako, Shylock, Shiva). L’aligneur ne connaissait pas ce digramme : le vers entier retombait sur la sortie brute d’espeak-ng (« Edom et Qir-Moab, Ashod et Beth-Dagon », 11 syllabes au lieu de 12). Là où espeak-ng lit s + h muet (« déshabiller », « bonshommes »), rien ne change. Trois composés qu’il lisait ʃ à tort s’écrivent z pour lui seul (règle 2.1 e, `S_H_LU_Z`) : gentilshommes (ʒɑ̃-ti-zɔm, le l muet aligné), Malesherbes (ma-lə-zɛʁb), transhumance (tʁɑ̃-zy-mɑ̃s) ; aucun des 268 vers des corpus qui les portent ne garde le ʃ. Sur les quatre corpus de contrôle, 13 vers non alignés de moins (907 -> 894) et aucun nouveau ; les lots corrigés à la main ne changent pas.
