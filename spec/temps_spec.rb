@@ -68,6 +68,14 @@ RSpec.describe Scansion::Accents, 'temps et mesures' do
       expect(a.mesures).to eq([[0, 2], [3, 5]])
       expect(Scansion::Rythme.signature_mesures(a)).to eq([3, 3])
     end
+
+    it 'ne prolonge pas jusqu’à la pause un temps placé plus tôt dans le mot (ˈly / ti-li-ˈze),)' do
+      stub_espeak('la faire et l’utiliser),' => 'lafɛʁelytilize')
+      lue = { 0 => 'la-ˈfɛʁ |-e-ˈly-ti-li-ˈze' }
+      a = described_class.analyser_lignes(['la faire et l’utiliser),'], mode: :contemporain, transcriptions: lue).first
+      expect(a.mesures).to eq([[0, 1], [2, 3], [4, 6]])
+      expect(Scansion::Rythme.signature_mesures(a)).to eq([2, 2, 3])
+    end
   end
 
   it 'ne met pas de temps sur un mot fonctionnel qui mène à son groupe (« il n’a pas »)' do

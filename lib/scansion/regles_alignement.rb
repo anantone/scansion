@@ -172,7 +172,7 @@ module Scansion
     # alors qu'il lit ʁjɛ̃ ailleurs, comme bjɛ̃, ljɛ̃, sjɛ̃). Après
     # consonne + l/r (prier, client, oublier), la diérèse reste : i voyelle.
     def voyelle_i_synerese(ch, head)
-      return unless !dierese_active? && ch == 'i' && i.positive? &&
+      return unless !dierese_i_active? && ch == 'i' && i.positive? &&
                     Scansion.lettre_voyelle?(mot[i + 1]) && !Scansion.lettre_voyelle?(mot[i - 1]) &&
                     # la voyelle suivante est écrite dans le mot, pas une queue
                     # muette (choisie au : « io » = i + o du mot suivant)

@@ -285,6 +285,11 @@ RSpec.describe Scansion do
     it "dé-anglicise les phones anglais d'espeak-ng et le U+0261" do
       expect(described_class.nettoyer_ipa('ɡʁɑ̃θð')).to eq('gʁɑ̃td')
     end
+
+    it 'ramène əʊ, ʊ et ɜ à des voyelles françaises (Mohammed lu à l’anglaise)' do
+      expect(described_class.nettoyer_ipa('(en)məʊhamɪd(fr)')).to eq('mohamid')
+      expect(described_class.nettoyer_ipa('fʊtbɜːd')).to eq('futbœd')
+    end
   end
 
   describe 'FINALES_MUETTES' do
@@ -412,6 +417,25 @@ RSpec.describe Scansion do
       # en classique, le e est compté (9)
       r2 = process('étrangères à ton nom, miroir', mode: :classique)
       expect(r2).to have_attributes(aligne: true, syllabes: 9)
+    end
+  end
+
+  describe 'alignement : j ou g doux rendu par l’affriquée dʒ (emprunts)' do
+    it 'aligne « un job » : le j prend d et ʒ' do
+      stub_espeak('un job' => 'œ̃dʒɔb')
+      r = plain('un job')
+      expect(r).to have_attributes(aligne: true, phones: 'œ̃-dʒɔb')
+      expect(r.etendues_mots.map { |e| [e[:debut], e[:fin]] }).to eq([[0, 0], [1, 1]])
+    end
+
+    it 'aligne « un gin » (g doux)' do
+      stub_espeak('un gin' => 'œ̃dʒin')
+      expect(plain('un gin')).to have_attributes(aligne: true, phones: 'œ̃-dʒin')
+    end
+
+    it 'laisse « dj » à ses deux lettres (le djihad)' do
+      stub_espeak('le djihad' => 'lədʒjad')
+      expect(plain('le djihad')).to have_attributes(aligne: true, phones: 'lə-dʒjad')
     end
   end
 
@@ -1495,6 +1519,11 @@ RSpec.describe Scansion do
       expect(scan('les nuées', 'lenye').phones).to eq('le-nye')
     end
 
+    it 'la diérèse du « u » ne scinde pas le « i » du même mot (situation -> si-ty-a-sjɔ̃)' do
+      expect(scan('la situation', 'lasitɥasjɔ̃').phones).to eq('la-si-ty-a-sjɔ̃')
+      expect(scan('la ponctuation', 'lapɔ̃ktɥasjɔ̃').phones).to eq('la-pɔ̃k-ty-a-sjɔ̃')
+    end
+
     it 'diérèse du « ou » + e/é/è (jouer, voué, alouettes), + i après consonne et liquide seulement' do
       expect(scan('de jouer', 'dəʒwe').phones).to eq('də-ʒu-e')
       expect(scan('mais voué', 'mɛvwe').phones).to eq('mɛ-vu-e')
@@ -1635,6 +1664,34 @@ RSpec.describe Scansion do
       expect(described_class.entree_espeak('qu’il')).to eq('qu’il')
       expect(described_class.entree_espeak('je vécus, survécus, des écus, le blocus'))
         .to eq('je vécues, survécues, des écues, le blocus')
+    end
+
+    it 'écrit ô le premier o des noms bibliques en hiatus, pas celui de road' do
+      expect(described_class.entree_espeak('De Joad, de Moab ; BOAZ et Booz'))
+        .to eq('De Jôad, de Môab ; BÔAZ et Bôoz')
+      expect(described_class.entree_espeak('on the road, load')).to eq('on the road, load')
+    end
+    
+    it 'écrit Aron pour Aaron (deux syllabes), pas pour Aaronson' do
+      expect(described_class.entree_espeak('d’Aaron, AARON, Aaronson')).to eq('d’Aron, ARON, Aaronson')
+    end
+    
+    it 'écrit z le « sh » des composés lus s + h muet (gentilshommes, Malesherbes, transhumance)' do
+      expect(described_class.entree_espeak('GENTILSHOMMES, Malesherbe, la transhumance, un shako'))
+        .to eq('GENTIZOMMES, Malezerbe, la tranzumance, un shako')
+    end
+
+    it 'aligne gentilshommes lu ʒɑ̃tizɔm (l muet, s lu z, h muet)' do
+      allow(described_class).to receive(:espeak_brut).with('les gentizommes').and_return('le ʒɑ̃tizɔm')
+      expect(described_class.scander_ligne('les gentilshommes'))
+        .to have_attributes(aligne: true, phones: 'le-ʒɑ̃-ti-zɔm')
+    end
+
+    it 'aligne « sh » sur ʃ (Ashod), garde s + h muet ailleurs (déshabiller)' do
+      allow(described_class).to receive(:espeak_brut).with('et Ashod').and_return('e aʃɔd')
+      allow(described_class).to receive(:espeak_brut).with('déshabiller').and_return('dezabije')
+      expect(described_class.scander_ligne('et Ashod')).to have_attributes(aligne: true, phones: 'e-a-ʃɔd')
+      expect(described_class.scander_ligne('déshabiller')).to have_attributes(aligne: true, phones: 'de-za-bi-je')
     end
 
     it 'lit « vécus » sans s (réécriture -écues), avec liaison devant voyelle' do

@@ -53,6 +53,18 @@ module Scansion
     # syllabes inaccentuées et ne marque que 2 à 5 temps libres pour 100
     # syllabes. Les temps libres sont à reprendre par règles mesurées.
     TEMPS_INTERCALES = false
+    # Essai (2026-12-08), DÉSACTIVÉ (nil) jusqu'à plus de lectures relues : une
+    # longue suite inaccentuée reçoit un temps. Entre deux temps (ou du début
+    # du vers au premier), SUITE_LONGUE syllabes inaccentuées ou plus : un
+    # temps sur la meilleure candidate (poids de la règle 3), à égalité la
+    # plus proche du milieu, ni juste avant ni juste après un temps ; on
+    # recommence tant qu'une suite reste aussi longue. Mesuré avec 5 sur le
+    # lot 4 et les lots de l'atelier : 106 -> 110 et 37 -> 38 vers en
+    # accord, mais 17 seulement des 54 temps ajoutés tombent sur un temps du
+    # lecteur (14 ailleurs dans la même suite, 23 dans une suite qu'il
+    # laisse sans temps). Avec 6 : 1 sur 13 ; avec les seules candidates
+    # fortes (poids >= 2) : 8 sur 41.
+    SUITE_LONGUE = nil
 
     class << self
       private
@@ -65,7 +77,8 @@ module Scansion
       # @return [Array<Integer>]
       def temps(tokens, syls, groups, wacc)
         fixes = groups.filter_map(&:accent).uniq.sort
-        return fixes if fixes.empty? || !TEMPS_INTERCALES
+        return fixes if fixes.empty?
+        return temps_suites_longues(fixes, tokens, syls, groups, wacc) unless TEMPS_INTERCALES
 
         poids = poids_temps(tokens, syls, wacc)
         proclitiques(groups, syls).each { |i| poids[i] = nil if i < poids.size }
@@ -74,6 +87,37 @@ module Scansion
           temps.concat(segment_temps(gauche, droite, poids))
         end
         temps.sort
+      end
+
+      # Accents de groupe, plus un temps dans chaque suite inaccentuée d'au
+      # moins SUITE_LONGUE syllabes (voir la constante).
+      def temps_suites_longues(fixes, tokens, syls, groups, wacc)
+        return fixes unless SUITE_LONGUE
+
+        poids = nil
+        temps = fixes.dup
+        loop do
+          bornes = ([-1] + temps.sort).each_cons(2).find { |g, d| d - g - 1 >= SUITE_LONGUE }
+          break unless bornes
+
+          poids ||= poids_temps(tokens, syls, wacc).tap do |p|
+            proclitiques(groups, syls).each { |i| p[i] = nil if i < p.size }
+          end
+          choix = temps_de_suite(*bornes, poids)
+          break unless choix
+
+          temps << choix
+        end
+        temps.sort
+      end
+
+      # Meilleure candidate strictement entre +gauche+ et +droite+, à deux
+      # syllabes au moins de chacun (sauf du début du vers), ou nil.
+      def temps_de_suite(gauche, droite, poids)
+        debut = gauche.negative? ? 0 : gauche + 2
+        candidates = (debut..(droite - 2)).reject { |i| poids[i].nil? }
+        milieu = (gauche + droite) / 2.0
+        candidates.max_by { |i| [poids[i], -(i - milieu).abs] }
       end
 
       # poids de chaque syllabe candidate (nil = ne peut pas porter de temps)

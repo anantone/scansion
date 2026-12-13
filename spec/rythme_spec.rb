@@ -26,6 +26,25 @@ RSpec.describe Scansion::Rythme do
     end
   end
 
+  describe '.echos_diction' do
+    it 'compte la répétition qu’un ˌ crée avec la mesure d’un autre groupe, pas d’autres' do
+      stub_espeak('et là, jugerions-nous si souvent' => 'elaʒyʒəʁjɔ̃nusisuvɑ̃')
+      lire = lambda do |lecture|
+        Scansion.avec_diction do
+          Scansion::Accents.analyser_lignes(['et là, jugerions-nous si souvent'],
+                                            mode: :contemporain, transcriptions: { 0 => lecture }).first
+        end
+      end
+      # 2 + (1 + 3) + 3 : le 3 de la coupe répond au groupe qui suit
+      expect(described_class.echos_diction(lire.call('e-ˈla |-ˌʒy-ʒə-ʁjɔ̃-ˈnu |-si-su-ˈvɑ̃'))).to eq(2)
+      # 2 + (3 + 1) + 3 : les deux 3 ne se touchent pas
+      expect(described_class.echos_diction(lire.call('e-ˈla |-ʒy-ʒə-ˌʁjɔ̃-ˈnu |-si-su-ˈvɑ̃'))).to eq(0)
+      # 2 + (2 + 2) + 3 : le 2 | 2 avec « et là » n'est pas un écho (ECHO_TAILLE_MIN)
+      expect(described_class.echos_diction(lire.call('e-ˈla |-ʒy-ˌʒə-ʁjɔ̃-ˈnu |-si-su-ˈvɑ̃'))).to eq(0)
+      expect(described_class.echos_diction(lire.call('e-ˈla |-ʒy-ˌʒə-ʁjɔ̃-ˈnu |-si-su-ˈvɑ̃'), taille_min: 2)).to eq(2)
+    end
+  end
+
   describe '.attraction_accent (règle 3.2)' do
     it 'sans cible, laisse le vers tel quel (la règle 1.2 b a déjà choisi ses e)' do
       stub_espeak('la substance de mort s’additionne au vécu' => 'lasybstɑ̃sdəmɔʁsaditjɔnoveky')

@@ -191,6 +191,7 @@ contemporain) ou seulement les accents (`require "scansion/accents"`).
 
 L'API tient en peu de méthodes : `Scansion.traiter_lignes`,
 `Scansion.traiter_ligne`, `Scansion.detecter_mode`, `Scansion.avec_nombres`,
+`Scansion.avec_diction` et `Scansion.diction?` (accents de diction, à l'essai),
 `Scansion.cache_lignes`, `Scansion.phones_de`, `Scansion.espeak` et
 `Scansion.lancer` ; `Scansion::Accents.analyser_lignes` et `.analyser_ligne` ;
 `Scansion::Rythme.signature_mesures` et `.score` ; `Scansion::Nombres.lecture` ;

@@ -157,6 +157,22 @@ module Scansion
     # lit chaque morceau entre tirets à part, sans liaison).
     ANGLAIS = { 'peter' => 'Pitère', 'linkedin' => 'Linnkedine' }.freeze
     ANGLAIS_LEXICAL = /\b(?:#{ANGLAIS.keys.join('|')})\b/i
+    # Noms bibliques en hiatus o-a / o-o (Joad, Moab, Booz : deux syllabes) :
+    # espeak-ng les lit à l'anglaise (dʒəʊd, məʊab, buːz), une syllabe de
+    # moins. Leur premier o s'écrit ô (Jôad -> ʒoad, Bôoz -> boɔz). Un motif
+    # « oa + consonne finale » prendrait aussi road, load, coat, lus à
+    # l'anglaise à bon droit : règle lexicale d'exception (2.1 e).
+    HIATUS_BIBLIQUES = /\b(?:joad|joab|moab|boaz|booz)s?\b/i
+    # Aaron : deux syllabes (a-ʁɔ̃, chez Racine comme dans l’usage) ;
+    # espeak-ng lit les deux a (a-a-ʁɔ̃). Réécrit « Aron » (2.1 e).
+    AARON = /\b(a)a(rons?)\b/i
+    # s + h muet lu z, à la jointure d’un composé (gentils|hommes, Males|herbes,
+    # trans|humance) : espeak-ng y lit « sh » ʃ (ʒɑ̃tilʃɔm, malɛʃɛʁb,
+    # tʁɑ̃ʃymɑ̃s). « sh » s’écrit z, le l de gentils tombe (gentizommes ->
+    # ʒɑ̃tizɔm, Malezerbes -> malzɛʁb) ; l’aligneur lit les lettres d’origine
+    # (règle 2.3 a). Lexical : ailleurs « sh » est ʃ (shako, Ashod), et
+    # déshonneur, déshabiller, bonshommes sont déjà lus z (2.1 e).
+    S_H_LU_Z = /\b(?:(genti)ls|(males)|(tran)s)h(?=ommes?\b|erbes?\b|um)/i
 
     # @private
     def entree_espeak(line)
@@ -165,6 +181,9 @@ module Scansion
           .gsub(/([éÉ])(c)(us)\b/i, '\\1\\2ues')
           .gsub(/(?<=si)ed(s?)\b/i, 'é\\1')
           .gsub(ANGLAIS_LEXICAL) { |m| ANGLAIS.fetch(m.downcase) }
+          .gsub(HIATUS_BIBLIQUES) { |m| m.sub(/[oO]/) { |o| o == 'o' ? 'ô' : 'Ô' } }
+          .gsub(AARON, '\1\2')
+          .gsub(S_H_LU_Z) { [$1, $2&.chop, $3].compact.join + ($~[0].end_with?('H') ? 'Z' : 'z') }
           .gsub(/(?<=[oO][uU])ï/, 'hi').gsub(/(?<=[oO][uU])Ï/, 'HI')
           .gsub(/(?<=[aAoO])ï(?=(?:es?|les?)?\b)/, 'hi').gsub(/(?<=[aAoO])Ï(?=(?:ES?|LES?)?\b)/, 'HI')
           .gsub(/(?<=[sxzSXZ]-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'zi' : 'ZI' }

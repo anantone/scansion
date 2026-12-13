@@ -18,7 +18,8 @@
 # seulement après consonne + liquide (éblouissement : blu-i ; mais jouis,
 # enfouir : ʒwi, fwiʁ), « ou » + e muet jamais (louerait, jouent).
 # Après un marqueur d'oralité (c'est, y a, t'es), le e reste muet (« c'est
-# une » -> sɛ-tyn). Le e interne reste compté (1.1). La règle ne fait
+# une » -> sɛ-tyn) ; celui de « elle(s) », toujours (E_TOUJOURS_MUET).
+# Le e interne reste compté (1.1). La règle ne fait
 # qu'AJOUTER des e à la lecture de base : les monosyllabes à e stable et
 # les -Cre déjà comptés (1.7) ne sont pas des options du vers.
 module Scansion
@@ -38,6 +39,14 @@ module Scansion
     OU_DIERESE = /(?:[^aeiouyàâäéèêëîïôöùûüœ]ou(?:[éèê]|e(?![sx]?\z|nt\z|[bcdfgjklmnpqrstvz][aeiouyàâéèêëîïôöùûü]))|
                   [bcdfgkptv][lr]oui)/x
 
+    # Pronom « elle(s) » : son e ne se dit pas, même devant deux consonnes
+    # ou une géminée (« qu'elle doive » -> kɛl-dwav, « qu'elle lutte » ->
+    # kɛl-lyt). Mesuré sur les lots corrigés (2026-12-08) : 5 vers de plus
+    # en accord, 1 de moins. L'article « une » a été essayé et laissé : les
+    # lectures corrigées gardent « y-nə » à peu près aussi souvent qu'elles
+    # le taisent.
+    E_TOUJOURS_MUET = %w[elle elles].freeze
+
     module_function
 
     # @param plain [Scansion::Resultat] lecture contemporaine sans option
@@ -54,7 +63,8 @@ module Scansion
                     .map { |k| words[k] }.uniq - apres_marqueur(norm, words)
       return base if chosen.empty?
 
-      r = Scansion.scander_ligne(line, mots_e: chosen, mots_dierese: mots_dierese, cache: cache, parle: parle)
+      r = Scansion.scander_ligne(line, mots_e: chosen, mots_dierese: mots_dierese, dierese_u_seule: true,
+                                       cache: cache, parle: parle)
       r.aligne ? r : base
     end
 
@@ -87,7 +97,7 @@ module Scansion
       u_words = (words.grep(U_DIERESE) | words.grep(OU_DIERESE)).uniq
       return [plain, nil] if u_words.empty?
 
-      r = Scansion.scander_ligne(line, mots_dierese: u_words, cache: cache, parle: parle)
+      r = Scansion.scander_ligne(line, mots_dierese: u_words, dierese_u_seule: true, cache: cache, parle: parle)
       r.aligne ? [r, u_words] : [plain, nil]
     end
 
@@ -101,9 +111,10 @@ module Scansion
       nxt = words[idx + 1]
       # devant le t euphonique (aime-t-il -> ɛm-til), le -te est traité en 1.10
       return false if nxt.nil? || nxt == 't' || paused[idx] || !w.match?(/e[sx]?\z/) ||
-                      Scansion::SCHWA_STABLE.include?(w)
+                      Scansion::SCHWA_STABLE.include?(w) || E_TOUJOURS_MUET.include?(w.downcase)
 
-      avec = Scansion.scander_ligne(line, mots_e: [w], mots_dierese: mots_dierese, cache: cache, parle: parle)
+      avec = Scansion.scander_ligne(line, mots_e: [w], mots_dierese: mots_dierese, dierese_u_seule: true,
+                                          cache: cache, parle: parle)
       return false unless avec.aligne && avec.syllabes > base.syllabes
       return !parle if Scansion.liaison_initiale?(nxt)
 

@@ -78,7 +78,12 @@ e_final_prononce?.
           père dormait » -> pɛʁ) ou si les groupes rythmiques en deviennent
           moins réguliers (score de Rythme inférieur au vers sans ce e) ;
         - jamais devant le t euphonique (aime-t-il, 1.10), ni après un
-          marqueur d'oralité (« c'est une » -> sɛ-tyn).
+          marqueur d'oralité (« c'est une » -> sɛ-tyn) ;
+        - jamais pour le pronom « elle(s) », dans les deux registres, même
+          devant deux consonnes ou une géminée (« qu'elle doive » ->
+          kɛl-dwav, « qu'elle lutte » -> kɛl-lyt ; E_TOUJOURS_MUET).
+          L'article « une » essayé de même (2026-12-08) et laissé : les
+          lectures corrigées gardent « y-nə » à peu près une fois sur deux.
         Diérèse : seulement « u » + a/e interne après consonne (actuel ->
         ak-ty-ɛl, perpétuelle, suave -> sy-av, puant -> py-ɑ̃), et « ou » +
         é/è/ê ou + e qui sonne après consonne (jouer -> ʒu-e, voué -> vu-e,
@@ -86,7 +91,9 @@ e_final_prononce?.
         consonne + liquide (éblouissement -> e-blu-i-sə-mɑ̃ ; jouis -> ʒwi,
         enfouir -> ɑ̃-fwiʁ). Jamais devant un e muet (louerait, jouent), ni
         devant a (couardise -> kwaʁ-diz), ni en tête de mot (ouest, oui) ;
-        pas les diérèses classiques (nuée, majestueux, ruas restent à 1).
+        pas les diérèses classiques (nuée, majestueux, ruas restent à 1),
+        ni celle du « i » du même mot (situation -> si-ty-a-sjɔ̃, pas
+        si-ty-a-si-jɔ̃ : option dierese_u_seule de scander_ligne).
         Le e INTERNE reste compté (1.1), y compris dans les -ement
         (battement -> ba-tə-mɑ̃), sauf après une voyelle (dévouement).
      c) REGISTRE PARLÉ (registre: :parle, en option ; :soutenu par défaut) :
@@ -106,6 +113,10 @@ e_final_prononce?.
      devant une consonne, même en contemporain : « derrière la tête le passé
      jouit » -> dɛ-ʁjɛʁ-la-tɛt-lə-pa-se-ʒwi (8, jamais lpa-se). Ils ne
      s'élident que devant une voyelle (« l'ami », « qu'amer »).
+     En fin de vers, ce e se dit aussi : c'est la seule voyelle du mot
+     (« de ce que » -> də-sə-kə, « ni de » -> ni-də) ; postposé par un trait
+     d'union, il tombe (« serait-ce » -> sə-ʁɛs, « aurais-je » -> o-ʁɛʒ),
+     sauf « le » (« dis-le » -> di-lə). Accent : 3.3.
 
 1.3  E muet FINAL devant un mot à initiale vocalique (voyelle ou h muet) :
      élidé. « table orange » -> tablɔʁɑ̃ʒ ; « la table amie » -> la-tabl-a-mi.
@@ -335,7 +346,14 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         rassied, messied) -> « -sié(s) » — espeak-ng lisait « sid »
         (« Il te sied bien » -> il-tə-sje-bjɛ̃). Noms anglais lus à la
         française (ANGLAIS) : Peter -> pi-tɛʁ,
-        LinkedIn -> lin-kə-din.
+        LinkedIn -> lin-kə-din. Noms bibliques en hiatus (HIATUS_BIBLIQUES :
+        Joad, Joab, Moab, Boaz, Booz), lus à l’anglaise en une syllabe
+        (dʒəʊd, buːz) : leur premier o s’écrit ô (ʒo-ad, bo-ɔz) ; le motif
+        « oa + consonne » prendrait aussi road, load, coat. Aaron (AARON)
+        -> « Aron » : espeak-ng lit les deux a (a-a-ʁɔ̃), deux syllabes
+        chez Racine (a-ʁɔ̃). « sh » lu s + h muet à la jointure d’un composé
+        (S_H_LU_Z : gentilshommes, Malesherbes, transhumance), qu’espeak-ng
+        lit ʃ : il s’écrit z (ʒɑ̃-ti-zɔm, ma-lə-zɛʁb, tʁɑ̃-zy-mɑ̃s).
      f) NOMBRES (nombres.rb) : un nombre en chiffres est lu en lettres,
         ordinal compris (« depuis 30 ans » -> trente, « le 17è » ->
         dix-septième, « 1er », « 2nde », « 9 ans » -> nœ-vɑ̃), comme les
@@ -367,7 +385,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      voyelle suivant (sinon il vole la voyelle du mot suivant).
 
 2.3  CONSONNES : digrammes et lettres.
-     a) ch->ʃ, ph->f, th->t, qu->k, ss->s, ck->k, sch->ʃ (Eschyle, Porsche),
+     a) ch->ʃ, sh->ʃ (Ashod, shako ; « déshabiller » garde s + h muet,
+        dezabije ; gentilshommes : l muet, s lu z, h muet, voir 2.1 e), ph->f, th->t, qu->k, ss->s, ck->k, sch->ʃ (Eschyle, Porsche),
         gn->ɲ (ou n, parfois n+j : « éteignent » -> etɛnj).
      b) Lettres doublées prononcées une fois (« belle », « bonne »,
         « pierre ») ; en fin de mot devant le même son, voir 2.10 c.
@@ -578,8 +597,13 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      groupe de sens (Delattre) — un mot plein avec ce qui en dépend :
      déterminants, nombres, clitiques, auxiliaire ou modal, adverbe,
      négation. Un accent de phrase par groupe, sur sa dernière syllabe
-     accentuable. Règles :
-     a) frontière dure après chaque ponctuation (y compris « " ») ; un mot
+     accentuable ; un monosyllabe à e fixe (1.2, E STABLE) qui finit le vers,
+     ou son groupe devant une ponctuation autre que des guillemets, porte
+     l'accent sur ce e (« de ce que » -> də-sə-ˈkə, « dis-le, » -> di-ˈlə ;
+     « que le "moi" » -> ˈkə-lə). Règles :
+     a) frontière dure après chaque ponctuation (y compris « " », et une
+        parenthèse ou un crochet au bord d'un mot : « des romans | (soit » ;
+        « ami(e)s » reste un mot) ; un mot
         fonctionnel isolé entre virgules reste seul (« donc, | me vautrant »,
         « elle, | image obscure ») ;
      b) une conjonction (et, que, comme, puis, sinon…) ou un relatif (qui,
@@ -595,11 +619,19 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         élidé aussi (« au lion | l'effroi », « Paul | l'aime ») ;
      d) restent dans le groupe : modal + infinitif (« peuvent taper », « doit
         se tourner »), adverbe devant son mot (« très beau », « trop tard »),
-        démonstratif et sa suite (« celui que », « ça résiste »), pronom
+        démonstratif et sa suite (« celui que », « ça résiste » ; mais après
+        une préposition, le démonstratif neutre est complément et ferme son
+        groupe : « pour cela | renonce » ; de même « quoi » : « de quoi | il
+        retourne », « à quoi | tous les jours », mais « à quoi bon »), pronom
         sujet et verbe (« lorsqu'on m'appelle »), négation après le verbe
         (« ne meurt pas », « ne gicle plus ») ;
      e) la négation ferme le groupe verbal (« n'est pas | oubliée », « ne
         suis pas | celui ») — sauf « pas que » restrictif (« Ya pas qu'ça ») ;
+        le sujet inversé aussi (« es-tu | encore là », « devient-on |
+        éditeur », « existe-t-il | rien ») ; un groupe qui finit par un sujet
+        inversé, un démonstratif complément ou « quoi » après préposition
+        porte son accent et ne se
+        recolle pas au suivant comme un groupe de mots fonctionnels ;
      f) mode contemporain : deux mots pleins se séparent (« reflets |
         dérisoires », « mes pères | criaient ») ; en classique, non (« la
         belle table ronde ») ; le participe après un nom ouvre un groupe en
@@ -637,11 +669,14 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         syllabes en e qui finissent un mot reste où elle est, ces syllabes
         passant au groupe suivant (« e-ki-ˈlɛ |-sə-lə-ˈkɔʁ » : 3 3) ; une
         autre coupe dans un mot ferme le groupe à la fin du mot ;
-     i) la césure 6//6, 4//4 ne force aucune frontière : les groupes restent
+     i) la césure 6//6, 4//4, 7//7 (vers de 14) ne force aucune frontière : les groupes restent
         tels que les règles précédentes les donnent, et un groupe peut la
         traverser sans avertissement. Elle reste repérée (ictus de césure
         des accents de mot) ; claudel la compte comme position forte quand
-        un groupe s'y arrête.
+        un groupe s'y arrête. Le vers de 14 (7//7, règle provisoire) a sa
+        césure dans les deux régimes ; en vers contemporain, seulement là où
+        un groupe finit, sans ictus dans un mot qui la chevauche
+        (CESURES_TOUS_REGIMES).
      Les groupes nourrissent le score de rythme (3.2) et donc la règle du e
      caduc (1.2 b, « moins réguliers ») : changer les groupes change des e.
 
@@ -717,7 +752,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         posttonique d'un mot ouvre donc la mesure suivante (coupe
         enjambante, Mazaleyrat : « ˈbɛʁ / sə-mɔ̃-ˈkœʁ ») ; devant une
         ponctuation, il reste dans la sienne (coupe lyrique : « la ˈʁo-zə, /
-        ˈblɑ̃ʃ »). Les mesures se déduisent des temps : la transcription ne
+        ˈblɑ̃ʃ ») ; un temps placé plus tôt dans le mot garde sa coupe
+        (« e-ˈly / ti-li-ˈze), »). Les mesures se déduisent des temps : la transcription ne
         les marque pas. Leurs tailles font la signature par mesures
         (Rythme.signature_mesures), que note claudel ; tirage 3.2 et e
         caducs 1.2 b gardent la signature des groupes.
@@ -730,6 +766,41 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      activés), | entre les groupes ; rien d'autre. Ex. « la-mɛ-mə-ma-ti-ˈne
      |-dɑ̃-ˈfɑ̃s ».
      Les temps ne changent ni les groupes ni les comptes.
+
+3.6  ACCENTS DE DICTION (à l'essai, sous Scansion.avec_diction ; éteints
+     par défaut ; lib/scansion/diction.rb, Analyse#diction) : deux niveaux
+     d'accent.
+     a) L'accent de groupe ˈ est automatique : dernière syllabe non caduque
+        du groupe (3.3). Une lecture imposée ne le déplace pas : seules ses
+        limites de groupe comptent. Lui seul est un temps (3.5 a) : les
+        mesures restent celles des groupes.
+     b) L'accent de diction ˌ, plus faible, ne coupe pas de mesure ; il
+        coupe les mesures fines (Analyse#mesures(diction: true),
+        Rythme.signature_mesures(…, diction: true)), que claudel compte en
+        partie (poids_diction). Chaque
+        suite de 4 syllabes inaccentuées ou plus, comptée depuis l'accent
+        précédent (e final du groupe d'avant compris) et finie dans le
+        groupe, en reçoit un, dans le groupe (3 seulement pour une négation
+        ou un mot d'insistance : très, trop, tant, tellement, toujours,
+        tout, jamais, rien ; 3 aussi dans un groupe de 4 syllabes ou plus
+        jusqu'à son accent, sans e final après lui, SEUIL_DICTION_SANS_E :
+        « nu-ˌza-tɑ̃-ˈdjɔ̃ », mais « le-si-ˈlɑ̃-sə »). Candidates :
+        première syllabe d'un mot plein ou monosyllabe (2 ; +0,5 pour un mot
+        de trois syllabes ou plus ; schwa -0,5), négation et insistance (3),
+        mot fonctionnel non atone, proclitique compris (2), finale d'un mot
+        plein (1) ; jamais un atone, un schwa hors initiale, ni juste avant
+        ou après un autre accent. Distance à l'accent suivant : 3 syllabes
+        sans coût, 2 ou 4 : 0,5, au-delà 0,5 par syllabe ; à égalité,
+        la candidate la plus proche du milieu de la suite, puis la plus tôt.
+        Ex. « la-ˌmɛ-mə-ˌma-ti-ˈne |-dɑ̃-la-ˈfʁɑ̃s |-ɑ̃-ˈtjɛʁ »,
+        « la-so-ˈsja-lə |-ˌde-mə-zy-ˈʁe ».
+     c) Lecture imposée : « ˌ » marque un accent de diction ; un « ˈ » hors
+        de l'accent de son groupe en est un aussi (lectures d'avant
+        l'essai). Une lecture marquée donne tous ses accents de diction.
+        Groupe enjambant : un dernier groupe de mots fonctionnels seuls
+        dont l'accent est marqué « ˌ » (« pʁe-pa-ˈʁɛ |-ˌle », suivi au vers
+        d'après de « biberons ») n'a pas d'accent de groupe dans le vers ;
+        son ˌ reste un accent de diction. Lecture marquée seulement.
 
 
 4. COMPORTEMENT DE SECOURS
@@ -796,6 +867,7 @@ lib/scansion/e_caduc.rb           e caduc et diérèse u du vers contemporain (1
 lib/scansion/rythme.rb            score de groupes, tirage vers le mètre (3.2)
 lib/scansion/accents.rb           groupes rythmiques et accents (3.3)
 lib/scansion/temps.rb             temps et mesures (3.5)
+lib/scansion/diction.rb           accents de diction, à l'essai (3.6)
 lib/scansion/syllabes.rb          noyaux, décompte et découpage en syllabes (5)
 lib/scansion/graphies.rb          phones -> lettres (5)
 lib/scansion/sons.rb              positions sonores, e caducs (5)

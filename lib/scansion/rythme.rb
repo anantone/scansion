@@ -30,6 +30,9 @@ require_relative 'syllabification'
 module Scansion
   # Caractéristiques rythmiques d'un vers scansionné (voir l'en-tête).
   module Rythme
+    # taille minimale des mesures d'un écho de diction (echos_diction)
+    ECHO_TAILLE_MIN = 3
+
     module_function
 
     # Mots sur lesquels le tirage ne restaure jamais de diérèse (« des dieux »
@@ -58,14 +61,49 @@ module Scansion
     # gardent la signature des groupes (.signature).
     # « Comme le vent d'automne bercent mon cœur » (classique) : groupes
     # [4, 3, 2, 2], mesures [4, 2, 2, 3].
+    # +diction+ : les accents de diction ˌ coupent aussi les mesures
+    # (règle 3.6 ; identique sans accent de diction).
     # @param analysis [Scansion::Accents::Analyse] analyse du vers
     # @return [Array<Integer>]
-    def signature_mesures(analysis)
+    def signature_mesures(analysis, diction: false)
       n = analysis.syllabes.size
       return [] if n.zero?
 
-      mesures = analysis.mesures
+      mesures = analysis.mesures(diction: diction)
       mesures.empty? ? [n] : mesures.map { |debut, fin| fin - debut + 1 }
+    end
+
+    # Échos de diction : ce que valent, dans le score des mesures fines, les
+    # répétitions qu'un accent de diction crée avec la mesure voisine d'un
+    # AUTRE groupe (« ʒy |ˌ ʒə-ʁjɔ̃-nu | si-su-vɑ̃ » : 2+(1+3)+3, le 3 de la
+    # coupe répond au 3 qui suit). Chaque paire adjacente de même taille
+    # (>= ECHO_TAILLE_MIN) de part et d'autre d'une fin de mesure de groupe, dont un côté
+    # au moins est une partie d'une mesure coupée, vaut 2 (une répétition et
+    # une paire adjacente, comme dans .score) ; le total ne dépasse pas ce
+    # que les mesures fines ajoutent au score des mesures de groupes. Claudel
+    # et l'atelier le comptent en entier, le reste des mesures fines à
+    # poids_diction. Une paire 2 | 2, facile à obtenir en coupant, n'est pas
+    # un écho : elle garde le poids des mesures fines (user, 2026-12-13).
+    # @param analysis [Scansion::Accents::Analyse]
+    # @param taille_min [Integer] taille de mesure minimale d'un écho
+    # @return [Integer]
+    def echos_diction(analysis, taille_min: ECHO_TAILLE_MIN)
+      return 0 if analysis.diction.to_a.empty?
+
+      groupes = analysis.mesures
+      fines = analysis.mesures(diction: true)
+      return 0 if fines == groupes
+
+      de = ->(m) { groupes.index { |d, f| d <= m[0] && m[1] <= f } }
+      parts = fines.map(&de).tally
+      paires = fines.each_cons(2).count do |a, b|
+        ga = de.call(a)
+        gb = de.call(b)
+        taille = a[1] - a[0] + 1
+        ga != gb && taille >= taille_min && taille == b[1] - b[0] + 1 && (parts[ga] > 1 || parts[gb] > 1)
+      end
+      gain = score(fines.map { |d, f| f - d + 1 }) - score(groupes.map { |d, f| f - d + 1 })
+      [2 * paires, gain].min.clamp(0, nil)
     end
 
     # Score de régularité rythmique d'une signature (voir en-tête).

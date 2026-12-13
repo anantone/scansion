@@ -57,7 +57,7 @@ module Scansion
 
   DIGRAPHES_CONSONNES = {
     'ch' => 'ʃ', 'ph' => 'f', 'th' => 't',
-    'qu' => 'k', 'ss' => 's', 'ck' => 'k', 'gn' => 'ɲ'
+    'qu' => 'k', 'ss' => 's', 'ck' => 'k', 'gn' => 'ɲ', 'sh' => 'ʃ'
   }.freeze
 
   LETTRES_CONSONNES = {
@@ -185,6 +185,7 @@ module Scansion
     :cons_prec, :voyelle_prec, :coupe_serie,
     :suivant_vocalique, :mot_suivant, :fragment_prec, :dierese,
     :mots_dierese, :mots_re, :mots_ent, :compter_e_muet, :mots_e,
+    :dierese_u_seule,
     keyword_init: true
   ) do
     include ReglesAlignement
@@ -194,6 +195,13 @@ module Scansion
     # sont coupés en deux syllabes.
     def dierese_active?
       mots_dierese ? mots_dierese.include?(mot) : dierese
+    end
+
+    # Diérèse du « i »/« y » + voyelle (lion -> li-jɔ̃) : coupée quand le
+    # ciblage ne vise que les « u »/« ou » (dierese_u_seule, diérèse u du
+    # vers contemporain) — situation garde sjɔ̃ (si-ty-a-sjɔ̃).
+    def dierese_i_active?
+      dierese_active? && !dierese_u_seule
     end
 
     # e final d'un mot en -re compté (mode classique) : même ciblage
@@ -713,7 +721,7 @@ module Scansion
     # « y » après consonne ou h (hyacinthe -> i-ja-sɛ̃t, hyène -> i-jɛn), mais
     # pas après voyelle (voyage, royaume) ni en tête de mot (yeux)
     def glide_dierese_i(ch)
-      return unless dierese_active? && (ch == 'i' || Scansion.y_scindable?(mot, i, ch)) &&
+      return unless dierese_i_active? && (ch == 'i' || Scansion.y_scindable?(mot, i, ch)) &&
                     (mot != 'hier' || mots_dierese&.include?('hier')) && mot[i + 1].to_s.match?(/[aàâäeéèêoôöœu]/) &&
                     segs[curseur + 1] && segs[curseur + 1][0].match?(PHONEME_VOYELLE)
 
@@ -865,7 +873,9 @@ module Scansion
         consonne_muette_dans_groupe(ch, head) ||
         consonne_lettre_muette(ch, head) ||
         consonne_l_muet_avant_s(ch, head) ||
+        consonne_l_muet_avant_sh(ch, head) ||
         consonne_x(ch, head) ||
+        consonne_affriquee(ch, head, exp) ||
         consonne_ll_glide(ch, head) ||
         consonne_t_initial_en_liaison(ch, head, head_vowel) ||
         consonne_nasale_attaque_suivante(ch, head, exp) ||
@@ -963,6 +973,19 @@ module Scansion
       true
     end
 
+    # l muet, s lu z, dans un composé de « gentils » devant h muet
+    # (gentilshommes -> ʒɑ̃-ti-zɔm, comme bonshommes -> bɔ̃-zɔm)
+    def consonne_l_muet_avant_sh(ch, head)
+      return unless ch == 'l' && mot[i + 1] == 's' && mot[i + 2] == 'h' && head[0] == 'z' &&
+                    L_FINAL_MUET.include?(mot[0..(i + 1)])
+
+      sortie << [head, false]
+      self.curseur += 1
+      self.i += 2
+      self.cons_prec = 's'
+      true
+    end
+
     # x -> ks (k + s éventuel) ; six, dix, existe -> gz...
     def consonne_x(ch, head)
       return unless ch == 'x' && (head[0] == 'k' || %w[s z g].include?(head[0]))
@@ -975,6 +998,18 @@ module Scansion
         self.curseur += 1
       end
       self.i += 1
+      true
+    end
+
+    # j (ou g doux) d'un emprunt rendu par l'affriquée dʒ (job -> dʒɔb, jazz,
+    # manager) : la lettre prend les deux phones
+    def consonne_affriquee(ch, head, exp)
+      return unless exp == 'ʒ' && head == 'd' && segs[curseur + 1].to_s[0] == 'ʒ'
+
+      sortie << [head, false] << [segs[curseur + 1], false]
+      self.curseur += 2
+      self.i += 1
+      self.cons_prec = ch
       true
     end
 
@@ -1372,8 +1407,13 @@ module Scansion
       ipa = raw.to_s.gsub(/\([a-z]{2,3}\)/i, '')
                .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
       ipa = ipa.strip.gsub(/\s+/, FRONTIERE) if frontieres
+      # voyelles anglaises (mot lu à l'anglaise par espeak) ramenées à des
+      # voyelles françaises : « əʊ » (Mohammed -> məʊhamɪd) se dit o, « ʊ » u,
+      # « ɜ » œ — sans quoi la lecture affichée portait un « ʊ » que l'atelier
+      # refuse dans une lecture corrigée.
       ipa.gsub(/[\sˈˌːˑ[[:punct:]]]/, '') # " ( ) _ | ‿ sont dans [[:punct:]]
-         .tr('ɡɹθðɪʌæɒ', 'gʁtdiaaɔ')
+         .gsub('əʊ', 'o')
+         .tr('ɡɹθðɪʌæɒʊɜ', 'gʁtdiaaɔuœ')
     end
 
     # Marque d'une frontière de mot d'espeak (espeak(…, frontieres: true)).
@@ -1434,16 +1474,15 @@ module Scansion
     # Renvoie [pairs, new_cursor, tags] avec des paires [phone, restauré ?]
     # et, pour chacune, les lettres [début, fin exclue] du mot qui l'écrivent ;
     # ou nil quand le mot ne peut pas être aligné sûrement.
+    # +options+ : les options d'alignement de scander_ligne
+    # (OPTIONS_ALIGNEUR), absentes = valeur par défaut.
     def aligner_mot(mot, segs, curseur, suivant_vocalique: false, mot_suivant: nil,
-                    fragment_prec: false, dierese: false, mots_dierese: nil,
-                    mots_re: nil, mots_ent: nil, compter_e_muet: false, mots_e: nil)
+                    fragment_prec: false, **options)
       a = Aligneur.new(mot: mot, segs: segs, sortie: [], marques: [], i: 0, curseur: curseur,
                        n: mot.size, cons_prec: nil, voyelle_prec: false,
                        coupe_serie: false, suivant_vocalique: suivant_vocalique,
                        mot_suivant: mot_suivant, fragment_prec: fragment_prec,
-                       dierese: dierese, mots_dierese: mots_dierese,
-                       mots_re: mots_re, mots_ent: mots_ent,
-                       compter_e_muet: compter_e_muet, mots_e: mots_e)
+                       **OPTIONS_LIGNE.slice(*OPTIONS_ALIGNEUR), **options.slice(*OPTIONS_ALIGNEUR))
       a.derouler ? [a.sortie, a.curseur, a.marques] : nil
     end
 
@@ -1682,6 +1721,14 @@ module Scansion
       end
     end
 
+    # Options de scander_ligne et leurs valeurs par défaut (l'ordre fait la
+    # clé du cache) ; OPTIONS_ALIGNEUR : celles que l'aligneur reçoit.
+    OPTIONS_LIGNE = { dierese: false, mots_dierese: nil, mots_re: nil, mots_ent: nil,
+                      pause_e: false, compter_e_muet: false, mute_e_words: nil, mots_e: nil,
+                      elide_words: nil, parle: false, dierese_u_seule: false }.freeze
+    OPTIONS_ALIGNEUR = %i[dierese mots_dierese mots_re mots_ent compter_e_muet mots_e
+                          dierese_u_seule].freeze
+
     # Enveloppe mémoïsante autour de calculer_scansion : avec un cache partagé
     # (voir traiter_lignes, Scansion::CacheLignes), chaque ligne n'est
     # calculée — et espeak-ng relancé — qu'une fois par jeu d'options et par
@@ -1690,6 +1737,8 @@ module Scansion
     # Ciblage mot à mot, indépendant du régime :
     # - mots_dierese: [mots] (avec dierese: false) — diérèse sur ces seuls
     #   mots, sans compter les e muets du vers ;
+    # - dierese_u_seule: true — avec mots_dierese, seules les diérèses
+    #   « u »/« ou » + voyelle (pas « i »/« y » : situation -> si-ty-a-sjɔ̃) ;
     # - mots_e: [mots] — e final de ces seuls mots compté devant consonne,
     #   jusque dans l'aligneur (-es pluriel non déterminant, -Cre compris).
     # mute_e_words (tirage 3.2, Scansion::Rythme) n'agit qu'à l'élagage : le
@@ -1697,13 +1746,13 @@ module Scansion
     # - elide_words: [mots] — e final de ces mots en -es élidé devant une
     #   voyelle (licence classique : Jean-Jacques au, certes ! il ; re-scan
     #   classique 3.4 c).
-    def scander_ligne(line, dierese: false, cache: nil, mots_dierese: nil, mots_re: nil,
-                      mots_ent: nil, pause_e: false, compter_e_muet: false,
-                      mute_e_words: nil, mots_e: nil, elide_words: nil, parle: false)
-      opts = { dierese: dierese, mots_dierese: mots_dierese, mots_re: mots_re,
-               mots_ent: mots_ent, pause_e: pause_e, compter_e_muet: compter_e_muet,
-               mute_e_words: mute_e_words, mots_e: mots_e&.map(&:downcase), elide_words: elide_words,
-               parle: parle }
+    # Options inconnues : ArgumentError, comme un mot-clé inconnu.
+    def scander_ligne(line, cache: nil, **options)
+      inconnues = options.keys - OPTIONS_LIGNE.keys
+      raise ArgumentError, "option(s) inconnue(s) : #{inconnues.join(', ')}" unless inconnues.empty?
+
+      opts = OPTIONS_LIGNE.merge(options)
+      opts[:mots_e] = opts[:mots_e]&.map(&:downcase)
       return calculer_scansion(line, **opts) unless cache
 
       # clé figée : ni la ligne ni les listes de mots de l'appelant ne
@@ -1759,9 +1808,7 @@ module Scansion
                           mot_suivant: words[k + 1],
                           fragment_prec: k.positive? &&
                             %w[c j l d n s t m qu].include?(words[k - 1]),
-                          dierese: opts[:dierese], mots_dierese: opts[:mots_dierese],
-                          mots_re: opts[:mots_re], mots_ent: opts[:mots_ent],
-                          compter_e_muet: opts[:compter_e_muet], mots_e: opts[:mots_e])
+                          **opts)
         return nil if res.nil?
 
         words_out << { word: w, pairs: res[0], tags: res[2] }
@@ -1862,7 +1909,11 @@ module Scansion
       compter_e_muet = opts[:compter_e_muet]
       pronounced = e_final_prononce?(word, mot_suivant, paused, opts)
 
-      return true if mot_suivant.nil? # fin de vers : e muet non compté
+      # fin de vers : e muet non compté — sauf le e fixe d'un monosyllabe
+      # écrit seul, sa seule voyelle (« de ce que » -> də-sə-kə, « ni de »
+      # -> ni-də) ; postposé par un trait d'union, il tombe (« serait-ce »
+      # -> sə-ʁɛs, « aurais-je » -> o-ʁɛʒ). « dis-le » garde le sien.
+      return !schwa_stable?(word) || enclitic if mot_suivant.nil?
       # élision devant une voyelle / un h muet (sauf pluriel -es/-eux : e
       # prononcé) — mode contemporain : le -es pluriel non déterminant ne
       # garde pas son e de liaison (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt)

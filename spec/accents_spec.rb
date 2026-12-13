@@ -28,6 +28,24 @@ RSpec.describe Scansion::Accents do
       expect(a.notation).to eq('le-ˈʁwa |-kʁi-ˈɛ |-də-su-me-ˈpje')
     end
 
+    # e fixe d'un monosyllabe en fin de vers : gardé et accentué (« de ce
+    # que », « ni de ») ; postposé par un trait d'union, il tombe (sauf
+    # « le ») ; devant des guillemets, le groupe n'est pas fini
+    it 'un que / de / le final garde son e et porte l’accent, pas -je / -ce' do
+      stub_espeak('de leurs choix, ni en général de ce que' => 'dəlœʁʃwaniɑ̃ʒeneʁaldəsəkə',
+                  'mais enfin, cela se tente, serait-ce' => 'mɛzɑ̃fɛ̃səlasətɑ̃tsəʁɛsə',
+                  'Saurais-je sans revoir celui-là,' => 'soʁɛʒəsɑ̃ʁəvwaʁsəlyila',
+                  'dis-le' => 'dilə', 'que le «moi» existe' => 'kələmwaɛgzist')
+      {
+        'de leurs choix, ni en général de ce que' => 'də-lœʁ-ˈʃwa |-ni-ɑ̃-ʒe-ne-ˈʁal |-də-sə-ˈkə',
+        'mais enfin, cela se tente, serait-ce' => 'mɛ-zɑ̃-ˈfɛ̃ |-sə-la-sə-ˈtɑ̃t |-sə-ˈʁɛs',
+        'Saurais-je sans revoir celui-là,' => 'so-ˈʁɛ-ʒə |-sɑ̃-ʁə-ˈvwaʁ |-sə-lyi-ˈla',
+        'dis-le' => 'di-ˈlə', 'que le «moi» existe' => 'ˈkə-lə |-ˈmwa |-ɛg-ˈzist'
+      }.each do |vers, attendu|
+        expect(described_class.analyser_lignes([vers], mode: :contemporain).first.notation).to eq(attendu), vers
+      end
+    end
+
     # « font » (une syllabe) rejoint son COD ; « d'ange » (une syllabe)
     # rejoint « sur ta peau » : groupes de sens 4/4
     it '« font un reflet sur ta peau d’ange » -> groupes 4/4 (groupes d’une syllabe fusionnés)' do
@@ -149,6 +167,27 @@ RSpec.describe Scansion::Accents do
     end
   end
 
+  describe 'césure 7//7 du vers de 14' do
+    it 'est connue, et reconnue aussi en vers contemporain' do
+      expect(described_class::CESURES[14]).to eq(6)
+      expect(described_class::CESURES_TOUS_REGIMES).to eq(14 => 6)
+    end
+
+    it 'porte l’ictus de césure d’un mot qui la chevauche' do
+      syls = %w[a e i o u y a e i o u y a e]
+      tokens = [Scansion::Accents::Token.new(surface: 'matinales', nature: :mot, debut: 0, fin: 4),
+                Scansion::Accents::Token.new(surface: 'longuement', nature: :mot, debut: 5, fin: 8),
+                Scansion::Accents::Token.new(surface: 'merveilles', nature: :mot, debut: 9, fin: 13)]
+      expect(described_class.accents_mots(tokens, syls, described_class::CESURES[14])).to eq([4, 6, 13])
+    end
+
+    it 'n’a pas d’ictus en vers contemporain, où elle ne vaut que là où un groupe finit' do
+      expect(described_class.send(:indice_cesure, 14, contemporain: true)).to be_nil
+      expect(described_class.send(:indice_cesure, 14)).to eq(6)
+      expect(described_class.send(:indice_cesure, 12, contemporain: true)).to eq(5) # inchangé
+    end
+  end
+
   describe '.analyser_ligne' do
     it 'analyse une ligne seule (mode classique par défaut, e muet compté)' do
       stub_espeak('la belle table ronde' => 'labɛltablʁɔ̃d')
@@ -226,6 +265,40 @@ RSpec.describe Scansion::Accents, 'affinage contemporain (locutions, frontières
 
   def groupe_de(a, mot)
     a.groupes.find { |g| g.tokens.any? { |t| t.surface == mot } }
+  end
+
+  def coupes(vers)
+    a = described_class.analyser_ligne(vers, mode: :contemporain)
+    a.groupes.map { |g| g.tokens.select { |t| t.nature == :mot }.map(&:surface).join(' ') }
+  end
+
+  it 'le sujet inversé ferme le groupe du verbe (« es-tu | encore là », « devient-on | éditeur »)' do
+    expect(coupes('Mais pourquoi es-tu encore là.')).to eq(['Mais pourquoi', 'es-tu', 'encore là'])
+    expect(coupes('ainsi devient-on éditeur, souvent.')).to eq(%w[ainsi devient-on éditeur souvent])
+  end
+
+  it 'après une préposition, le démonstratif ferme son groupe (« pour cela | renonce »)' do
+    expect(coupes('et pour cela renonce à briller')).to eq(['et pour cela', 'renonce', 'à briller'])
+    expect(coupes('ça résiste encore')).to eq(['ça résiste', 'encore'])
+  end
+
+  it '« quoi » après une préposition ferme son groupe (« de quoi | il retourne »)' do
+    expect(coupes('un peu de quoi il retourne')).to eq(['un peu', 'de quoi', 'il retourne'])
+    expect(coupes('Ce à quoi tous les jours il s’entraîne')).to eq(['Ce à quoi', 'tous les jours', 'il s’entraîne'])
+    expect(coupes('à quoi bon partir')).to eq(['à quoi bon', 'partir'])
+  end
+
+  it 'une parenthèse au bord d’un mot coupe le groupe, comme une virgule' do
+    expect(coupes('écrire des romans (soit dit en passant)')).to eq(['écrire', 'des romans', 'soit dit', 'en passant'])
+    a = described_class.analyser_ligne('mes ami(e)s sont là', mode: :contemporain)
+    expect(a.tokens.map(&:surface)).not_to include('(')
+  end
+
+  it 'le e de « elle » ne se dit pas devant consonne, en vers contemporain' do
+    contemporain = described_class.analyser_ligne('je crois qu’elle doive partir', mode: :contemporain)
+    classique = described_class.analyser_ligne('je crois qu’elle doive partir', mode: :classique)
+    expect(contemporain.syllabes).to include('kɛl')
+    expect(classique.syllabes.each_cons(2).to_a).to include(%w[kɛ lə])
   end
 
   it 'locution soudée : « nulle part » dans un seul groupe' do
@@ -469,6 +542,18 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
     end
   end
 
+  describe 'lecture imposée sur un vers à affriquée (un job)' do
+    it 'la coupe marquée après « demander » y reste' do
+      allow(Scansion).to receive(:espeak).and_return('puʁlyidəmɑ̃deʁœ̃dʒɔbokylo')
+      vers = ['pour lui demander un job, au culot,']
+      lue = 'pur-lɥi-də-mɑ̃-ˈde|œ̃d-ˈʒɔb|o-ky-ˈlo'
+      a = described_class.analyser_lignes(vers, mode: :contemporain, transcriptions: { 0 => lue }).first
+      expect(a.groupes.map(&:fin)).to eq([4, 6, 9])
+      expect(a.tokens.select { |t| t.nature == :mot }.map { |t| [t.debut, t.fin] })
+        .to eq([[0, 0], [1, 1], [2, 4], [5, 5], [6, 6], [7, 7], [8, 9]])
+    end
+  end
+
   describe 'lecture imposée aux syllabes changées (alignement des mots par l’IPA)' do
     it 'aligne un mot contenant un g (espeak écrit « ɡ » U+0261, les syllabes « g »)' do
       allow(Phonemizer).to receive(:phonemize) do |mots, **|
@@ -486,6 +571,23 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
     end
   end
 
+  describe 'lecture imposée sur un vers non aligné (reprise au mot suivant)' do
+    it 'donne au mot non apparié les syllabes jusqu’au mot suivant retrouvé' do
+      allow(Phonemizer).to receive(:phonemize) do |mots, **|
+        mots.map do |m|
+          { 'ou' => 'u', 'mohammed' => '(en)məʊhamɪd(fr)', 'va' => 'va', 'donc' => 'dɔ̃k', 'tuer' => 'tye' }.fetch(m)
+        end
+      end
+      allow(Scansion).to receive(:espeak).and_return('uqqqvadɔ̃ktye')
+      vers = ['ou Mohammed, va donc tuer']
+      lue = 'u-mo-a-ˈmɛd | va-dɔ̃k-ty-ˈe'
+      a = described_class.analyser_lignes(vers, mode: :contemporain, transcriptions: { 0 => lue }).first
+      expect(a.tokens.select { |t| t.nature == :mot }.map { |t| [t.debut, t.fin] })
+        .to eq([[0, 0], [1, 3], [4, 4], [5, 5], [6, 7]])
+      expect(a.groupes.map { |g| [g.debut, g.fin] }).to eq([[0, 3], [4, 7]])
+    end
+  end
+
   describe 'lecture imposée aux syllabes changées (mots reportés de la lecture calculée)' do
     vers = "M'absenter un cycle le requiert entièrement"
     mots = ->(a) { a.tokens.select { |t| t.nature == :mot }.to_h { |t| [t.surface, [t.debut, t.fin]] } }
@@ -498,6 +600,24 @@ RSpec.describe Scansion::Accents, 'graphies : lettres de chaque son (Analyse#gra
       expect(a.notation_temps).to eq(lue.sub('ʁˈmɑ̃', 'ˈʁmɑ̃'))
       attendus = mots.call(calcule).merge('entièrement' => [9, 11])
       expect(mots.call(a)).to eq(attendus)
+    end
+
+    it 'reporte les lettres sur les phones imposés (« vit(e) », « court‿aussi » resyllabé)' do
+      ligne = "Mon chien court aussi vite qu'un lièvre"
+      calcule = described_class.analyser_lignes([ligne], mode: :contemporain).first
+      expect(calcule.syllabes).to eq(%w[mɔ̃ ʃjɛ̃ kuʁ o si vi tə kœ̃ ljɛvʁ])
+      lue = { 0 => 'mɔ̃-ʃjɛ̃-ku-ʁo-si-vit-kœ̃-ljɛvʁ' }
+      a = described_class.analyser_lignes([ligne], mode: :contemporain, transcriptions: lue).first
+      lettres = a.graphies.map { |syl| syl.map { |g| g.char_debut && ligne[g.char_debut..g.char_fin] } }
+      expect(lettres[2..5]).to eq([%w[c ou], %w[r au], %w[ss i], %w[v i t]])
+    end
+
+    it 'un phone ajouté n’a pas de lettres' do
+      ligne = "Mon chien court aussi vite qu'un lièvre"
+      lue = { 0 => 'mɔ̃-ʃi-jɛ̃-kuʁ-o-si-vi-tə-kœ̃-ljɛvʁ' }
+      a = described_class.analyser_lignes([ligne], mode: :contemporain, transcriptions: lue).first
+      expect(a.graphies[1].map { |g| [g.phones, g.char_debut] }).to eq([['ʃ', 4], ['i', nil]])
+      expect(a.graphies[2].map(&:phones)).to eq(%w[j ɛ̃])
     end
 
     it 'garde la coupe après une ponctuation (« cuivre , | tes rives »)' do

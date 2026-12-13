@@ -13,8 +13,8 @@ require 'spec_helper'
 # ranger ici en connaissance de cause.
 surface = {
   Scansion => {
-    api: %i[avec_nombres cache_lignes cache_lignes= detecter_mode espeak lancer phones_de traiter_ligne
-            traiter_lignes],
+    api: %i[avec_diction avec_nombres cache_lignes cache_lignes= detecter_mode diction? espeak lancer phones_de
+            traiter_ligne traiter_lignes],
     labo: %i[cache_pour detecter_mode_depuis liaison_initiale? mots_de normaliser_entree premiere_passe
              scander_ligne],
     internes: %i[calculer_scansion changements_de_langue compter_syllabes consonne_attendue cr_e_prononce?
@@ -31,7 +31,7 @@ surface = {
     internes: %i[accents_mots frontiere_avant?]
   },
   Scansion::Rythme => {
-    api: %i[score signature_mesures],
+    api: %i[score signature_mesures echos_diction],
     labo: %i[signature],
     internes: %i[attraction_accent score_de]
   },

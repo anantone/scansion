@@ -60,7 +60,7 @@ module Scansion
     # (voyelles nasales comprises, qu'espeak écrit voyelle + tilde combinant U+0303).
     VOYELLES = "aeiouyɑɛɔøœəãẽĩõũ\u0303"
 
-    REGEXP_PONCTUATION = /\A[,;:.!?…—–«»"“”]\z/
+    REGEXP_PONCTUATION = /\A[,;:.!?…—–«»"“”()\[\]]\z/
 
     # Classes de mots fonctionnels (sans accent propre). Un groupe rythmique
     # (groupe de sens de Delattre) est un mot plein avec les mots fonctionnels
@@ -188,8 +188,13 @@ module Scansion
     NOMS_EN_AIT = /(?:fait|trait|lait|hait)\z/
 
     # Indice 0-based de la syllabe de césure selon la longueur du vers :
-    # 6//6 pour l'alexandrin, 4//4 pour l'octosyllabe.
-    CESURES = { 12 => 5, 8 => 3 }.freeze
+    # 6//6 pour l'alexandrin, 4//4 pour l'octosyllabe, 7//7 pour le vers de 14.
+    CESURES = { 14 => 6, 12 => 5, 8 => 3 }.freeze
+    # Césures reconnues aussi en vers contemporain (quand un groupe s'y
+    # arrête, voir l'atelier) : le vers de 14 coupé 7//7, forme du vers libre
+    # moderne plus que du vers classique. Règle provisoire, à confirmer sur
+    # d'autres vers de 14.
+    CESURES_TOUS_REGIMES = { 14 => 6 }.freeze
 
     # Contexte d'une décision de frontière (voir Accents.frontiere_avant?) :
     # le mot courant, ses morceaux, sa tête, et les têtes des voisins.
@@ -207,7 +212,8 @@ module Scansion
 
     # Règles de frontière de groupe, dans l'ordre où elles sont essayées.
     REGLES_FRONTIERE = %i[
-      frontiere_locution frontiere_quantite frontiere_apres_negation frontiere_negation frontiere_attachee
+      frontiere_locution frontiere_quantite frontiere_apres_negation frontiere_negation frontiere_inversion
+      frontiere_quoi frontiere_attachee
       frontiere_modal frontiere_conjonction frontiere_auxiliaire frontiere_indefini
       frontiere_verbe frontiere_en frontiere_preposition frontiere_determinant frontiere_participe
       frontiere_mots_pleins
@@ -215,7 +221,9 @@ module Scansion
 
     # Token mot : caractères de mot Unicode, plus les apostrophes (élisions :
     # l'amour) et les traits d'union internes (porte-parapluie).
-    REGEXP_MOTS = /[\p{Word}'’-]+|[,;:.!?…—–«»"]/
+    # Parenthèses et crochets : ponctuation au bord d'un mot seulement
+    # (« des romans (soit », « du nôtre) ») ; « ami(e)s » reste un mot.
+    REGEXP_MOTS = /[\p{Word}'’-]+|[,;:.!?…—–«»"]|(?<!\p{Word})[(\[]|[)\]](?!\p{Word})/
 
     # Token d'un vers (Struct à arguments nommés) :
     # - +debut+, +fin+ : indices de la première/dernière syllabe du mot
@@ -271,9 +279,11 @@ module Scansion
     #                    (Array<Array<Scansion::Graphie>>, voir Resultat#graphies ;
     #                    nil si la scansion n'a pas pu aligner les lettres) ;
     # - +regime+       : :classique ou :contemporain, le régime sous lequel le
-    #                    vers a été analysé (nil si inconnu).
+    #                    vers a été analysé (nil si inconnu) ;
+    # - +diction+      : indices des syllabes portant un accent de diction ˌ
+    #                    (diction.rb), nil hors de Scansion.avec_diction.
     Analyse = Struct.new(:texte, :syllabes, :tokens, :groupes, :accents_mots, :avertissements, :graphies, :temps,
-                         :regime, keyword_init: true) do
+                         :regime, :diction, keyword_init: true) do
       # Accents de phrase (primaire, ˈ) : indice de la dernière syllabe de
       # chaque groupe rythmique.
       # @return [Array<Integer>]
@@ -304,9 +314,11 @@ module Scansion
       # suivent le dernier temps (e final). Le e posttonique d'un mot ouvre
       # la mesure suivante (coupe enjambante : « ˈtʁu / blə-ˈpa ») sauf
       # devant une pause (coupe lyrique : « ˈʁo-zə, / »).
+      # +diction+ : les accents de diction (diction.rb) comptent aussi comme
+      # temps (mesures fines, que claudel note à demi-poids).
       # @return [Array<Array(Integer, Integer)>]
-      def mesures
-        t = temps.to_a
+      def mesures(diction: false)
+        t = diction ? (temps.to_a | self.diction.to_a).sort : temps.to_a
         return [] if t.empty? || syllabes.empty?
 
         coupes = t[0...-1].map { |i| coupe_de_mesure(i) }.uniq
@@ -316,11 +328,15 @@ module Scansion
       private
 
       # Dernière syllabe de la mesure qui finit sur le temps +i+ : le temps
-      # lui-même, ou la fin de son mot si une pause suit (coupe lyrique).
+      # lui-même, ou la fin de son mot si une pause suit et que le reste du
+      # mot n'est que e posttoniques (coupe lyrique : « ˈʁo-zə, »). Un temps
+      # plus tôt dans le mot (« e-ˈly-ti-li-ˈze), », accent d'insistance
+      # marqué à la main) garde sa coupe.
       def coupe_de_mesure(i)
         toks = tokens.each_with_index.sort_by { |t, k| [t.char_debut.to_i, k] }.map(&:first)
         k = toks.index { |t| t.debut && t.fin && t.debut <= i && i <= t.fin }
         return i if k.nil? || toks[k].fin == i
+        return i unless syllabes[(i + 1)..toks[k].fin].all? { |s| s.end_with?(SCHWA) }
 
         suivant = toks[k + 1]
         suivant&.nature == :ponct && suivant.surface.match?(PAUSE_LYRIQUE) ? toks[k].fin : i
@@ -331,12 +347,16 @@ module Scansion
       # Transcription de lecture : « ˈ » sur chaque syllabe accentuée en
       # lisant (accents de groupe et autres temps), « | » entre les groupes.
       # Les mesures s'en déduisent (chacune finit sur son ˈ).
-      # Ex. « la-ˈmɛ-mə-ˈma-ti-ˈne |-dɑ̃-ˈfɑ̃s ».
+      # Ex. « la-ˈmɛ-mə-ˈma-ti-ˈne |-dɑ̃-ˈfɑ̃s ». Avec les accents de
+      # diction (diction.rb), « ˌ » les marque : « la-ˌmɛ-mə-ma-ti-ˈne |… ».
       # @return [String]
       def notation_temps
         accentuees = temps.to_a | accents
         syllabes.each_with_index.map do |s, i|
-          marked = accentuees.include?(i) ? "ˈ#{s}" : s
+          marked = if accentuees.include?(i) then "ˈ#{s}"
+                   elsif diction.to_a.include?(i) then "ˌ#{s}"
+                   else s
+                   end
           groupes.any? { |g| g.fin == i } ? "#{marked} |" : marked
         end.join('-').sub(/ \|$/, '')
       end
@@ -596,6 +616,28 @@ module Scansion
         proposition.any? { |t| morceaux(t).map(&:downcase).intersect?(%w[ne n]) }
       end
 
+      # le sujet inversé ferme le groupe du verbe : « es-tu | encore là »,
+      # « devient-on | éditeur », « existe-t-il | rien » ; la négation
+      # (frontiere_negation, avant) reste avec lui (« viens-tu pas »)
+      # @private
+      def frontiere_inversion(ctx)
+        FORCE_SYNTAGME if ctx.prec.nature == :mot && ctx.prec.surface.downcase.match?(INVERSION_SUJET)
+      end
+
+      # « quoi » après une préposition est tonique et ferme son groupe :
+      # « de quoi | il retourne », « à quoi | tous les jours », « sans quoi |
+      # rien » ; « à quoi bon » reste une locution
+      # @private
+      def frontiere_quoi(ctx)
+        FORCE_SYNTAGME if quoi_complement?(ctx.prec, ctx.tete_prec2) && ctx.tete.downcase != 'bon'
+      end
+
+      # +tok+ est « quoi » et suit une préposition (tête +prec+)
+      # @private
+      def quoi_complement?(tok, prec)
+        tok&.nature == :mot && queue_de(tok).to_s.downcase == 'quoi' && PREPOSITIONS.key?(prec.to_s.downcase)
+      end
+
       # adverbe collé au mot suivant (« très beau », « trop tard ») ;
       # démonstratif qui appelle la suite (« ça résiste », « celui que »)
       # @private
@@ -605,6 +647,9 @@ module Scansion
         # « c'est pour ça | que » : un démonstratif complément laisse passer
         # la conjonction ; « celui que », « ce que » restent soudés
         return if DEMONSTRATIFS_NEUTRES.include?(prev) && CONJONCTIONS.key?(ctx.tete)
+        # après une préposition, le démonstratif est complément et ferme son
+        # groupe (« pour cela | renonce », « avec ça | il part »)
+        return FORCE_SYNTAGME if DEMONSTRATIFS_NEUTRES.include?(prev) && PREPOSITIONS.key?(ctx.tete_prec2.to_s.downcase)
 
         false if ADVERBES_ATTACHES.include?(prev) || DEMONSTRATIFS.include?(prev) || prev == 'ce'
       end
@@ -786,7 +831,8 @@ module Scansion
       end
       private(*REGLES_FRONTIERE, :de?, :contexte_frontiere, :prec_plein?, :prec_fonctionnel?, :fonctionnel?,
               :majuscule?, :premier_mot?, :negation_postverbale?, :proposition_niee?, :que_conjonction?,
-              :verbe_fini_sur?, :ent_muet?, :clitique_preverbal?, :verbe_apres_clitiques, :participe?)
+              :verbe_fini_sur?, :ent_muet?, :clitique_preverbal?, :verbe_apres_clitiques, :participe?,
+              :quoi_complement?)
 
       # Analyse accentuelle d'un Resultat DÉJÀ calculé (ex. par traiter_ligne) :
       # utile aux outils en aval (gem claudel) qui réutilisent une scansion
@@ -812,7 +858,7 @@ module Scansion
 
         # l'identité du Resultat fait la clé ; l'entrée le garde et le
         # revérifie (un identifiant ne dit rien d'un objet disparu)
-        cle = [:analyse, res.object_id, -text, contemporain, Nombres.lecture].freeze
+        cle = [:analyse, res.object_id, -text, contemporain, Nombres.lecture, Scansion.diction?].freeze
         garde = cache[cle]
         return garde[1] if garde && garde[0].equal?(res)
 
@@ -849,16 +895,21 @@ module Scansion
         # lecture marquée : ses « | » décrivent TOUS les groupes (sans « | »,
         # un seul groupe : effacer une coupe fusionne les deux groupes)
         groups = regrouper(tokens, marques[:coupes], syls) if marques
-        groups.each { |g| g.accent = placer_accent(g, syls) }
-        imposer_accents(groups, marques[:accents]) if marques
-        wacc = accents_mots(tokens, syls, indice_cesure(syls.size))
+        groups.each { |g| g.accent = placer_accent(g, syls, tokens) }
+        enjamber_groupe_final(groups, marques) if marques && Scansion.diction?
+        # accents de diction (diction.rb) : l'accent de groupe reste celui
+        # que donne le groupe, les autres marques sont de diction
+        diction = Scansion.diction?
+        imposer_accents(groups, marques[:accents]) if marques && !diction
+        wacc = accents_mots(tokens, syls, indice_cesure(syls.size, contemporain: contemporain))
         temps = temps(tokens, syls, groups, wacc)
-        temps = (temps | marques[:accents].select { |i| i < syls.size }).sort if marques
+        temps = (temps | marques[:accents].select { |i| i < syls.size }).sort if marques && !diction
+        diction &&= diction_de(tokens, syls, groups, marques)
 
         analysis = Analyse.new(texte: text, syllabes: syls, tokens: tokens,
                                groupes: groups, accents_mots: wacc, avertissements: warns,
                                graphies: graphies_de(res, text, syls),
-                               temps: temps,
+                               temps: temps, diction: diction || nil,
                                regime: contemporain ? :contemporain : :classique)
         analysis.avertissements.concat(valider(analysis))
         analysis
@@ -909,6 +960,17 @@ module Scansion
           syl = syls[i].to_s
           syl.include?(SCHWA) && !syl.delete(SCHWA).match?(Scansion::PHONEME_VOYELLE)
         end
+      end
+
+      # Groupe enjambant (lecture marquée, accents de diction) : un dernier
+      # groupe de mots fonctionnels seuls dont l'accent est marqué ˌ
+      # (« pʁe-pa-ˈʁɛ |-ˌle », suivi au vers d'après de « biberons ») n'a
+      # pas d'accent de groupe dans ce vers ; son ˌ reste un accent de diction.
+      def enjamber_groupe_final(groups, marques)
+        g = groups.last
+        return unless g&.accent && marques[:diction].to_a.include?(g.accent) && tout_fonctionnel?(g)
+
+        g.accent = nil
       end
 
       # Accent de chaque groupe : la dernière syllabe marquée ˈ qu'il couvre,
@@ -1014,11 +1076,12 @@ module Scansion
         ipa_list = Phonemizer.phonemize(uniq, language: 'fr-fr')
         ipa_list = [ipa_list] if ipa_list.is_a?(String) # entrée d'un seul mot
         ipa = uniq.zip(ipa_list).to_h
+        cibles = words.map { |t| normaliser(ipa[t.surface.downcase]) }
 
         pos = 0
         unmatched = []
         words.each_with_index do |tok, wi|
-          target = normaliser(ipa[tok.surface.downcase])
+          target = cibles[wi]
           start  = pos
           rest_words = words.size - wi # ce mot + les suivants
           acc = ''
@@ -1037,9 +1100,15 @@ module Scansion
           end
 
           if pos == start || (!target.empty? && acc != target)
-            # pas d'appariement complet : part proportionnelle des syllabes restantes
-            share = [[(syls.size - pos).fdiv(rest_words).ceil, 1].max, syls.size - pos].min
-            pos += share
+            # pas d'appariement complet : jusqu'au mot suivant qu'on retrouve
+            # (reprise), sinon part proportionnelle des syllabes restantes
+            reprise = reprise_apres(cibles, syls, wi, start)
+            pos = if reprise
+                    j, k = reprise
+                    start + [(k - start).fdiv(j - wi).ceil, k - start - (j - wi - 1)].min
+                  else
+                    pos + [[(syls.size - pos).fdiv(rest_words).ceil, 1].max, syls.size - pos].min
+                  end
             unmatched << tok.surface
           end
           tok.debut = start
@@ -1047,6 +1116,57 @@ module Scansion
         end
 
         warns << "mots non alignés (répartition proportionnelle) : #{unmatched.uniq.join(', ')}" if unmatched.any?
+      end
+
+      # Reprise après un mot non apparié (indice +wi+, ses syllabes commençant
+      # à +start+) : [j, k], le mot suivant j qu'on retrouve entier à partir
+      # de la syllabe k, les mots wi..j-1 se partageant les syllabes
+      # start..k-1 (une au moins chacun). Parmi les reprises possibles, celle
+      # d'où s'enchaînent le plus de mots appariés, puis la plus proche :
+      # « Mohammed, va donc tuer » lu « u-mo-a-mɛd-va-… » (Mohammed lu à
+      # l'anglaise par espeak) donne à Mohammed mo-a-mɛd, quand la part
+      # proportionnelle lui donnait deux syllabes et coupait le groupe après
+      # « va ». nil si aucun mot suivant ne se retrouve.
+      def reprise_apres(cibles, syls, wi, start)
+        meilleure = nil
+        ((wi + 1)...cibles.size).each do |j|
+          next if cibles[j].empty?
+
+          ((start + j - wi)...syls.size).each do |k|
+            n = enchainement(cibles, syls, j, k)
+            meilleure = [n, j, k] if n.positive? && (meilleure.nil? || n > meilleure[0])
+          end
+        end
+        meilleure && meilleure.drop(1)
+      end
+
+      # Nombre de mots appariés d'affilée, de +j+ à partir de la syllabe +k+.
+      def enchainement(cibles, syls, j, k)
+        n = 0
+        while j < cibles.size && !cibles[j].empty?
+          fin = appariement(cibles[j], syls, k, cibles.size - j)
+          break unless fin
+
+          n += 1
+          j += 1
+          k = fin
+        end
+        n
+      end
+
+      # Fin (exclue) des syllabes qui, depuis +k+, épellent exactement
+      # +target+, en laissant une syllabe à chacun des +rest_words+ - 1 mots
+      # suivants ; nil sinon.
+      def appariement(target, syls, k, rest_words)
+        acc = ''
+        while k < syls.size && (syls.size - k - 1) >= rest_words - 1
+          acc += normaliser(syls[k])
+          return nil unless target.start_with?(acc)
+
+          k += 1
+          return k if acc == target
+        end
+        nil
       end
 
       # IPA comparable entre la phonétisation d'un mot (espeak brut) et les
@@ -1059,8 +1179,13 @@ module Scansion
 
       # ---- groupes ------------------------------------------------------------
 
-      # indice 0-based de la syllabe de césure (voir CESURES), nil sinon
-      def indice_cesure(n)
+      # indice 0-based de la syllabe de césure (voir CESURES), nil sinon. En
+      # vers contemporain, une césure de CESURES_TOUS_REGIMES ne vaut que là
+      # où un groupe finit déjà : pas d'ictus de césure dans un mot qui la
+      # chevauche (+contemporain+ : nil pour elle).
+      def indice_cesure(n, contemporain: false)
+        return if contemporain && CESURES_TOUS_REGIMES.key?(n)
+
         CESURES[n]
       end
 
@@ -1085,7 +1210,7 @@ module Scansion
 
           i = t.fin
           i -= 1 while i > t.debut && !porte_accent?(syls[i])
-          # ictus de césure : un mot coupé par la césure (4//4, 6//6) porte son
+          # ictus de césure : un mot coupé par la césure (4//4, 6//6, 7//7) porte son
           # accent secondaire SUR la syllabe de césure, plus fort que sa finale
           # (« res|piration » -> ˌʁɛs et non ˌsjɔ̃)
           if caesura && t.debut <= caesura && caesura <= t.fin &&
@@ -1215,6 +1340,13 @@ module Scansion
                               NEGATIONS.include?(tete_de(t).to_s.downcase))
         end
 
+        # le sujet inversé et le démonstratif complément portent l'accent de
+        # leur groupe (« es-tu | encore », « pour cela | renonce »)
+        mots = group.tokens.select { |t| t.nature == :mot }
+        return false if mots.any? { |t| t.surface.downcase.match?(INVERSION_SUJET) }
+        return false if mots.size > 1 && DEMONSTRATIFS_NEUTRES.include?(queue_de(mots.last).to_s.downcase)
+        return false if mots.size > 1 && quoi_complement?(mots.last, queue_de(mots[-2]))
+
         group.tokens.each_with_index.all? do |t, k|
           # « d'or » (de + nom) n'est PAS fonctionnel : « or » est ici le nom,
           # pas la conjonction — sinon le groupe « d'or » collerait au suivant ;
@@ -1237,7 +1369,7 @@ module Scansion
 
       # Règle 2 : on remonte de la dernière syllabe du groupe jusqu'à la première
       # syllabe accentuable.
-      def placer_accent(group, syls)
+      def placer_accent(group, syls, tokens = nil)
         return nil if group.tokens.empty?
 
         lo = group.debut
@@ -1248,9 +1380,27 @@ module Scansion
         hi = [hi, syls.size - 1].min
         return nil if lo > hi
 
+        return hi if tokens && e_fixe_final?(group, hi, syls, tokens)
+
         i = hi
         i -= 1 while i > lo && !porte_accent?(syls[i])
         i
+      end
+
+      # Un monosyllabe à e fixe (que, le, ce, de…) qui finit le vers, ou son
+      # groupe devant une ponctuation (pas des guillemets : « que le "moi" »),
+      # en gardant son e porte l'accent sur ce e : « de ce que » -> də-sə-ˈkə,
+      # « ni de » -> ni-ˈdə, « dis-le, » -> di-ˈlə. Postposé par un trait
+      # d'union, seul « le » le garde (« Saurais-je sans » -> so-ˈʁɛ-ʒə).
+      def e_fixe_final?(group, fin, syls, tokens)
+        tok = group.tokens.reverse_each.find { |t| t.nature == :mot }
+        return false unless tok&.fin == fin && noyau(syls[fin]) == SCHWA
+
+        parts = morceaux(tok).map { |p| p.to_s.downcase }
+        return false unless Scansion::SCHWA_STABLE.include?(parts.last) && (parts.size == 1 || parts.last == 'le')
+
+        suite = tokens[(tokens.index(tok) + 1)..].first
+        suite.nil? || (suite.nature == :ponct && !suite.surface.match?(/\A["«»“”„‘’'(\[]+\z/))
       end
 
       # noyau effectif d'une syllabe : ses caractères voyelles, mais un y/ɥ
@@ -1273,7 +1423,7 @@ module Scansion
 
       # ---- validation ----------------------------------------------------------
       #
-      # L'alexandrin et l'octosyllabe fournissent une référence gratuite : la
+      # L'alexandrin, l'octosyllabe et le vers de 14 fournissent une référence gratuite : la
       # dernière syllabe (la rime) doit porter l'accent du dernier groupe.
       # L'absence de frontière à la césure n'est pas une anomalie : un groupe
       # peut la traverser.
@@ -1321,4 +1471,5 @@ end
 # pour éviter l'avertissement « circular require ».
 require_relative 'rythme' unless defined?(Scansion::Rythme)
 require_relative 'temps'
+require_relative 'diction'
 require_relative 'sons'
