@@ -66,7 +66,10 @@ e_final_prononce?.
         appliquée par traiter_ligne ; provisoire). Elle part de la LECTURE DE
         BASE (scander_ligne), qui ne compte le e final que dans les cas de 1.7 b
         (-Cre, -rre, labiale) et devant un h aspiré (1.8), et y AJOUTE les e
-        qu'elle juge comptés. Le e final d'un mot (-e, -es, -ex) :
+        qu'elle juge comptés. Chaque OCCURRENCE est jugée à part : un mot
+        répété dans le vers garde sa propre règle (« la porte claque, la
+        porte, rien » -> pɔʁ-tə-klak, puis pɔʁt devant la virgule ; option
+        indices_e de scander_ligne). Le e final d'un mot (-e, -es, -ex) :
         - devant une pause ou en fin de vers : non compté ;
         - devant une voyelle (pluriel -es) : compté, avec la liaison (« on est
           tubes avant tout » -> ty-bə-za-vɑ̃) ;
@@ -77,11 +80,18 @@ e_final_prononce?.
           criaient » -> pɛ-ʁə, 9), sauf dans un mot en -re singulier (« mon
           père dormait » -> pɛʁ) ou si les groupes rythmiques en deviennent
           moins réguliers (score de Rythme inférieur au vers sans ce e) ;
-        - jamais devant le t euphonique (aime-t-il, 1.10), ni après un
-          marqueur d'oralité (« c'est une » -> sɛ-tyn) ;
+        - jamais devant le t euphonique (aime-t-il, 1.10 : le t attaché par
+          un trait d'union ; « t' » élidé n'en est pas un, « tu t'agites
+          t'agites » -> ta-ʒi-tə-ta-ʒi-tə, géminée), ni après un marqueur
+          d'oralité en tête de mot (« c'est une » -> sɛ-tyn ; pas « Maya
+          une ») ;
         - jamais pour le pronom « elle(s) », dans les deux registres, même
           devant deux consonnes ou une géminée (« qu'elle doive » ->
-          kɛl-dwav, « qu'elle lutte » -> kɛl-lyt ; E_TOUJOURS_MUET).
+          kɛl-dwav, « qu'elle lutte » -> kɛl-lyt ; E_TOUJOURS_MUET). Les
+          tirages vers le mètre (3.1, 3.2) peuvent le compter : dans un
+          poème mesuré, le mètre décide d'abord (« Mais elle part dans la
+          nuit noire » parmi des octosyllabes -> mɛ-zɛ-lə-paʁ, 8 ; seul,
+          mɛ-zɛl-paʁ, 7).
           L'article « une » essayé de même (2026-12-08) et laissé : les
           lectures corrigées gardent « y-nə » à peu près une fois sur deux.
         Diérèse : seulement « u » + a/e interne après consonne (actuel ->
@@ -94,8 +104,14 @@ e_final_prononce?.
         pas les diérèses classiques (nuée, majestueux, ruas restent à 1),
         ni celle du « i » du même mot (situation -> si-ty-a-sjɔ̃, pas
         si-ty-a-si-jɔ̃ : option dierese_u_seule de scander_ligne).
-        Le e INTERNE reste compté (1.1), y compris dans les -ement
-        (battement -> ba-tə-mɑ̃), sauf après une voyelle (dévouement).
+        Le e INTERNE reste compté (1.1), sauf après une voyelle
+        (dévouement) et dans les mots en -ement(s) : là il tombe comme en
+        registre parlé (1.2 c), entre une voyelle + une consonne et
+        une consonne + voyelle (seulement -> søl-mɑ̃, battements ->
+        bat-mɑ̃, éblouissement -> e-blu-is-mɑ̃) ; il reste après deux
+        consonnes (justement -> ʒys-tə-mɑ̃) et entre deux consonnes
+        identiques (mêmement -> mɛ-mə-mɑ̃). Le vers classique le compte
+        toujours (ba-tə-mɑ̃).
      c) REGISTRE PARLÉ (registre: :parle, en option ; :soutenu par défaut) :
         pour un poème contemporain au ton de la conversation, les e caducs
         tombent davantage — e interne entre une voyelle + une consonne et une
@@ -198,13 +214,19 @@ e_final_prononce?.
      hauteur, hautain ; haï couvre haïr, haïssiez ; hont, hurl, hériss
      couvrent honteux, hurlant, hérissé. Les radicaux évitent les h muets
      voisins (héros mais pas héroïne ni héroïque, huit mais pas huître,
-     hors mais pas horizon).
+     hors mais pas horizon). La liste suit l'usage des dictionnaires
+     (hagard, haleter, hâle, hère, houx, hampe, herse, hune, hussard,
+     hongrois…) ; des poètes anciens traitent parfois hagard ou haleter en
+     h muet. Les mots qu'un radical prendrait avec des h muets voisins
+     (hall : hallucination ; halo : halogène) n'y sont pas.
      Devant un h aspiré, ni élision ni enchaînement : le e final d'un mot
      terminé par consonne + e(s) se dit, dans les DEUX régimes (une haute
      idée -> y-nə-ot, une hache -> y-nə-aʃ, vous le haïssiez -> lə-a-i-sje,
-     sombre héros -> sɔ̃-bʁə-e-ʁo), sauf devant une pause. Après une voyelle
-     (-ie, -ée, -ue), il se tait comme devant une consonne (vie hors ->
-     vi-ɔʁ). Un h prononcé par espeak-ng est consommé par l'aligneur (2.3).
+     sombre héros -> sɔ̃-bʁə-e-ʁo), sauf devant une pause ; de même après
+     -que, -gue, dont le u ne se dit pas (que hasard -> kə-a-zaʁ, une barque
+     hardie -> baʁ-kə-aʁ-di). Après une voyelle (-ie, -ée, -ue), il se tait
+     comme devant une consonne (vie hors -> vi-ɔʁ). Un h prononcé par
+     espeak-ng est consommé par l'aligneur (2.3).
 
 1.9  E après C/G DOUX (vengeance -> vɑ̃ʒɑ̃s, pages -> paʒ) : muet quand suivi
      d’une voyelle, ou d’un s/x final après une voyelle (mais « c’est » garde
@@ -277,9 +299,11 @@ e_final_prononce?.
        ʁy-in ; pas bruit, fruit, nuit, détruire).
      Le « u » scindé se lit /y/ (nuée -> ny-e) ; « ou » scindé, /u/
      (dénoué -> de-nu-e). Dans les deux modes, un « ou » devant -e/-es/-ent
-     muet qu'espeak-ng rend par un glide seul (ils jouent -> ilʒw) est la
-     voyelle u (il-ʒu). Le /y/ restauré est un noyau même devant une
-     voyelle (noyaux forcés de marquer_syllabes / compter_syllabes).
+     muet qu'espeak-ng rend par un glide seul (ils jouent -> ilʒw), ou par un
+     glide suivi de la voyelle du mot suivant (ils jouent avec -> ilʒwavɛk),
+     est la voyelle u (il-ʒu, il-ʒu-a-vɛk). Le /y/ restauré est un noyau
+     même devant une voyelle (noyaux forcés de marquer_syllabes /
+     compter_syllabes).
      Jamais de diérèse sur dieu/dieux au tirage 3.2 (SANS_DIERESE).
      Synérèse obligatoire, hors diérèse : voir 2.8 e (rien = 1 syllabe ;
      prier, client gardent leur i voyelle).
@@ -368,8 +392,9 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
           _13/11/2008_), une date (3 janvier, 1852 : un entier de 4
           chiffres ou plus), un appel de note en fin de vers (« les
           colombes 1 »), et 0 (souvent un « O » mal lu) ;
-        - :tous (poème tapé par son auteur) : tout nombre est lu, « j'en ai
-          40, », « 5000 », « en 1852 » et 0 compris.
+        - :tous (poème tapé par son auteur ; l'atelier, et le CLI qui lit
+          comme lui) : tout nombre est lu, « j'en ai 40, », « 5000 », « en
+          1852 » et 0 compris.
         Dans les deux, restent muets un titre markdown (## Uniformes 1), un
         numéro de section (« 1. Titre »), une fraction ou une date en
         chiffres (13/11, 7-13), un nombre collé à des lettres ou dans une
@@ -443,9 +468,11 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         glide : muet, il ne fait qu’écrire la voyelle suivante (asseoir ->
         a-swaʁ, surseoir -> syʁ-swaʁ ; et non a-sə-waʁ).
 
-2.7  DIGRAMMES VOCALIQUES (DIGRAPHE_UN_PHONEME : ai, au, ou, eu, ei, ay, ey,
-     ue valent UNE voyelle ; ui et oe en valent DEUX — le nom de la
-     constante est trompeur pour ces deux-là).
+2.7  DIGRAMMES VOCALIQUES (DIGRAPHE_UN_PHONEME : ai, au, ou, où, oû, eu, ei,
+     ay, ey, ue valent UNE voyelle ; ui et oe en valent DEUX — le nom de la
+     constante est trompeur pour ces deux-là). Sans où et oû, le ù ou le û
+     prenait la voyelle du mot suivant (« où il » -> u-i-l…, « où elle »
+     en 4 syllabes) : où il -> u-il, où elle dort -> u-ɛl-dɔʁ.
      a) La 2e lettre est absorbée ; elle l'est aussi quand il ne reste plus
         de voyelle à consommer (« chair », « faite », « souvenir »,
         « coups »). « ui » -> yi (« qui » -> ki) ; « ue » de -ueille -> œ
@@ -575,7 +602,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 3.1  TIRAGE VERS LE MÈTRE (mode :contemporain ; Classique.metre_du_contexte et
      tirer_vers_metre, appelés par traiter_lignes) : un vers hors mètre
      [6,8,10,12] est re-scanné avec l'e caduc compté (sans diérèse) quand les
-     vers voisins (fenêtre de 5) sont >= 70 % sur un même mètre M ; retenu
+     vers voisins (fenêtre de 5 ; ni le vers lui-même, ni les lignes vides
+     ou non alignées) sont >= 70 % sur un même mètre M ; retenu
      s'il fait exactement M — « les gouttes du dernier envol » -> 8 (gu-tə)
      dans un poème d'octosyllabes. Un vers déjà sur un mètre n'est jamais
      tiré (« mes pères criaient dessous mes pieds » -> 8, pɛʁ).
@@ -583,8 +611,9 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 3.2  TIRAGE VERS LE MÈTRE DU POÈME (mode :contemporain ; Scansion::Rythme,
      rythme.rb) : avec une cible (mètre pair dominant du poème, Accents.
      analyser_lignes), `attraction_accent` essaie les variantes « e caduc compté »
-     (+e, global ou mot à mot : mute_e_words) et « diérèse » ; parmi celles
-     qui atteignent la cible, la mieux notée tire le vers (jamais de
+     (+e, global, ou par occurrence : indices_e_elagage, jamais devant une
+     pause ni en fin de vers ni après un marqueur d'oralité) et « diérèse » ;
+     parmi celles qui atteignent la cible, la mieux notée tire le vers (jamais de
      diérèse sur dieu/dieux). Sans cible, le vers reste tel quel (la règle
      1.2 b juge déjà chaque e avec ce même score).
      `signature` = tailles des groupes en syllabes ; `score` =
@@ -601,9 +630,11 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      ou son groupe devant une ponctuation autre que des guillemets, porte
      l'accent sur ce e (« de ce que » -> də-sə-ˈkə, « dis-le, » -> di-ˈlə ;
      « que le "moi" » -> ˈkə-lə). Règles :
-     a) frontière dure après chaque ponctuation (y compris « " », et une
-        parenthèse ou un crochet au bord d'un mot : « des romans | (soit » ;
-        « ami(e)s » reste un mot) ; un mot
+     a) frontière dure après chaque ponctuation (y compris « " », “ ” et ‹ ›, un tiret
+        entre espaces, comme pour le e caduc en 1.5 : « Viens - que la nuit
+        tombe » -> ˈvjɛ̃ |-kə…, et une parenthèse ou un crochet au bord d'un
+        mot : « des romans | (soit » ; « ami(e)s » reste un mot ; une
+        apostrophe seule n'est rien) ; un mot
         fonctionnel isolé entre virgules reste seul (« donc, | me vautrant »,
         « elle, | image obscure ») ;
      b) une conjonction (et, que, comme, puis, sinon…) ou un relatif (qui,
@@ -812,7 +843,8 @@ préfère manquer des e muets plutôt qu'en inventer.
 
 5. FORMAT DE SORTIE
 -------------------
-Resultat#phones (et donc la ligne « ⇒ » du CLI) porte un tiret « - » entre
+Resultat#phones (et donc la ligne « ⇒ » du CLI, qui lit comme
+Accents.analyser_lignes, tirage 3.2 compris) porte un tiret « - » entre
 les syllabes. Règles de découpage (marquer_syllabes) :
   - entre deux voyelles, le tiret va devant le plus long groupe d'attaque
     VALIDE : consonne seule ; obstruante+liquide(+glide) ; obstruante+glide ;
@@ -831,6 +863,15 @@ les syllabes. Règles de découpage (marquer_syllabes) :
     une pause bloque la liaison ; une lettre muette ne compte pas (« mort
     entre » -> mɔʁ-ɑ̃, le t est muet) ; les articles élidés l'/j' fusionnent
     (« l'abstinente » -> lab-sti…) ;
+  - GÉMINÉE DE DICTION, préfixe in- devant la même consonne (règle
+    provisoire, geminer_prefixe_in) : dans un mot en inn-, imm-, ill-, irr-
+    que espeak lit i + consonne, la consonne double se dit double ; elle
+    ferme la première syllabe et ouvre la suivante, sans syllabe de plus
+    (« l'illusion » -> lil-ly-zjɔ̃, « immense » -> im-mɑ̃s, « d'innombrables »
+    -> din-nɔ̃-bʁabl, « l'irrationalité » -> liʁ-ʁa-sjo-na-li-te). La seconde
+    lettre reçoit le second phone (Resultat#graphies). Rien ne change devant
+    une voyelle nasale (« immangeable » lu ɛ̃-mɑ̃-ʒabl). Dans les deux
+    régimes. Les autres consonnes doubles restent simples ;
   - la coda finale ne reçoit pas de tiret ; un hiatus voyelle-voyelle (aucune
     consonne entre les deux) est séparé (ə-e) :
   « perclus »        -> pɛʁ-kly        (per-clus)

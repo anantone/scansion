@@ -50,12 +50,18 @@ module Scansion
 
     def vider = @verrou.synchronize { @entrees.clear }
 
-    # Gèle +objet+ et ce qu'il contient (Struct, Array, Hash, String).
+    # Gèle +objet+ et ce qu'il contient (Struct, Array, Hash, String). Une
+    # chaîne non gelée est remplacée par une copie gelée : le texte d'un vers
+    # est souvent celui de l'appelant, qui doit pouvoir le modifier encore.
     # @private
     def self.geler(objet)
+      return objet if objet.frozen?
+
+      fige = ->(v) { v.is_a?(String) ? -v : geler(v) }
       case objet
-      when Struct, Array then objet.each { |v| geler(v) }
-      when Hash then objet.each { |k, v| geler(k) && geler(v) }
+      when Struct then objet.each_pair { |m, v| objet[m] = fige.call(v) }
+      when Array then objet.map!(&fige)
+      when Hash then objet.transform_values!(&fige)
       end
       objet.freeze
     end

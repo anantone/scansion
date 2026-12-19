@@ -60,7 +60,7 @@ module Scansion
     # (voyelles nasales comprises, qu'espeak écrit voyelle + tilde combinant U+0303).
     VOYELLES = "aeiouyɑɛɔøœəãẽĩõũ\u0303"
 
-    REGEXP_PONCTUATION = /\A[,;:.!?…—–«»"“”()\[\]]\z/
+    REGEXP_PONCTUATION = /\A(?:[,;:.!?…—–«»"“”‹›()\[\]]|-+)\z/
 
     # Classes de mots fonctionnels (sans accent propre). Un groupe rythmique
     # (groupe de sens de Delattre) est un mot plein avec les mots fonctionnels
@@ -223,7 +223,10 @@ module Scansion
     # l'amour) et les traits d'union internes (porte-parapluie).
     # Parenthèses et crochets : ponctuation au bord d'un mot seulement
     # (« des romans (soit », « du nôtre) ») ; « ami(e)s » reste un mot.
-    REGEXP_MOTS = /[\p{Word}'’-]+|[,;:.!?…—–«»"]|(?<!\p{Word})[(\[]|[)\]](?!\p{Word})/
+    # Un tiret seul (« vers - et ») est une ponctuation, comme pour le e
+    # caduc (marques_pause) ; une apostrophe seule (« Ami, ’ ») n'est rien.
+    REGEXP_MOTS = /[\p{Word}'’-]*\p{Word}[\p{Word}'’-]*|[,;:.!?…—–«»"“”‹›]|(?<![\p{Word}'’-])-+(?![\p{Word}'’-])|
+                   (?<!\p{Word})[(\[]|[)\]](?!\p{Word})/x
 
     # Token d'un vers (Struct à arguments nommés) :
     # - +debut+, +fin+ : indices de la première/dernière syllabe du mot
@@ -1077,6 +1080,7 @@ module Scansion
         ipa_list = [ipa_list] if ipa_list.is_a?(String) # entrée d'un seul mot
         ipa = uniq.zip(ipa_list).to_h
         cibles = words.map { |t| normaliser(ipa[t.surface.downcase]) }
+        normes = syls.map { |s| normaliser(s) } # une fois : la reprise les relit sans cesse
 
         pos = 0
         unmatched = []
@@ -1090,7 +1094,7 @@ module Scansion
             pos += 1 unless syls.size - pos - 1 < rest_words - 1
           else
             while pos < syls.size && (syls.size - pos - 1) >= rest_words - 1
-              candidate = acc + normaliser(syls[pos])
+              candidate = acc + normes[pos]
               break unless target.start_with?(candidate)
 
               acc = candidate
@@ -1102,7 +1106,7 @@ module Scansion
           if pos == start || (!target.empty? && acc != target)
             # pas d'appariement complet : jusqu'au mot suivant qu'on retrouve
             # (reprise), sinon part proportionnelle des syllabes restantes
-            reprise = reprise_apres(cibles, syls, wi, start)
+            reprise = reprise_apres(cibles, normes, wi, start)
             pos = if reprise
                     j, k = reprise
                     start + [(k - start).fdiv(j - wi).ceil, k - start - (j - wi - 1)].min
@@ -1127,44 +1131,45 @@ module Scansion
       # l'anglaise par espeak) donne à Mohammed mo-a-mɛd, quand la part
       # proportionnelle lui donnait deux syllabes et coupait le groupe après
       # « va ». nil si aucun mot suivant ne se retrouve.
-      def reprise_apres(cibles, syls, wi, start)
+      def reprise_apres(cibles, syls, mot_perdu, start)
         meilleure = nil
-        ((wi + 1)...cibles.size).each do |j|
+        ((mot_perdu + 1)...cibles.size).each do |j|
           next if cibles[j].empty?
 
-          ((start + j - wi)...syls.size).each do |k|
+          ((start + j - mot_perdu)...syls.size).each do |k|
             n = enchainement(cibles, syls, j, k)
             meilleure = [n, j, k] if n.positive? && (meilleure.nil? || n > meilleure[0])
           end
         end
-        meilleure && meilleure.drop(1)
+        meilleure&.drop(1)
       end
 
-      # Nombre de mots appariés d'affilée, de +j+ à partir de la syllabe +k+.
-      def enchainement(cibles, syls, j, k)
+      # Nombre de mots appariés d'affilée, du mot +mot+ à partir de la
+      # syllabe +syl+.
+      def enchainement(cibles, syls, mot, syl)
         n = 0
-        while j < cibles.size && !cibles[j].empty?
-          fin = appariement(cibles[j], syls, k, cibles.size - j)
+        while mot < cibles.size && !cibles[mot].empty?
+          fin = appariement(cibles[mot], syls, syl, cibles.size - mot)
           break unless fin
 
           n += 1
-          j += 1
-          k = fin
+          mot += 1
+          syl = fin
         end
         n
       end
 
-      # Fin (exclue) des syllabes qui, depuis +k+, épellent exactement
-      # +target+, en laissant une syllabe à chacun des +rest_words+ - 1 mots
+      # Fin (exclue) des syllabes (déjà normalisées) qui, depuis +syl+,
+      # épellent exactement +target+, en laissant une syllabe à chacun des +rest_words+ - 1 mots
       # suivants ; nil sinon.
-      def appariement(target, syls, k, rest_words)
+      def appariement(target, syls, syl, rest_words)
         acc = ''
-        while k < syls.size && (syls.size - k - 1) >= rest_words - 1
-          acc += normaliser(syls[k])
+        while syl < syls.size && (syls.size - syl - 1) >= rest_words - 1
+          acc += syls[syl]
           return nil unless target.start_with?(acc)
 
-          k += 1
-          return k if acc == target
+          syl += 1
+          return syl if acc == target
         end
         nil
       end

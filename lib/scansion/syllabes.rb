@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Syllabes : décompte (compter_syllabes, noyau_syllabique?) et découpage par
-# tirets de Resultat#phones (marquer_syllabes, attaque_valide?). Voir
-# docs/scansion_rules.txt, section 5 (et 2.8 h, 2.10 a pour le noyau).
+# tirets de Resultat#phones (marquer_syllabes, attaque_valide?,
+# geminer_prefixe_in, forcer_liaisons). Voir docs/scansion_rules.txt, section 5 (et 2.8 h,
+# 2.10 a pour le noyau).
 module Scansion
   class << self
     # Ce cluster de consonnes est-il une attaque de syllabe française valide ?
@@ -84,6 +85,72 @@ module Scansion
       out
     end
 
+    # Préfixe in- devant la même consonne (règle 5, géminée de diction) : la
+    # consonne double d'un mot en inn-, imm-, ill-, irr- lu i + consonne se
+    # dit double en diction soignée ; elle ferme la première syllabe et ouvre
+    # la suivante (l'illusion -> lil-ly-zjɔ̃, immense -> im-mɑ̃s), sans
+    # syllabe de plus. La seconde lettre, muette pour l'aligneur, reçoit le
+    # second phone. Rien ne change si espeak lit une voyelle nasale
+    # (ɛ̃-mɑ̃-ʒabl) ou si la seconde lettre est déjà prise. Règle provisoire,
+    # tirée des lectures marquées des tomes 3 et 4. Modifie words_out en place.
+    PREFIXE_IN_DOUBLE = { 'nn' => 'n', 'mm' => 'm', 'll' => 'l', 'rr' => 'ʁ' }.freeze
+
+    def geminer_prefixe_in(words_out)
+      words_out.each do |w|
+        consonne = PREFIXE_IN_DOUBLE[w[:word].downcase[/\Ai(nn|mm|ll|rr)/, 1]]
+        next unless consonne
+
+        pairs = w[:pairs]
+        tags = w[:tags]
+        next unless pairs.size >= 3 && pairs[0] == ['i', false] && pairs[1] == [consonne, false] &&
+                    tags[1] == [1, 2] && tags[2..].none? { |from, _| from < 3 }
+
+        pairs.insert(2, [consonne, false])
+        tags.insert(2, [2, 3])
+      end
+    end
+
+    # Liaison imposée ou ôtée mot à mot (options mots_lies, mots_delies) :
+    # la liaison d'espeak-ng est le dernier phone du mot (consonne_liaison_*),
+    # que la syllabation porte ensuite au mot suivant. Seulement devant un
+    # mot à initiale vocalique, h muet ou y-glide, sans pause entre les deux,
+    # et pour une lettre finale de LETTRES_LIAISON, avec son premier son (pas
+    # m ; ni r ou p, absentes de la table : la syllabation les laisserait en
+    # coda, voir liaison_phone?). mots_lies : le son s'ajoute si le mot finit
+    # par une voyelle (« fumant une » -> fy-mɑ̃-tyn) ; mots_delies : il s'ôte
+    # s'il suit une voyelle (« les amis » -> le-a-mi) ; un mot qui finit par
+    # un son consonne garde sa lecture (avec, chantent). Pour l'étude des
+    # liaisons du laboratoire ; aucun régime ne s'en sert. Modifie words_out
+    # en place.
+    def forcer_liaisons(words_out, words, paused, opts)
+      lies = opts[:mots_lies]&.map(&:downcase)
+      delies = opts[:mots_delies]&.map(&:downcase)
+      return unless lies || delies
+
+      words_out.each_with_index do |w, k|
+        mot = words[k].downcase
+        son = son_de_liaison(mot, words[k + 1], paused[k])
+        paires = w[:pairs]
+        next if son.nil? || paires.empty?
+
+        dernier = paires.last.first
+        if delies&.include?(mot) && dernier == son && paires.size > 1 && paires[-2].first.match?(PHONEME_VOYELLE)
+          [paires, w[:tags]].each(&:pop)
+        elsif lies&.include?(mot) && dernier.match?(PHONEME_VOYELLE)
+          paires << [son, false]
+          w[:tags] << [w[:word].size - 1, w[:word].size] # la consonne finale écrite
+        end
+      end
+    end
+
+    # Son de liaison de +mot+ devant +suivant+ (forcer_liaisons), ou nil.
+    def son_de_liaison(mot, suivant, pause)
+      return if suivant.nil? || pause || !liaison_initiale?(suivant) || h_aspiré?(suivant.downcase) ||
+                mot.end_with?('m')
+
+      LETTRES_LIAISON[mot[-1]]&.first
+    end
+
     # Liaison devant un mot à initiale glide (les yeux, beaux yeux) : la
     # consonne de liaison reste l'attaque, avec le glide (le-zjø, bo-zjø).
     def liaison_avant_glide?(phones, barrier)
@@ -139,5 +206,5 @@ module Scansion
 
   # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
   private_class_method :attaque_valide?, :liaison_avant_glide?, :liaison_phone?, :noyau_syllabique?,
-                       :apres_groupe_liquide?
+                       :apres_groupe_liquide?, :geminer_prefixe_in, :forcer_liaisons, :son_de_liaison
 end

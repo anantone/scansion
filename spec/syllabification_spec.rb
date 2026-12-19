@@ -47,7 +47,7 @@ CAS_ALIGNES = [
   ['Allons donc ! Citoyens, c’est au fait', 'alɔ̃dɔ̃ksitwajɛ̃sɛtofɛ', 'a-lɔ̃-dɔ̃k-si-twa-jɛ̃-sɛ-to-fɛ'],
   ['C’est Brest, c’est Toulon', 'sɛbʁɛstsɛtulɔ̃', 'sɛ-bʁɛst-sɛ-tu-lɔ̃'],
   # n/m devant le même son au mot suivant : pas pour -ment lu ɑ̃, ni -nu
-  ['Pas un mouvement. Mon chauffeur', 'pazœ̃muvmɑ̃mɔ̃ʃofœʁ', 'pa-zœ̃-mu-və-mɑ̃-mɔ̃-ʃo-fœʁ'],
+  ['Pas un mouvement. Mon chauffeur', 'pazœ̃muvmɑ̃mɔ̃ʃofœʁ', 'pa-zœ̃-muv-mɑ̃-mɔ̃-ʃo-fœʁ'],
   ['devenu norme', 'dəvnynɔʁm', 'də-və-ny-nɔʁm'],
   # l final muet (outil, fusil)
   ['et outil au point', 'eutiopwɛ̃', 'e-u-ti-o-pwɛ̃']
@@ -780,8 +780,8 @@ RSpec.describe Scansion do
     end
     it 'mode contemporain : un -Cre pluriel devant voyelle perd son e (ombres comme les autres)' do
       stub_espeak('des ombres immortelles' => 'dezɔ̃bʁzimɔʁtɛl')
-      expect(plain('des ombres immortelles').phones).to eq('de-zɔ̃bʁ-zi-mɔʁ-tɛl')
-      expect(process('des ombres immortelles', mode: :classique).phones).to eq('de-zɔ̃-bʁə-zi-mɔʁ-tɛl')
+      expect(plain('des ombres immortelles').phones).to eq('de-zɔ̃bʁ-zim-mɔʁ-tɛl')
+      expect(process('des ombres immortelles', mode: :classique).phones).to eq('de-zɔ̃-bʁə-zim-mɔʁ-tɛl')
     end
     # -ure devant « r » : le e tombe (« écriture ramène » -> kʁi-tyʁ-ʁa-mɛn) ;
     # l’exception r de la règle 1.7 ne vaut que pour les -rre et les vrais -Cre
@@ -861,6 +861,26 @@ RSpec.describe Scansion do
     it 'les deux se combinent (lecture à 10 syllabes)' do
       r = described_class.scander_ligne(vers, mots_e: %w[alouettes lestes], mots_dierese: ['alouettes'])
       expect(r).to have_attributes(phones: 'le-za-lu-ɛ-tə-lɛs-tə-ki-me-lɑ̃ʒ', syllabes: 10)
+    end
+  end
+
+  describe 'liaison imposée ou ôtée mot à mot (mots_lies, mots_delies)' do
+    before do
+      stub_espeak('en fumant une cigarette' => 'ɑ̃fymɑ̃ynsigaʁɛt', 'les amis sont ici' => 'lezamisɔ̃tisi',
+                  'avec un ami' => 'avɛkœ̃nami', 'des amis, ici' => 'dezamiisi')
+    end
+
+    it 'mots_lies : la consonne finale muette fait liaison, sans changer le compte' do
+      r = described_class.scander_ligne('en fumant une cigarette', mots_lies: ['fumant'])
+      expect(r).to have_attributes(phones: 'ɑ̃-fy-mɑ̃-tyn-si-ga-ʁɛt', syllabes: 7)
+    end
+    it 'mots_delies : la liaison d’espeak-ng est ôtée' do
+      expect(described_class.scander_ligne('les amis sont ici', mots_delies: %w[les sont]).phones)
+        .to eq('le-a-mi-sɔ̃-i-si')
+    end
+    it 'un mot fini par un son consonne, ou suivi d’une pause, ne change pas' do
+      expect(described_class.scander_ligne('avec un ami', mots_lies: ['avec']).phones).to eq('a-vɛk-œ̃-na-mi')
+      expect(described_class.scander_ligne('des amis, ici', mots_lies: ['amis']).phones).to eq('de-za-mi-i-si')
     end
   end
 
@@ -1528,7 +1548,7 @@ RSpec.describe Scansion do
       expect(scan('de jouer', 'dəʒwe').phones).to eq('də-ʒu-e')
       expect(scan('mais voué', 'mɛvwe').phones).to eq('mɛ-vu-e')
       expect(scan('les alouettes lestes', 'lezalwɛtlɛst').phones).to eq('le-za-lu-ɛ-tə-lɛst')
-      expect(scan('l’éblouissement', 'leblwismɑ̃').phones).to eq('le-blu-i-sə-mɑ̃')
+      expect(scan('l’éblouissement', 'leblwismɑ̃').phones).to eq('le-blu-is-mɑ̃') # -ement : e interne muet
       expect(scan('je jouis', 'ʒəʒwi').phones).to eq('ʒə-ʒwi')
     end
 
@@ -1550,10 +1570,53 @@ RSpec.describe Scansion do
       expect(described_class.traiter_ligne('le dénuement', mode: :contemporain).phones).to eq('lə-de-ny-mɑ̃')
     end
 
+    it 'contemporain soutenu : le e interne des -ement tombe après voyelle + consonne ; classique le garde' do
+      stub_espeak('il sait seulement' => 'ilsɛsølmɑ̃', 'les battements' => 'lebatmɑ̃',
+                  'il sait justement' => 'ilsɛʒystəmɑ̃', 'il dit mêmement' => 'ildimɛmmɑ̃')
+      contemporain = ->(l) { described_class.traiter_ligne(l, mode: :contemporain).phones }
+      expect(contemporain.call('il sait seulement')).to eq('il-sɛ-søl-mɑ̃')
+      expect(contemporain.call('les battements')).to eq('le-bat-mɑ̃')
+      expect(contemporain.call('il sait justement')).to eq('il-sɛ-ʒys-tə-mɑ̃') # deux consonnes avant
+      expect(contemporain.call('il dit mêmement')).to eq('il-di-mɛ-mə-mɑ̃') # géminée
+      expect(described_class.traiter_ligne('il sait seulement', mode: :classique).phones).to eq('il-sɛ-sø-lə-mɑ̃')
+    end
+
     it 'garde le e de -er, -et (appuyer, jouet) et le e après gu/qu (fatiguera)' do
       stub_espeak('pour appuyer' => 'puʁapyije', 'la fatiguera' => 'lafatigʁa')
       expect(described_class.traiter_ligne('pour appuyer', mode: :classique).syllabes).to eq(4)
       expect(described_class.traiter_ligne('la fatiguera', mode: :classique).phones).to eq('la-fa-ti-gə-ʁa')
+    end
+  end
+
+  describe 'préfixe in- devant la même consonne : la consonne double se dit double (règle 5)' do
+    it 'ferme la première syllabe et ouvre la suivante, sans syllabe de plus' do
+      stub_espeak("l'illusion de participer" => 'lilyzjɔ̃dəpaʁtisipe',
+                  "l'immense" => 'limɑ̃s',
+                  "d'innombrables" => 'dinɔ̃bʁabl',
+                  "l'irrationalité" => 'liʁasjonalite',
+                  'Illusions' => 'ilyzjɔ̃')
+      lire = ->(l) { described_class.traiter_ligne(l, mode: :contemporain) }
+      expect(lire.call("l'illusion de participer").phones).to eq('lil-ly-zjɔ̃-də-paʁ-ti-si-pe')
+      expect(lire.call("l'illusion de participer").syllabes).to eq(8)
+      expect(lire.call("l'immense").phones).to eq('lim-mɑ̃s')
+      expect(lire.call("d'innombrables").phones).to eq('din-nɔ̃-bʁabl')
+      expect(lire.call("l'irrationalité").phones).to eq('liʁ-ʁa-sjo-na-li-te')
+      expect(lire.call('Illusions').phones).to eq('il-ly-zjɔ̃')
+    end
+
+    it 'donne à chaque phone de la géminée sa lettre' do
+      stub_espeak('illusion' => 'ilyzjɔ̃')
+      r = described_class.traiter_ligne('illusion', mode: :contemporain)
+      lettres = r.graphies.flatten.map { |g| [g.phones, g.char_debut] }
+      expect(lettres.first(3)).to eq([['i', 0], ['l', 1], ['l', 2]])
+    end
+
+    it 'ne change rien hors du préfixe ni devant une voyelle nasale' do
+      stub_espeak('immangeable' => 'ɛ̃mɑ̃ʒabl', 'la collection' => 'lakɔlɛksjɔ̃', 'nommer' => 'nɔme')
+      lire = ->(l) { described_class.traiter_ligne(l, mode: :contemporain).phones }
+      expect(lire.call('immangeable')).to eq('ɛ̃-mɑ̃-ʒabl')
+      expect(lire.call('la collection')).to eq('la-kɔ-lɛk-sjɔ̃')
+      expect(lire.call('nommer')).to eq('nɔ-me')
     end
   end
 
@@ -1671,11 +1734,11 @@ RSpec.describe Scansion do
         .to eq('De Jôad, de Môab ; BÔAZ et Bôoz')
       expect(described_class.entree_espeak('on the road, load')).to eq('on the road, load')
     end
-    
+
     it 'écrit Aron pour Aaron (deux syllabes), pas pour Aaronson' do
       expect(described_class.entree_espeak('d’Aaron, AARON, Aaronson')).to eq('d’Aron, ARON, Aaronson')
     end
-    
+
     it 'écrit z le « sh » des composés lus s + h muet (gentilshommes, Malesherbes, transhumance)' do
       expect(described_class.entree_espeak('GENTILSHOMMES, Malesherbe, la transhumance, un shako'))
         .to eq('GENTIZOMMES, Malezerbe, la tranzumance, un shako')

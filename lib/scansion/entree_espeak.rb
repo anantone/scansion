@@ -173,6 +173,9 @@ module Scansion
     # (règle 2.3 a). Lexical : ailleurs « sh » est ʃ (shako, Ashod), et
     # déshonneur, déshabiller, bonshommes sont déjà lus z (2.1 e).
     S_H_LU_Z = /\b(?:(genti)ls|(males)|(tran)s)h(?=ommes?\b|erbes?\b|um)/i
+    # Réécriture d'une correspondance de S_H_LU_Z : genti|males|tran + z
+    # (Z en capitales).
+    S_H_EN_Z = ->(m) { [m[1], m[2]&.chop, m[3]].compact.join + (m[0].end_with?('H') ? 'Z' : 'z') }
 
     # @private
     def entree_espeak(line)
@@ -183,7 +186,7 @@ module Scansion
           .gsub(ANGLAIS_LEXICAL) { |m| ANGLAIS.fetch(m.downcase) }
           .gsub(HIATUS_BIBLIQUES) { |m| m.sub(/[oO]/) { |o| o == 'o' ? 'ô' : 'Ô' } }
           .gsub(AARON, '\1\2')
-          .gsub(S_H_LU_Z) { [$1, $2&.chop, $3].compact.join + ($~[0].end_with?('H') ? 'Z' : 'z') }
+          .gsub(S_H_LU_Z) { S_H_EN_Z.call(Regexp.last_match) }
           .gsub(/(?<=[oO][uU])ï/, 'hi').gsub(/(?<=[oO][uU])Ï/, 'HI')
           .gsub(/(?<=[aAoO])ï(?=(?:es?|les?)?\b)/, 'hi').gsub(/(?<=[aAoO])Ï(?=(?:ES?|LES?)?\b)/, 'HI')
           .gsub(/(?<=[sxzSXZ]-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'zi' : 'ZI' }

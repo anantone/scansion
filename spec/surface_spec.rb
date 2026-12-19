@@ -20,7 +20,8 @@ surface = {
     internes: %i[calculer_scansion changements_de_langue compter_syllabes consonne_attendue cr_e_prononce?
                  e_final_avant_voyelle? e_final_elidable? elide_devant? entree_espeak espeak_brut
                  finale_e_muet? finale_ent? finale_muette_depuis? glide_y? h_aspiré? initiale_vocalique?
-                 lettre_voyelle? lettres_ordinaires marquer_syllabes marques_lecture marques_pause masque
+                 lettre_voyelle? lettres_ordinaires marquer_syllabes marques_lecture marques_pause
+                 marques_trait_union masque
                  mots_et_positions nettoyer_ipa phonemizer_gem pluriel_e_muet? pluriel_es_contemporain?
                  re_e_garde_devant? re_prononce? reecrire_th relectures resultat_impose schwa_stable?
                  segments titre_romain? transposer_etendues u_dierese_ciblee? y_scindable?]
@@ -33,7 +34,7 @@ surface = {
   Scansion::Rythme => {
     api: %i[score signature_mesures echos_diction],
     labo: %i[signature],
-    internes: %i[attraction_accent score_de]
+    internes: %i[attraction_accent indices_apres_marqueur score_de]
   },
   Scansion::Classique => {
     labo: %i[cle_rime],

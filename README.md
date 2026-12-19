@@ -63,6 +63,8 @@ Les deux options ne servent que dans les cas limites ; par défaut, `:auto` suff
 
 Les arguments peuvent être des chemins de fichiers, `-` (stdin), ou du texte de vers en ligne.
 
+Le CLI lit les vers comme l'atelier : `Scansion::Accents.analyser_lignes` (voir plus bas) avec `nombres: :tous`, donc mêmes syllabes, tirages vers le mètre 3.1 et 3.2 compris, et tous les nombres en chiffres lus (« en 1852 ») ; les lignes vides ne comptent pas. `Scansion.traiter_lignes`, lui, s'arrête avant le tirage 3.2 (couche des accents).
+
 
 Utilisation comme bibliothèque
 ----------------------------------------------------------------
@@ -72,7 +74,7 @@ Utilisation comme bibliothèque
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "4.9.0"
+Scansion::VERSION                      # => "4.12.0"
 res = Scansion.traiter_ligne("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllabes                          # => 6

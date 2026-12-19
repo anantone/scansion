@@ -179,8 +179,10 @@ module Scansion
     def metre_du_contexte(counts, idx, window: 5, threshold: 0.7)
       lo = [idx - window, 0].max
       hi = [idx + window, counts.size - 1].min
-      neigh = counts[lo..hi].compact
-      neigh.delete_at(idx - lo) if idx >= lo && idx <= hi
+      # le vers lui-même ôté par sa position, avant de laisser les lignes
+      # vides (nil) : ôté après compact, c'était un voisin qui partait dès
+      # qu'une ligne vide précédait le vers dans la fenêtre
+      neigh = (lo..hi).filter_map { |j| counts[j] unless j == idx }
       return nil if neigh.empty?
 
       meters = neigh.select { |c| Scansion::METRES.include?(c) }

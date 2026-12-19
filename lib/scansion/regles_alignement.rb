@@ -228,11 +228,14 @@ module Scansion
 
     # « ou » devant un e muet (jouent, louerait, échouera) qu'espeak-ng rend
     # par un glide « w » sans voyelle après lui (ils jouent -> ilʒw, louerait
-    # -> lwʁɛ) : le « ou » est la voyelle u (ʒu, lu-ʁɛ).
+    # -> lwʁɛ), ou suivi de la voyelle du mot suivant (ils jouent avec ->
+    # ʒwavɛk) : le « ou » est la voyelle u (ʒu, lu-ʁɛ, ʒu-a-vɛk).
     def voyelle_ou_sans_noyau(ch, head)
       suivant = segs[curseur + 1].to_s
       return unless ch == 'o' && mot[i + 1] == 'u' && head == 'w' && mot[i + 2] == 'e' &&
-                    (suivant == SCHWA || !suivant[0].to_s.match?(PHONEME_VOYELLE))
+                    (suivant == SCHWA || !suivant[0].to_s.match?(PHONEME_VOYELLE) ||
+                     # la voyelle qui suit est celle du mot suivant (ils jouent avec -> ʒwavɛk)
+                     (suivant_vocalique && mot[(i + 2)..].match?(/\Ae(?:s|nt)?\z/)))
 
       sortie << ['u', false]
       self.curseur += 1

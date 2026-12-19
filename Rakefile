@@ -2,6 +2,7 @@
 
 # Rakefile du gem scansion : tâches de test (rspec) et de documentation (rdoc).
 
+require 'bundler/gem_tasks'
 require 'rspec/core/rake_task'
 RSpec::Core::RakeTask.new(:spec)
 

@@ -154,7 +154,8 @@ module Scansion
     # vingt et un -> vingt et unième, cinq -> cinquième, neuf -> neuvième,
     # quatre -> quatrième, cents -> centième, mille -> millième
     def ordinal(nombre)
-      "#{cardinal(nombre).sub(/cinq\z/, 'cinqu').sub(/neuf\z/, 'neuv').sub(/[es]\z/, '')}ième"
+      radical = cardinal(nombre).sub(/cinq\z/, 'cinqu').sub(/neuf\z/, 'neuv').sub(/e\z/, '')
+      "#{radical.sub(/(?<=cent|vingt)s\z/, '')}ième" # trois garde son s : troisième
     end
 
     # @private

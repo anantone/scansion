@@ -44,7 +44,7 @@ module Scansion
     # même sous la pression du tirage vers le mètre. N figurent ici que les
     # marqueurs attestés dans les samples : « c'est » (45 occ.), « ya »
     # (2015-6-6-philosophie.txt), « t'es » (id.).
-    MARQUEURS_ORALITE = /(?:c['’]est|ya|t['’]es)\s+/i
+    MARQUEURS_ORALITE = /(?<![[:alpha:]])(?:c['’]est|ya|t['’]es)\s+/i
 
     # Signature d'un vers = tailles des groupes rythmiques en syllabes
     # (ex. [6, 3, 3]).
@@ -157,8 +157,8 @@ module Scansion
         ["#{'+diérèse' if dier}#{'+e' if ce}",
          Scansion.scander_ligne(line, dierese: dier, compter_e_muet: ce, cache: cache)]
       end
-      out + candidats_e_muet(line).map do |w|
-        ["+e:#{w}", Scansion.scander_ligne(line, dierese: false, mute_e_words: [w], cache: cache)]
+      out + candidats_e_muet(line).map do |k, w|
+        ["+e:#{w}", Scansion.scander_ligne(line, dierese: false, indices_e_elagage: [k], cache: cache)]
       end
     end
 
@@ -170,16 +170,38 @@ module Scansion
       score(signature(Scansion::Accents.analyser_resultat(res, line, contemporain: contemporain)))
     end
 
-    # Mots candidats à un « +e » ciblé : terminaison en -e/-es/-x avec un
-    # schwa non fixe (pas les monosyllabes grammaticaux le/de/me…) — et pas
-    # de « +e » après un marqueur d'oralité (« c'est une » -> sɛt-yn).
+    # Indices des mots qui suivent un marqueur d'oralité (« c'est une » ->
+    # sɛ-tyn) : leur e reste muet, même sous le tirage (ECaduc, 3.2). Le même
+    # mot ailleurs dans le vers garde sa règle. +mots+ : Scansion.mots_de(norm).
+    # @private
+    def indices_apres_marqueur(norm, mots)
+      return [] unless norm.match?(MARQUEURS_ORALITE) # le cas courant : pas de regex par mot
+
+      debuts = []
+      norm.downcase.gsub(/['’-]/, ' ').scan(/[a-zà-ÿœ]+/u) { debuts << Regexp.last_match.begin(0) }
+      return [] unless debuts.size == mots.size
+
+      fins = []
+      norm.scan(MARQUEURS_ORALITE) { fins << Regexp.last_match.end(0) }
+      fins.filter_map { |f| debuts.index(f) }
+    end
+
+    # Candidats à un « +e » ciblé, [indice, mot] : terminaison en -e/-es/-x
+    # avec un schwa non fixe (pas les monosyllabes grammaticaux le/de/me…),
+    # ni en fin de vers, ni devant une pause, ni après un marqueur
+    # d'oralité (« c'est une » -> sɛt-yn). Par occurrence : chaque variante
+    # ne compte que le e de ce mot-là.
     def candidats_e_muet(line)
       norm = Scansion.normaliser_entree(line)
-      marqueur = norm.match?(MARQUEURS_ORALITE)
-      Scansion.mots_de(norm).select do |w|
-        next false unless w.match?(/e[sx]?\z/i) && !Scansion::SCHWA_STABLE.include?(w)
+      mots = Scansion.mots_de(norm)
+      paused = Scansion.marques_pause(norm, mots)
+      apres = indices_apres_marqueur(norm, mots)
+      mots.each_index.filter_map do |k|
+        w = mots[k]
+        next unless w.match?(/e[sx]?\z/i) && !Scansion::SCHWA_STABLE.include?(w)
+        next if k == mots.size - 1 || paused[k] || apres.include?(k)
 
-        !(marqueur && norm.match?(/#{MARQUEURS_ORALITE.source}#{Regexp.escape(w.downcase)}\b/i))
+        [k, w]
       end
     end
 

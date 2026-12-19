@@ -59,17 +59,19 @@ module Scansion
       words = Scansion.mots_de(norm)
       base, mots_dierese = dierese_u(line, plain, words, cache, parle)
       paused = Scansion.marques_pause(norm, words)
-      chosen = words.each_index.select { |k| compte?(line, words, k, paused, base, [mots_dierese, cache, parle]) }
-                    .map { |k| words[k] }.uniq - apres_marqueur(norm, words)
+      ctx = [mots_dierese, cache, parle, Scansion.marques_trait_union(norm, words)]
+      # par occurrence : un même mot ailleurs dans le vers garde sa propre règle
+      chosen = words.each_index.select { |k| compte?(line, words, k, paused, base, ctx) } -
+               Rythme.indices_apres_marqueur(norm, words)
       return base if chosen.empty?
 
-      r = Scansion.scander_ligne(line, mots_e: chosen, mots_dierese: mots_dierese, dierese_u_seule: true,
+      r = Scansion.scander_ligne(line, indices_e: chosen, mots_dierese: mots_dierese, dierese_u_seule: true,
                                        cache: cache, parle: parle)
       r.aligne ? r : base
     end
 
     # La règle se sert du rythme (Rythme.score_de, qui passe par
-    # Scansion::Accents), de Rythme::MARQUEURS_ORALITE et de Scansion.phones_de
+    # Scansion::Accents), des marqueurs d'oralité (Rythme) et de Scansion.phones_de
     # (sons.rb) : `require "scansion"` charge tout cela, le cœur seul
     # (`require "scansion/syllabification"`) non. On charge donc la couche
     # accents au premier vers contemporain ; elle a besoin de phonemizer_ffi,
@@ -83,14 +85,6 @@ module Scansion
                        "donc de phonemizer_ffi et de libespeak-ng (#{e.message})"
     end
 
-    # Mots qui suivent un marqueur d'oralité (« c'est une » -> sɛ-tyn) : leur
-    # e reste muet (Rythme::MARQUEURS_ORALITE).
-    def apres_marqueur(norm, words)
-      return [] unless norm.match?(Rythme::MARQUEURS_ORALITE) # le cas courant : pas de regex par mot
-
-      words.select { |w| norm.match?(/#{Rythme::MARQUEURS_ORALITE.source}#{Regexp.escape(w)}\b/i) }
-    end
-
     # Diérèse des « u » et « ou » + voyelle (U_DIERESE, OU_DIERESE) :
     # [lecture, mots] ou [plain, nil].
     def dierese_u(line, plain, words, cache, parle = false)
@@ -102,18 +96,20 @@ module Scansion
     end
 
     # Le e final du k-ième mot est-il compté ? +ctx+ = [mots_dierese, cache,
-    # parle] ; en registre parlé, seulement devant 3 consonnes (une attaque
-    # consonne + liquide comptant pour une) ou une géminée — ni devant 2
-    # consonnes, ni avec liaison devant une voyelle.
+    # parle, mots attachés par un trait d'union (marques_trait_union)] ; en
+    # registre parlé, seulement devant 3 consonnes (une attaque consonne +
+    # liquide comptant pour une) ou une géminée — ni devant 2 consonnes, ni
+    # avec liaison devant une voyelle.
     def compte?(line, words, idx, paused, base, ctx)
-      mots_dierese, cache, parle = ctx
+      mots_dierese, cache, parle, lies = ctx
       w = words[idx]
       nxt = words[idx + 1]
-      # devant le t euphonique (aime-t-il -> ɛm-til), le -te est traité en 1.10
-      return false if nxt.nil? || nxt == 't' || paused[idx] || !w.match?(/e[sx]?\z/) ||
+      # devant le t euphonique (aime-t-il -> ɛm-til), le -te est traité en
+      # 1.10 ; « t' » élidé (tu t'agites) n'en est pas un
+      return false if nxt.nil? || (nxt == 't' && lies[idx + 1]) || paused[idx] || !w.match?(/e[sx]?\z/) ||
                       Scansion::SCHWA_STABLE.include?(w) || E_TOUJOURS_MUET.include?(w.downcase)
 
-      avec = Scansion.scander_ligne(line, mots_e: [w], mots_dierese: mots_dierese, dierese_u_seule: true,
+      avec = Scansion.scander_ligne(line, indices_e: [idx], mots_dierese: mots_dierese, dierese_u_seule: true,
                                           cache: cache, parle: parle)
       return false unless avec.aligne && avec.syllabes > base.syllabes
       return !parle if Scansion.liaison_initiale?(nxt)
@@ -144,7 +140,7 @@ module Scansion
     def consonnes_initiales(syl) = phones_de(syl).take_while { |p| !p.match?(PHONEME_VOYELLE) }
 
     # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
-    private_class_method :charger_accents, :apres_marqueur, :dierese_u, :compte?, :devant_consonne?, :phones_de,
+    private_class_method :charger_accents, :dierese_u, :compte?, :devant_consonne?, :phones_de,
                          :consonnes_finales, :consonnes_initiales
   end
 end
