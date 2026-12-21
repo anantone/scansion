@@ -155,6 +155,20 @@ module Scansion
     # allons-y.) : seul, espeak-ng lit la lettre (« i grec ») ; réécrit « -i »,
     # « -zi » après s, x, z (liaison : songez-y -> sɔ̃-ʒe-zi ; phonemizer_ffi
     # lit chaque morceau entre tirets à part, sans liaison).
+    # - trait d'union devant une voyelle ou un h (peut-être, c'est-à-dire,
+    #   bien-aimé, États-Unis, fais-en) : phonemizer_ffi lisant chaque morceau
+    #   à part, la liaison manquait (pø-ɛtʁ). Le trait d'union devient une
+    #   espace : le composé se lit comme ses mots séparés (pø-tɛtʁ), liaison
+    #   comprise, et sans elle là où espeak-ng n'en fait pas entre deux mots
+    #   (là-haut, pot-au-feu). Pas après un nom en -s, -x ou -z (arcs-en-ciel,
+    #   porcs-épics, Jules-Antoine) : la liaison ne passe qu'après un mot
+    #   liant (quelques-uns, beaux-arts), voir sans_liaison_en_compose?.
+    # - « de son » devant une voyelle ou un h (de son âme, de son ivresse) :
+    #   après « de », espeak-ng lit « son » comme le nom, sans liaison
+    #   (də-sɔ̃-am) ; une virgule après « de », pour lui seul, les fait lire à
+    #   part (sɔ̃-nam, comme « à son âme »). Les pauses du vers se lisent sur
+    #   le vers, pas sur ce texte. Limite : le nom lui-même (« un bruit de
+    #   son aigu »), rare. Règle lexicale d'exception (2.1 e).
     ANGLAIS = { 'peter' => 'Pitère', 'linkedin' => 'Linnkedine' }.freeze
     ANGLAIS_LEXICAL = /\b(?:#{ANGLAIS.keys.join('|')})\b/i
     # Noms bibliques en hiatus o-a / o-o (Joad, Moab, Booz : deux syllabes) :
@@ -173,6 +187,25 @@ module Scansion
     # (règle 2.3 a). Lexical : ailleurs « sh » est ʃ (shako, Ashod), et
     # déshonneur, déshabiller, bonshommes sont déjà lus z (2.1 e).
     S_H_LU_Z = /\b(?:(genti)ls|(males)|(tran)s)h(?=ommes?\b|erbes?\b|um)/i
+    # Trait d'union entre une lettre et une voyelle ou un h : lu comme une
+    # espace (voir entree_espeak), après les réécritures du t euphonique et
+    # du pronom -y, qui gardent le leur devant une consonne.
+    TRAIT_UNION_AVANT_VOYELLE = /(?<=[[:alpha:]])-(?=[aeiouyhàâäéèêëîïôöùûüœ])/i
+    # Même mot de part et d'autre de « à » ou « en » (vis-à-vis, pas-à-pas,
+    # deux-à-deux) : les deux traits d'union sont lus comme des espaces, la
+    # locution entière allant à espeak-ng (vi-za-vi, pa-za-pa ; voir
+    # mot_repete_lu).
+    MOT_REPETE_EN_COMPOSE = /\b([[:alpha:]]+)-(à|en)-(\1)\b/i
+    # Mots liants en composé absents des listes de la couche accents
+    # (adverbes, pronoms, « bas », « tiers ») : voir mot_liant?. « mieux-être »,
+    # « pis-aller » se lient.
+    MOTS_LIANTS_EN_PLUS = %w[très plus moins mieux pis pas nous vous ils elles bas basse basses tiers].freeze
+    # « de » devant « son » + voyelle ou h (voir entree_espeak).
+    DE_SON_AVANT_VOYELLE = /\b(de)(?=\s+son\s+[aeiouyhàâäéèêëîïôöùûüœ])/i
+    # « amer(s) » : espeak-ng le lit sans r, comme un infinitif (ame). Il
+    # s'écrit « amère(s) » pour lui seul (a-mɛʁ ; pluriel lié comme tout
+    # pluriel : amers et -> a-mɛʁ-ze). Règle lexicale d'exception (2.1 e).
+    AMER = /\bamers?\b/i
     # Réécriture d'une correspondance de S_H_LU_Z : genti|males|tran + z
     # (Z en capitales).
     S_H_EN_Z = ->(m) { [m[1], m[2]&.chop, m[3]].compact.join + (m[0].end_with?('H') ? 'Z' : 'z') }
@@ -191,6 +224,63 @@ module Scansion
           .gsub(/(?<=[aAoO])ï(?=(?:es?|les?)?\b)/, 'hi').gsub(/(?<=[aAoO])Ï(?=(?:ES?|LES?)?\b)/, 'HI')
           .gsub(/(?<=[sxzSXZ]-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'zi' : 'ZI' }
           .gsub(/(?<=-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'i' : 'I' }
+          .gsub(AMER) { |mot| mot.sub(/er/i) { |er| er == 'ER' ? 'ÈRE' : 'ère' } }
+          .gsub(MOT_REPETE_EN_COMPOSE) { mot_repete_lu(Regexp.last_match) }
+          .gsub(TRAIT_UNION_AVANT_VOYELLE) { sans_liaison_en_compose?(Regexp.last_match) ? '-' : ' ' }
+          .gsub(DE_SON_AVANT_VOYELLE, '\1,')
+    end
+
+    # Ce trait d'union (une correspondance de TRAIT_UNION_AVANT_VOYELLE)
+    # reste-t-il, pour qu'aucune liaison ne le franchisse ? Oui après un
+    # premier mot en -s, -x ou -z qui n'est pas un mot liant : c'est un nom,
+    # dont la consonne finale ne se lie pas en composé (porcs-épics ->
+    # pɔʁk-e-pik, guets-apens, arcs-en-ciel, nez-à-nez, Jules-Antoine). La
+    # liaison passe :
+    # - après un mot liant (mot_liant? : quelques-uns, beaux-arts,
+    #   sous-entendu, très-humble, trois-étoiles, bas-empire) ;
+    # - devant « en » final, après un verbe (fais-en, parlons-en) ;
+    # - entre deux mots à majuscule dont le second est au pluriel
+    #   (États-Unis, Champs-Élysées, Pyrénées-Atlantiques) ;
+    # - après un nom pluriel en -es suivi directement d'un autre mot, hors
+    #   noms propres : un couple libre de deux noms, lu comme deux mots
+    #   (poètes-éditeurs -> pɔ-ɛ-tə-ze-di-tœʁ, hommes-oiseaux). Les composés
+    #   figés finissent par une consonne + s (porcs, guets, arcs) ou passent
+    #   par à, au, aux, en (bêtes-à-corne), et ne se lient pas.
+    # @private
+    def sans_liaison_en_compose?(trait)
+      gauche = trait.pre_match[/[[:alpha:]]+\z/].to_s
+      return false if !gauche.match?(/[sxz]\z/i) || mot_liant?(gauche)
+
+      suite = trait.post_match
+      return false if suite.match?(/\Aen(?![[:alpha:]-])/i)
+
+      droite = suite[/\A[[:alpha:]]+/].to_s
+      if gauche.match?(/\A\p{Lu}/) && droite.match?(/\A\p{Lu}/)
+        !droite.match?(/[sx]\z/i)
+      else
+        !gauche.match?(/es\z/i) || suite.match?(/\A(?:à|aux?|en)-/i)
+      end
+    end
+
+    # Le même mot de part et d'autre de « à » ou « en » (une correspondance de
+    # MOT_REPETE_EN_COMPOSE) : lu d'un tenant, sauf un nom en -s, -x ou -z,
+    # dont la consonne ne se lie pas (nez-à-nez, dos-à-dos, corps-à-corps).
+    # @private
+    def mot_repete_lu(repete)
+      mot = repete[1]
+      return repete[0] if mot.match?(/[sxz]\z/i) && !mot_liant?(mot) && !mot.casecmp?('vis')
+
+      "#{mot} #{repete[2]} #{repete[3]}"
+    end
+
+    # Mot après lequel la liaison se fait en composé : déterminant,
+    # préposition, nombre, adjectif qui se place avant le nom (listes de
+    # mots_outils.rb), ou l'un de MOTS_LIANTS_EN_PLUS.
+    # @private
+    def mot_liant?(mot)
+      mot = mot.downcase
+      DETERMINANTS.key?(mot) || PREPOSITIONS.key?(mot) || ADJECTIFS_ANTEPOSES.include?(mot) ||
+        MOTS_LIANTS_EN_PLUS.include?(mot)
     end
 
     # Nombre de bascules d'espeak-ng vers une autre langue que le français
@@ -230,5 +320,5 @@ module Scansion
   end
 
   # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
-  private_class_method :mots_composes
+  private_class_method :mots_composes, :sans_liaison_en_compose?, :mot_repete_lu, :mot_liant?
 end

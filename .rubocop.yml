@@ -37,6 +37,6 @@ Metrics/PerceivedComplexity:
 Metrics/ParameterLists:
   Max: 12
 Metrics/ClassLength:
-  Max: 600
+  Max: 700 # Accents (règles de frontière : verbe transitif, sujet clitique, objet du verbe, adjectif antéposé, participe, groupes de sens contemporains, 2026-12-19/20)
 Metrics/ModuleLength:
-  Max: 1095 # dont la liste des méthodes privées (private_class_method)
+  Max: 1111 # dont la liste des méthodes privées (private_class_method)

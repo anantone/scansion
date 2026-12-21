@@ -716,12 +716,43 @@ RSpec.describe Scansion::Accents, 'frontière sujet | verbe (règle 3.3 f, class
     expect(notation('Tandis que les repus commençaient de se tordre', 'tɑ̃dikəleʁəpykɔmɑ̃sɛdəsətɔʁdʁ'))
       .to eq('tɑ̃-di-kə-le-ʁə-ˈpy |-kɔ-mɑ̃-ˈsɛ |-də-sə-ˈtɔʁdʁ')
     expect(notation('Le vent du large emplira les voiles blanches', 'ləvɑ̃dylaʁʒɑ̃pliʁalevwalblɑ̃ʃ'))
-      .to eq('lə-ˈvɑ̃ |-dy-ˈlaʁʒ |-ɑ̃-pli-ˈʁa |-le-ˌvwa-lə-ˈblɑ̃ʃ')
+      .to eq('lə-ˈvɑ̃ |-dy-ˈlaʁʒ |-ɑ̃-pli-ʁa-le-ˌvwa-lə-ˈblɑ̃ʃ')
   end
 
   it 'ne coupe pas avant un nom en -ait (« portrait parfait ») ni un nom en -ia' do
     expect(notation('Un portrait parfait de ma mère', 'œ̃pɔʁtʁɛpaʁfɛdəmamɛʁ')).to eq('œ̃-pɔʁ-tʁɛ-paʁ-ˈfɛ |-də-ma-ˈmɛʁ')
     expect(notation('Comme un camélia rose', 'kɔmœ̃kameljaʁɔz')).to eq('kɔm-œ̃-ka-me-lja-ˈʁɔz')
+  end
+
+  it 'garde le verbe avec son complément ou son sujet inversé (« Mirabeau | coule la Seine »)' do
+    expect(notation('Sous le pont Mirabeau coule la Seine', 'suləpɔ̃miʁabokuləlasɛn'))
+      .to eq('su-lə-pɔ̃-mi-ʁa-ˈbo |-ˌku-lə-la-ˈsɛn')
+  end
+
+  it 'laisse la coupe du déterminant quand le verbe n’a pas ouvert de groupe (« font hâter | le pas »)' do
+    expect(notation('Les Amours font hâter le pas', 'lezamuʁfɔ̃ateləpa')).to eq('le-za-ˌmuʁ-fɔ̃-a-ˈte |-lə-ˈpa')
+  end
+
+  it 'laisse la coupe quand le verbe finit sur la césure (« empourprait | mes vêtements »)' do
+    expect(notation('Le couchant empourprait mes vêtements de deuil', 'ləkuʃɑ̃ɑ̃puʁpʁɛmevɛtəmɑ̃dədœj'))
+      .to eq('lə-ku-ˈʃɑ̃ |-ɑ̃-puʁ-ˈpʁɛ |-me-vɛ-tə-ˈmɑ̃ |-də-ˈdœj')
+  end
+
+  it 'coupe avant un verbe pris entre un groupe nominal et un déterminant (présent en -e, -d)' do
+    expect(notation('Vienne la nuit sonne l’heure', 'vjɛnlanyisɔnlœʁ')).to eq('vi-ˈjɛ-nə |-la-ˈnyi |-ˌsɔ-nə-ˈlœʁ')
+    expect(notation('Le silence étend son velours', 'ləsilɑ̃setɑ̃sɔ̃vəluʁ')).to eq('lə-si-ˈlɑ̃s |-ˌe-tɑ̃-sɔ̃-və-ˈluʁ')
+  end
+
+  it 'ne prend pas pour un verbe un mot qui n’en a pas la fin (« le sang glorieux les arrose »)' do
+    expect(notation('Le sang glorieux les arrose', 'ləsɑ̃gloʁjølezaʁɔz')).to eq('lə-ˌsɑ̃-glo-ˌʁi-ˈjø |-le-za-ˈʁɔz')
+  end
+
+  it 'coupe avant un pronom toujours sujet après un mot plein, pas après un mot fonctionnel' do
+    expect(notation('Les jours s’en vont je demeure', 'leʒuʁsɑ̃vɔ̃ʒədəmœʁ')).to eq('le-ˈʒuʁ |-sɑ̃-ˈvɔ̃ |-ʒə-də-ˈmœʁ')
+    expect(notation('Je sais qui je suis et je reste', 'ʒəsɛkiʒəsyizeʒəʁɛst'))
+      .to eq('ʒə-ˈsɛ |-ki-ʒə-ˈsyi |-ze-ʒə-ˈʁɛst')
+    expect(notation('Demain je pars pour la ville', 'dəmɛ̃ʒəpaʁpuʁlavil', mode: :contemporain))
+      .to eq('də-ˈmɛ̃ |-ʒə-ˈpaʁ |-puʁ-la-ˈvil')
   end
 
   it 'fait passer les clitiques préverbaux avec le verbe' do
@@ -735,7 +766,7 @@ RSpec.describe Scansion::Accents, 'frontière sujet | verbe (règle 3.3 f, class
     expect(notation('Que l’ennui vient d’entrer et que le plaisir sort,', 'kəlɑ̃nyivjɛ̃dɑ̃tʁeekələplɛziʁsɔʁ'))
       .to eq('kə-lɑ̃-ˈnyi |-ˌvjɛ̃-dɑ̃-ˈtʁeʁ |-e-kə-lə-plɛ-ˌziʁ-ˈsɔʁ')
     expect(notation('Sachant plus que la leçon donnée,', 'saʃɑ̃plykəlaləsɔ̃dɔne'))
-      .to eq('sa-ˌʃɑ̃-ˈply |-kə-la-lə-ˈsɔ̃ |-dɔ-ˈne')
+      .to eq('sa-ˌʃɑ̃-ˈply |-kə-la-lə-ˌsɔ̃-dɔ-ˈne')
   end
 
   it 'lit « or » après un déterminant comme un nom, pas comme la conjonction' do
@@ -768,7 +799,7 @@ RSpec.describe Scansion::Accents, 'participe après un nom : terminaisons de nom
     expect(notation('La fleur antique dort sous le ciel bleu des soirs', 'laflœʁɑ̃tikdɔʁsuləsjɛlblødeswaʁ'))
       .to eq('la-ˌflœʁ-ɑ̃-ˌti-kə-ˈdɔʁ |-su-lə-ˌsjɛl-ˈblø |-de-ˈswaʁ')
     expect(notation('Le vieux roi pleurait sous la voûte ébranlée', 'ləvjøʁwapløʁɛsulavutebʁɑ̃le'))
-      .to eq('lə-vi-ˌjø-ˈʁwa |-plø-ˈʁɛ |-su-la-ˈvut |-e-bʁɑ̃-ˈle')
+      .to eq('lə-vi-ˌjø-ˈʁwa |-plø-ˈʁɛ |-su-la-ˌvut-e-bʁɑ̃-ˈle')
   end
 
   it 'coupe avant un article élidé, que le participe ne couvre plus (« lion | l’effroi »)' do
@@ -779,5 +810,36 @@ RSpec.describe Scansion::Accents, 'participe après un nom : terminaisons de nom
   it 'coupe toujours avant un vrai participe (« la date | choisie »)' do
     expect(notation('La date choisie au fond de ta pensée', 'ladatʃwaziofɔ̃dətapɑ̃se'))
       .to eq('la-ˈda-tə |-ʃwa-ˈzi |-o-ˈfɔ̃ |-də-ta-pɑ̃-ˈse')
+  end
+
+  it 'ne coupe pas avant un participe ou un adjectif sans complément (« sera l’ombre infinie », « vent glacé »)' do
+    expect(notation('Cet azur qui ce soir sera l’ombre infinie', 'sɛtazyʁkisəswaʁsəʁalɔ̃bʁɛ̃fini'))
+      .to eq('sɛ-ta-ˈzyʁ |-ki-sə-ˈswaʁ |-sə-ʁa-ˌlɔ̃bʁ-ɛ̃-fi-ˈni')
+    expect(notation('Pendant qu’un vent glacé pleurait dans le grand orme', 'pɑ̃dɑ̃kœ̃vɑ̃glasepløʁɛdɑ̃ləgʁɑ̃tɔʁm'))
+      .to eq('pɑ̃-dɑ̃-kœ̃-ˌvɑ̃-gla-ˈse |-plø-ˈʁɛ |-dɑ̃-lə-ˌgʁɑ̃-ˈtɔʁm')
+  end
+
+  it 'coupe sans complément quand le nom finit sur la césure de l’alexandrin (« un chef | hardi »)' do
+    expect(notation('En attendant qu’un chef hardi les commandât', 'ɑ̃natɑ̃dɑ̃kœ̃ʃɛfaʁdilekɔmɑ̃da'))
+      .to eq('ɑ̃-na-tɑ̃-ˈdɑ̃ |-kœ̃-ˈʃɛf |-aʁ-ˈdi |-le-kɔ-mɑ̃-ˈda')
+  end
+
+  it 'coupe sans complément avant un verbe à pronom élidé ou une comparaison (« t’oublie », « aussi bien que »)' do
+    expect(notation('Et Colette t’oublie', 'ekolɛttubli')).to eq('e-ko-ˈlɛ-tə |-tu-ˈbli')
+    expect(notation('Les deux jarrets tendus aussi bien que les bras', 'ledøʒaʁɛtɑ̃dyosibjɛ̃kəlebʁa'))
+      .to eq('le-dø-ʒa-ˌʁɛ-tɑ̃-ˈdy |-o-ˌsi-ˌbjɛ̃-kə-le-ˈbʁa')
+  end
+
+  it 'garde l’adjectif antéposé avec son nom (« d’un seul mot | l’abîme », « du bel esprit »)' do
+    expect(notation('Et tarir d’un seul mot l’abîme intarissable', 'etaʁiʁdœ̃sœlmolabimɛ̃taʁisabl'))
+      .to eq('e-ta-ˈʁiʁ |-dœ̃-ˌsœl-ˈmo |-la-ˌbim-ɛ̃-ta-ʁi-ˈsabl')
+    expect(notation('Courez du bel esprit la carrière épineuse', 'kuʁedybɛlɛspʁilakaʁjɛʁepinøz'))
+      .to eq('ku-ˈʁe |-dy-ˌbɛl-ɛ-ˈspʁi |-la-ka-ˌʁjɛʁ-e-pi-ˈnøz')
+  end
+
+  it 'pas en contemporain, où le lecteur coupe (« un petit | plaisir »)' do
+    allow(Scansion).to receive(:espeak) { 'œ̃pətiplɛziʁtudəmɛm' }
+    expect(described_class.analyser_ligne('un petit plaisir tout de même', mode: :contemporain).notation)
+      .to eq('œ̃-pə-ˈti |-ˌplɛ-ˈziʁ |-tu-də-ˈmɛm')
   end
 end

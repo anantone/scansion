@@ -59,6 +59,14 @@ module Scansion
     POIDS_EMPHASE = 3.0          # négation, mot d'insistance
     POIDS_DICTION_FONCTIONNEL = 2.0 # mot fonctionnel entier (« sans », « dans », « nous »)
     POIDS_DICTION_FINALE = 1.0 # dernière syllabe accentuable d'un mot plein de deux syllabes ou plus
+    # Début de vers (2026-12-21, lots lus avec les ˌ) : aucun accent avant la
+    # 1re syllabe, qui n'est donc pas écartée comme celle qui suit un accent ;
+    # le lecteur met pourtant son ˌ sur la 2e bien plus souvent (« kaʁ-ˌla-pɛʁ-ˈsɔn »,
+    # « lɔʁ-ˌskə-ʒə-ˈfy »), sur la 1re surtout pour un monosyllabe ou un mot
+    # d'insistance (« ˌtut-le-ˈplɑ̃t », « ˌnɔ̃-paʁ… »). La 1re perd donc
+    # DECOTE_PREMIERE, la 2e est candidate d'office avec POIDS_DEUXIEME.
+    DECOTE_PREMIERE = 2.0
+    POIDS_DEUXIEME = 1.0
     # mots d'insistance (en plus des négations)
     EMPHASE = (ADVERBES_ATTACHES - %w[non ô bien] +
                %w[tant tellement toujours tout toute tous toutes jamais rien]).freeze
@@ -83,7 +91,7 @@ module Scansion
       # @param groups [Array<Groupe>] groupes, accents placés
       # @return [Array<Integer>]
       def accents_diction(tokens, syls, groups)
-        poids = poids_diction(tokens, syls)
+        poids = debut_de_vers(poids_diction(tokens, syls))
         fixes = groups.filter_map(&:accent).uniq
         choisis = []
         groups.each do |g|
@@ -100,6 +108,16 @@ module Scansion
           end
         end
         choisis.sort
+      end
+
+      # Poids du début de vers (voir DECOTE_PREMIERE) : seul le premier groupe
+      # s'en sert (ailleurs, la 2e syllabe suit l'accent d'un groupe d'une
+      # syllabe et reste écartée).
+      def debut_de_vers(poids)
+        poids = poids.dup
+        poids[0] -= DECOTE_PREMIERE if poids[0]
+        poids[1] = [poids[1] || -Float::INFINITY, POIDS_DEUXIEME].max if poids.size > 1
+        poids
       end
 
       # Une candidate pour la première suite assez longue sans accent qui

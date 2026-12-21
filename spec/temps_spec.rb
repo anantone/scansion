@@ -55,9 +55,9 @@ RSpec.describe Scansion::Accents, 'temps et mesures' do
       described_class.analyser_ligne(texte, mode: :classique)
     end
 
-    it 'ouvre la mesure suivante (coupe enjambante) : ˈtɔ / nə-ˈbɛʁ / sə-mɔ̃-ˈkœʁ' do
-      a = classique('Comme le vent d’automne bercent mon cœur', 'kɔmləvɑ̃dotɔnbɛʁsmɔ̃kœʁ')
-      expect(a.notation).to eq('kɔ-mə-lə-ˈvɑ̃ |-do-ˈtɔ-nə |-ˈbɛʁ-sə |-mɔ̃-ˈkœʁ')
+    it 'ouvre la mesure suivante (coupe enjambante) : ˈtɔ / nə-ˈplœ / ʁə-syʁ-ˈnu' do
+      a = classique('Comme le vent d’automne pleurent sur nous', 'kɔmləvɑ̃dotɔnplœʁsyʁnu')
+      expect(a.notation).to eq('kɔ-mə-lə-ˈvɑ̃ |-do-ˈtɔ-nə |-ˈplœ-ʁə |-syʁ-ˈnu')
       expect(a.mesures).to eq([[0, 3], [4, 5], [6, 7], [8, 10]])
       expect(Scansion::Rythme.signature(a)).to eq([4, 3, 2, 2])
       expect(Scansion::Rythme.signature_mesures(a)).to eq([4, 2, 2, 3])

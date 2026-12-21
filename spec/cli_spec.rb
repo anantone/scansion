@@ -79,13 +79,13 @@ RSpec.describe Scansion do
 
   describe '.lancer lit les nombres comme l’atelier (avec_nombres(:tous))' do
     it 'lit une année en chiffres, que la lecture prudente tait' do
-      vers = 'Né en 1852 au bord du fleuve'
+      vers = 'Né en 1852 au bord du fleuve' # cinquante-deux : sɛ̃-kɑ̃t-dø (NOMBRES_E)
       lu = 'Né en  mille huit cent cinquante-deux  au bord du fleuve' # normaliser_entree, :tous
       sorties = { lu => 'neɑ̃milyisɑ̃sɛ̃kɑ̃tdøzobɔʁdyfløv' }
       allow(described_class).to receive(:espeak) do |line|
         sorties.fetch(line) { raise KeyError, "espeak non stubbé : #{line.inspect}" }
       end
-      expect { described_class.lancer(['--contemporain', '-s', vers]) }.to output(" 14  #{vers}\n").to_stdout
+      expect { described_class.lancer(['--contemporain', '-s', vers]) }.to output(" 13  #{vers}\n").to_stdout
     end
   end
 end

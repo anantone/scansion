@@ -1220,7 +1220,9 @@ RSpec.describe Scansion do
 
   describe 'backend phonemizer_ffi' do
     # Les deux backends définissent le module Phonemizer : on les exécute
-    # chacun dans un sous-processus et on compare leurs sorties brutes.
+    # chacun dans un sous-processus et on compare leurs sorties brutes. Le
+    # sous-processus sort de l'environnement de Bundler : le gem phonemizer,
+    # installé à part, n'est pas dans le Gemfile.
     def backend_output(which)
       req = which == :ffi ? 'phonemizer_ffi' : 'phonemizer'
       prog = <<~RUBY
@@ -1231,7 +1233,8 @@ RSpec.describe Scansion do
           puts Phonemizer.phonemize(l, language: "fr").inspect
         end
       RUBY
-      out, _err, st = Open3.capture3('ruby', '-e', prog, stdin_data: BACKEND_LINES.join("\n"))
+      lancer = -> { Open3.capture3('ruby', '-e', prog, stdin_data: BACKEND_LINES.join("\n")) }
+      out, _err, st = defined?(Bundler) ? Bundler.with_unbundled_env(&lancer) : lancer.call
       st.success? ? out : nil
     end
 
@@ -1523,6 +1526,12 @@ RSpec.describe Scansion do
       expect(scan('mon père dormait dessous mes pieds', 'mɔ̃pɛʁdɔʁmɛdəsumepje').syllabes).to eq(8)
     end
 
+    it 'avec 2 consonnes : pas compté dans un nombre en -e (NOMBRES_E) ; compté devant 3' do
+      expect(scan('cinquante pour cent', 'sɛ̃kɑ̃tpuʁsɑ̃').phones).to eq('sɛ̃-kɑ̃t-puʁ-sɑ̃')
+      expect(scan('il a trente jours devant lui', 'ilatʁɑ̃tʒuʁdəvɑ̃lyi').phones).to eq('il-a-tʁɑ̃t-ʒuʁ-də-vɑ̃-lyi')
+      expect(scan('trente-trois ans', 'tʁɑ̃ttʁwazɑ̃').phones).to eq('tʁɑ̃-tə-tʁwa-zɑ̃')
+    end
+
     it 'compte le e du pluriel devant voyelle, avec la liaison ; jamais devant une pause' do
       expect(scan('on est tubes avant tout', 'ɔ̃nɛtybzavɑ̃tu').phones).to eq('ɔ̃-nɛ-ty-bə-za-vɑ̃-tu')
       expect(scan('noires, mornes et criantes', 'nwaʁmɔʁnzekʁiɑ̃t').phones).to eq('nwaʁ-mɔʁ-nə-ze-kʁi-ɑ̃t')
@@ -1657,6 +1666,75 @@ RSpec.describe Scansion do
     end
   end
 
+  describe 'liaison en t après un mot en -ant (règle 1.13)' do
+    def scan(line, raw, mode: :contemporain, registre: :soutenu)
+      allow(described_class).to receive(:espeak).and_return(raw)
+      described_class.traiter_ligne(line, mode: mode, registre: registre).phones
+    end
+
+    it 'lie le participe et l’adjectif devant une voyelle' do
+      expect(scan('ayant étudié', 'ɛjɑ̃etydje')).to eq('ɛ-jɑ̃-te-ty-dje')
+      expect(scan('éblouissant et frêle', 'ebluisɑ̃efʁɛl')).to eq('e-blu-i-sɑ̃-te-fʁɛl')
+      expect(scan('ayant aimé', 'ɛjɑ̃ɛme', mode: :classique)).to eq('ɛ-jɑ̃-tɛ-me')
+    end
+
+    it 'ne lie ni devant une pause, ni en registre parlé' do
+      expect(scan('marrant, avec', 'maʁɑ̃avɛk')).to eq('ma-ʁɑ̃-a-vɛk')
+      expect(scan('ayant étudié', 'ɛjɑ̃etydje', registre: :parle)).to eq('ɛ-jɑ̃-e-ty-dje')
+    end
+
+    it 'ne lie pas le nom, reconnu à son déterminant' do
+      expect(scan('un enfant à nourrir', 'œ̃nɑ̃fɑ̃anuʁiʁ')).to eq('œ̃-nɑ̃-fɑ̃-a-nu-ʁiʁ')
+      expect(scan('le perdant est là', 'ləpɛʁdɑ̃ɛla')).to eq('lə-pɛʁ-dɑ̃-ɛ-la')
+    end
+
+    it 'après « en », le ou l’ est un pronom : le participe se lie' do
+      expect(scan('en le voyant arriver', 'ɑ̃ləvwajɑ̃aʁive')).to eq('ɑ̃-lə-vwa-jɑ̃-ta-ʁi-ve')
+    end
+
+    it 'laisse les adverbes et prépositions en -ant à la lecture d’espeak-ng' do
+      expect(scan('maintenant il pose', 'mɛ̃tnɑ̃ilpoz')).to eq('mɛ̃-tə-nɑ̃-il-poz')
+      expect(scan('tant aimé', 'tɑ̃tɛme')).to eq('tɑ̃-tɛ-me')
+    end
+  end
+
+  describe 'r final restauré devant une voyelle (règle 1.13)' do
+    def scan(line, raw, mode = :contemporain)
+      allow(described_class).to receive(:espeak).and_return(raw)
+      described_class.traiter_ligne(line, mode: mode).phones
+    end
+
+    it 'le rend à l’infinitif, pronom objet compris' do
+      expect(scan('aller à la chasse', 'alealaʃas')).to eq('a-leʁ-a-la-ʃas')
+      expect(scan('pour le quitter enfin', 'puʁləkiteɑ̃fɛ̃')).to eq('puʁ-lə-ki-teʁ-ɑ̃-fɛ̃')
+      expect(scan('aimer encore', 'ɛmeɑ̃kɔʁ', :classique)).to eq('ɛ-meʁ-ɑ̃-kɔʁ')
+    end
+
+    it 'l’ôte devant une pause graphique' do
+      expect(scan('travailler, alors', 'tʁavajealɔʁ')).to eq('tʁa-va-je-a-lɔʁ')
+      expect(scan('aimer ; elle', 'ɛmeɛl', :classique)).to eq('ɛ-me-ɛl')
+    end
+
+    it 'l’ôte après un déterminant qui n’est jamais pronom : le mot est un nom' do
+      expect(scan('un cerisier en fleur', 'œ̃səʁizjeɑ̃flœʁ')).to eq('œ̃-sə-ʁi-zje-ɑ̃-flœʁ')
+      expect(scan('son passager allait', 'sɔ̃pasaʒealɛ')).to eq('sɔ̃-pa-sa-ʒe-a-lɛ')
+    end
+
+    it 'aligne la liaison en t après « -ouait » (la finale n’est pas avalée)' do
+      allow(described_class).to receive(:espeak).and_return('ilʒwɛtœ̃nɛʁ')
+      r = described_class.traiter_ligne('il jouait un air', mode: :contemporain)
+      expect(r.aligne).to be true
+      expect(r.phones).to eq('il-ʒwɛ-tœ̃-nɛʁ')
+      expect(scan('avouait-il', 'avwɛtil')).to eq('a-vwɛ-til')
+    end
+
+    it 'garde celui d’un adjectif placé avant le nom, après un déterminant' do
+      expect(scan('un léger ennui', 'œ̃leʒeɑ̃nyi')).to eq('œ̃-le-ʒeʁ-ɑ̃-nyi')
+      expect(scan('un singulier effet', 'œ̃sɛ̃gyljeefɛ')).to eq('œ̃-sɛ̃-gy-ljeʁ-e-fɛ')
+      expect(scan('un entier abandon', 'œ̃nɑ̃tjeabɑ̃dɔ̃')).to eq('œ̃-nɑ̃-tjeʁ-a-bɑ̃-dɔ̃')
+    end
+  end
+
   describe 'entrée d’espeak-ng' do
     it 'masque balises et entités, lit les nombres en lettres, en gardant les positions' do
       ligne = '<ins>Note</ins> du 16è, 1er &amp; 2nde'
@@ -1697,6 +1775,17 @@ RSpec.describe Scansion do
       expect(described_class.masque(ligne)).to eq('c’est      et     cm')
       expect(described_class.normaliser_entree(ligne).split)
         .to eq(%w[c’est une heure vingt-trois et un virgule cinq cm])
+    end
+
+    it 'lit le signe % « pour cent », après un nombre ou seul, pas dans une adresse (%20)' do
+      n = Scansion::Nombres
+      expect(n.occurrences('une baisse de 50 %')).to eq([[14, 17, 'cinquante pour cent']])
+      expect(n.occurrences('à 100% sûr')).to eq([[2, 5, 'cent pour cent']])
+      expect(n.occurrences('un taux de 2,5 % par an')).to eq([[11, 15, 'deux virgule cinq pour cent']])
+      expect(n.occurrences('cent % des gens')).to eq([[5, 5, 'pour cent']])
+      expect(n.occurrences('lien%20ici avec')).to eq([])
+      expect(described_class.masque('à 100% sûr')).to eq('à      sûr')
+      expect(described_class.normaliser_entree('cent % des gens').split).to eq(%w[cent pour cent des gens])
     end
 
     it 'lit tout nombre en lecture :tous (poème de l’auteur), seulement le sûr en lecture prudente' do
@@ -1750,6 +1839,15 @@ RSpec.describe Scansion do
         .to have_attributes(aligne: true, phones: 'le-ʒɑ̃-ti-zɔm')
     end
 
+    it 'aligne le ŋ des emprunts en -ing et rend le r non dit (parking, camping), la virgule tient' do
+      allow(described_class).to receive(:espeak_brut).with('le parking, à').and_return('lə (en)pɑːkɪŋ(fr), a')
+      allow(described_class).to receive(:espeak_brut).with('le camping').and_return('lə kampiŋ')
+      allow(described_class).to receive(:espeak_brut).with('les premiers échecs').and_return('le pʁəmje zeʃɛk')
+      expect(described_class.scander_ligne('le parking, à')).to have_attributes(aligne: true, phones: 'lə-pɑʁ-kiŋ-a')
+      expect(described_class.scander_ligne('le camping')).to have_attributes(aligne: true, phones: 'lə-kam-piŋ')
+      expect(described_class.scander_ligne('les premiers échecs').phones).to eq('le-pʁə-mje-ze-ʃɛk')
+    end
+
     it 'aligne « sh » sur ʃ (Ashod), garde s + h muet ailleurs (déshabiller)' do
       allow(described_class).to receive(:espeak_brut).with('et Ashod').and_return('e aʃɔd')
       allow(described_class).to receive(:espeak_brut).with('déshabiller').and_return('dezabije')
@@ -1771,11 +1869,65 @@ RSpec.describe Scansion do
       expect(described_class.entree_espeak('un siège, le pied')).to eq('un siège, le pied')
     end
 
+    it 'lit le trait d’union devant une voyelle ou un h comme une espace, pour la liaison' do
+      expect(described_class.entree_espeak('Peut-être, c’est-à-dire')).to eq('Peut être, c’est à-dire')
+      expect(described_class.entree_espeak('les États-Unis, fais-en, là-haut'))
+        .to eq('les États Unis, fais en, là haut')
+      expect(described_class.entree_espeak('est-ce, dis-je, rez-de-chaussée')).to eq('est-ce, dis-je, rez-de-chaussée')
+      expect(described_class.entree_espeak('un mot - encore')).to eq('un mot - encore')
+    end
+
+    it 'ne fait passer la liaison qu’après un mot liant quand le premier mot finit en -s, -x ou -z' do
+      expect(described_class.entree_espeak('des porcs-épics, des guets-apens, des orangs-outangs'))
+        .to eq('des porcs-épics, des guets-apens, des orangs-outangs')
+      expect(described_class.entree_espeak('quelques-uns, sous-entendu, très-humble, trois-étoiles'))
+        .to eq('quelques uns, sous entendu, très humble, trois étoiles')
+      expect(described_class.entree_espeak('le Bas-Empire, le tiers-état, chez-elle'))
+        .to eq('le Bas Empire, le tiers état, chez elle')
+      expect(described_class.entree_espeak('nez-à-nez, dos-à-dos, deux-à-deux'))
+        .to eq('nez-à-nez, dos-à-dos, deux à deux')
+    end
+
+    it 'lie un couple libre de deux noms quand le premier finit en -es' do
+      expect(described_class.entree_espeak('ces poètes-éditeurs, les hommes-oiseaux'))
+        .to eq('ces poètes éditeurs, les hommes oiseaux')
+      expect(described_class.entree_espeak('Poètes-éditeurs')).to eq('Poètes éditeurs')
+      expect(described_class.entree_espeak('les bêtes-à-corne, Georges-Emmanuel'))
+        .to eq('les bêtes-à-corne, Georges-Emmanuel')
+    end
+
+    it 'garde le trait d’union après un nom pluriel devant à, au, aux, en, et dans un prénom double' do
+      expect(described_class.entree_espeak('des arcs-en-ciel, les bêtes-à-corne'))
+        .to eq('des arcs-en-ciel, les bêtes-à-corne')
+      expect(described_class.entree_espeak('un arc-en-ciel')).to eq('un arc en-ciel')
+      expect(described_class.entree_espeak('Jules-Antoine et François-Emmanuel'))
+        .to eq('Jules-Antoine et François-Emmanuel')
+      expect(described_class.entree_espeak('les États-Unis, les Beaux-Arts')).to eq('les États Unis, les Beaux Arts')
+      expect(described_class.entree_espeak('Fais-en, allez-vous-en')).to eq('Fais en, allez-vous en')
+    end
+
+    it 'lit d’un tenant le mot répété autour de « à » ou « en »' do
+      expect(described_class.entree_espeak('vis-à-vis, pas-à-pas')).to eq('vis à vis, pas à pas')
+    end
+
+    it 'écrit « amer » avec son r pour espeak seulement' do
+      expect(described_class.entree_espeak('un goût amer, AMER, des fruits amers'))
+        .to eq('un goût amère, AMÈRE, des fruits amères')
+      expect(described_class.entree_espeak('l’amertume, ramer')).to eq('l’amertume, ramer')
+    end
+
+    it 'sépare « de » de « son » devant une voyelle ou un h, pour espeak seulement' do
+      expect(described_class.entree_espeak('loin de son âme')).to eq('loin de, son âme')
+      expect(described_class.entree_espeak('De son hypothétique existence')).to eq('De, son hypothétique existence')
+      expect(described_class.entree_espeak('de son père, à son âme')).to eq('de son père, à son âme')
+      expect(described_class.entree_espeak('un monde sonore')).to eq('un monde sonore')
+    end
+
     it 'réécrit le pronom -y final (-zi après s, x, z) et le ï final pour espeak' do
       expect(described_class.entree_espeak('Songez-y, je'))
         .to eq('Songez-zi, je')
       expect(described_class.entree_espeak('Retournons-y. Vas-y')).to eq('Retournons-zi. Vas-zi')
-      expect(described_class.entree_espeak('allez-y donc, y-a-t-il')).to eq('allez-zi donc, y-a til')
+      expect(described_class.entree_espeak('allez-y donc, y-a-t-il')).to eq('allez-zi donc, y a til')
       expect(described_class.entree_espeak('haï, haïe, Sinaï, zoïle')).to eq('hahi, hahie, Sinahi, zohile')
       expect(described_class.entree_espeak('naïf, Moïse, haïr, païen')).to eq('naïf, Moïse, haïr, païen')
     end

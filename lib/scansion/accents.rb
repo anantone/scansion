@@ -67,15 +67,10 @@ module Scansion
     # qui en dépendent ; voir frontiere_avant?.
     # « en » n'est pas dans PREPOSITIONS : pronom (« en finir ») ou
     # préposition, il a sa propre règle (frontiere_en) et reste dans PRONOMS.
-    PREPOSITIONS = %w[à au aux dans par pour sur sous vers chez sans contre entre de d avec parmi envers
-                      pendant durant dès devant derrière hors outre dessous dessus dedans dehors
-                      avant après depuis jusqu jusque malgré selon].to_h { |w| [w, true] }.freeze
-    # Nombres cardinaux : déterminants (« cent fois », « cinq ans »)
-    CARDINAUX = %w[deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize
-                   vingt vingts trente quarante cinquante soixante cent cents mille].freeze
-    DETERMINANTS = (%w[le la les l un une du des au aux ce cet cette ces mon ton son ma ta sa mes tes ses
-                       notre votre leur nos vos leurs quel quels quelle quelles quelque quelques chaque
-                       tout tous toute toutes] + CARDINAUX).to_h { |w| [w, true] }.freeze
+    # Listes dans mots_outils.rb, partagées avec le cœur
+    PREPOSITIONS = Scansion::PREPOSITIONS
+    CARDINAUX = Scansion::CARDINAUX
+    DETERMINANTS = Scansion::DETERMINANTS
     CONJONCTIONS = %w[et ou mais donc or ni car que qu si comme puis sinon quoique quoiqu lorsque lorsqu
                       quand puisque puisqu].to_h { |w| [w, true] }.freeze
     AUXILIAIRES = %w[suis es est sommes êtes sont étais était étaient été
@@ -131,6 +126,24 @@ module Scansion
     # « détruit »).
     NON_PARTICIPES = /(?:[qg]ues?|[aeiouœ]u(?:es?|s|x)?|[ao]i(?:es?|s|x)?|[^o]uis?|(?:\A|[^t])[nr]uits?)\z/
     PARTICIPE_EU = /\Aeu(?:es?|s)?\z/
+    # -it, -ît : verbe fini plus souvent que participe (« fuit », « fit »,
+    # « doit », « apparaît ») ; frontiere_participe y coupe sans complément
+    VERBE_EN_IT = /[iî]ts?\z/
+    # Mots qui ouvrent le complément d'un participe (« choisie | au fond »,
+    # « ami | des lois ») : prépositions, du, des, en
+    OUVRE_COMPLEMENT = (PREPOSITIONS.keys + %w[du des en]).to_set.freeze
+    # Adverbes en -i qui ouvrent une comparaison (« aussi bien que », « aussi
+    # puissant que », « ainsi qu'un œil ») : frontiere_participe y coupe
+    # sans complément quand la comparaison suit (comparaison_suit?)
+    ADVERBES_COMPARATIFS = %w[ainsi aussi].freeze
+    # Pronoms élidés devant un verbe (« t'oublie », « m'aime ») ; pas l', d',
+    # c', articles ou prépositions le plus souvent
+    PRONOMS_ELIDES = %w[j m n s t].freeze
+    # Adjectifs usuels placés devant le nom (« une grande beauté ») : classe
+    # fermée, formes fléchies, dans mots_outils.rb
+    ADJECTIFS_ANTEPOSES = Scansion::ADJECTIFS_ANTEPOSES
+    # Mots après lesquels un adjectif de ADJECTIFS_ANTEPOSES précède son nom
+    AVANT_ADJECTIF = (DETERMINANTS.keys + PREPOSITIONS.keys + %w[et ou si très plus trop bien fort d l]).to_set.freeze
     # Infinitif (heuristique orthographique) — « laissée frotter ».
     # -er/-ir seulement : -re entre en collision avec prêtre, frère, mère…
     INFINITIF = /\A[[:alpha:]-]+(?:er|ir)\z/
@@ -147,6 +160,28 @@ module Scansion
     # Clitiques qui précèdent le verbe et restent avec lui (frontiere_verbe :
     # « des ondulations | leur donna », « les flots | se brisent »).
     CLITIQUES_PREVERBAUX = (CLITIQUES_OBJET + %w[ne n]).freeze
+    # Pronoms toujours sujets, qui ouvrent leur proposition après un mot
+    # plein (frontiere_sujet_clitique : « les jours s'en vont | je
+    # demeure ») ; pas « elle », « nous », « vous », toniques après une
+    # préposition.
+    SUJETS_CLITIQUES = %w[je j tu il ils on].freeze
+    # Déterminants qui ouvrent un complément d'objet ou un sujet inversé
+    # (frontiere_verbe_transitif) ; pas du/des/au/aux ni de, compléments
+    # d'un nom (« le ciel bleu des Tropiques »).
+    ARTICLES_OBJET = %w[le la les l un une mon ma mes ton ta tes son sa ses notre nos votre vos
+                        ce cet cette ces].freeze
+    # Fins possibles d'un verbe à la 3e personne, à l'infinitif ou au
+    # participe présent (frontiere_verbe_transitif) : « sonne », « étend »,
+    # « fait », « alla », « fuir », « placer », « hâtant ». Écarte ce qu'un
+    # verbe conjugué ne termine pas : -s, -x, -u, -é, -i (pluriels,
+    # adjectifs, participes passés, « ici », « parfois »).
+    FIN_VERBALE = /(?:e|t|d|a|er|ir|re|oir)\z/
+    # ... ni ces fins d'adjectif ou d'adverbe (« invisible », « électrique »,
+    # « lentement »).
+    FIN_NON_VERBALE = /(?:ique|ible|ment|ée)\z/
+    # Adverbes courants aux fins de FIN_VERBALE (« scintille | encore une »).
+    ADVERBES_FIN_VERBALE = %w[encore encor pourtant souvent autant avant maintenant ensemble presque tard
+                              vite trop toute].freeze
     # Mots qui ouvrent ce qui les suit (fusion_cote : un groupe d'une syllabe
     # fait de ces mots rejoint le groupe suivant).
     MOTS_OUVRANTS = (CONJONCTIONS.keys - %w[donc or] + PREPOSITIONS.keys + CLITIQUES_PREVERBAUX +
@@ -154,12 +189,12 @@ module Scansion
                         notre votre nos vos]).to_h { |w| [w, true] }.freeze
     # Locutions soudées en un seul groupe : paires de têtes de mots.
     LOCUTIONS_SANS_FRONTIERE = [%w[nulle part], %w[peu partout], %w[en tout], %w[peu près], %w[quelque chose],
-                                %w[trop tard], %w[mot dire]].freeze
+                                %w[trop tard], %w[mot dire], %w[entendu parler], %w[entendre parler]].freeze
     # « près de », « hors du », « lors de » : prépositions composées
     PREP_COMPOSEES_DE = %w[près hors lors loin autour auprès face].freeze
     # « tant que », « ainsi qu' », « tandis que », « parce que »…
     LOCUTIONS_QUE = %w[tant tandis ainsi tel telle tels telles bien parce alors avant après pendant dès sans
-                       pour afin].freeze
+                       pour afin plutôt].freeze
 
     # Fragments clitiques (l', j', n', c', d', m', t', s') : la « vraie » tête
     # du mot est la première partie qui n'est pas un fragment — « c'est » ->
@@ -213,9 +248,12 @@ module Scansion
     # Règles de frontière de groupe, dans l'ordre où elles sont essayées.
     REGLES_FRONTIERE = %i[
       frontiere_locution frontiere_quantite frontiere_apres_negation frontiere_negation frontiere_inversion
+      frontiere_sujet_clitique
       frontiere_quoi frontiere_attachee
       frontiere_modal frontiere_conjonction frontiere_auxiliaire frontiere_indefini
-      frontiere_verbe frontiere_en frontiere_preposition frontiere_determinant frontiere_participe
+      frontiere_verbe frontiere_nom_apres_adjectif frontiere_verbe_transitif frontiere_objet_du_verbe
+      frontiere_en frontiere_preposition frontiere_determinant
+      frontiere_participe
       frontiere_mots_pleins
     ].freeze
 
@@ -627,6 +665,16 @@ module Scansion
         FORCE_SYNTAGME if ctx.prec.nature == :mot && ctx.prec.surface.downcase.match?(INVERSION_SUJET)
       end
 
+      # un pronom toujours sujet (SUJETS_CLITIQUES) ouvre sa proposition
+      # après un mot plein : « les jours s'en vont | je demeure », « demain |
+      # il part » ; pas après un mot fonctionnel (« et je », « qui je suis »)
+      # @private
+      def frontiere_sujet_clitique(ctx)
+        return unless ctx.prec.nature == :mot && SUJETS_CLITIQUES.include?(ctx.morceaux.first.to_s.downcase)
+
+        FORCE_PROPOSITION unless fonctionnel?(ctx.tete_prec.to_s.downcase)
+      end
+
       # « quoi » après une préposition est tonique et ferme son groupe :
       # « de quoi | il retourne », « à quoi | tous les jours », « sans quoi |
       # rien » ; « à quoi bon » reste une locution
@@ -758,6 +806,81 @@ module Scansion
         FORCE_PROPOSITION if verbe_fini_sur?(verbe, ctx.syllabes)
       end
 
+      # vers classique : un mot plein pris entre un groupe nominal et un
+      # déterminant (ARTICLES_OBJET) est un verbe, qui ouvre un groupe avec
+      # son complément ou son sujet inversé : « Vienne la nuit | sonne
+      # l'heure », « Sous le pont Mirabeau | coule la Seine ». Sans
+      # dictionnaire, frontiere_verbe manque les présents en -e ; ici
+      # l'indice est la place, et une fin de verbe possible
+      # (verbe_possible?). Le groupe nominal : des mots pleins précédés
+      # d'un déterminant. Pas un nom propre (« le dogue Liberté »), ni un
+      # mot à plusieurs morceaux.
+      # @private
+      def frontiere_verbe_transitif(ctx)
+        return if ctx.contemporain || majuscule?(ctx.tok) || ctx.morceaux.size > 1
+        return if fonctionnel?(ctx.tete.downcase) || !prec_plein?(ctx) || fonctionnel?(ctx.tete_prec.to_s.downcase)
+        return unless verbe_possible?(ctx.tete.downcase)
+
+        suivant = ctx.tokens[ctx.i + 1]
+        return unless suivant&.nature == :mot && ARTICLES_OBJET.include?(morceaux(suivant).first.to_s.downcase)
+
+        FORCE_PROPOSITION if groupe_nominal_avant?(ctx.tokens, ctx.i - 1)
+      end
+
+      # vers classique : un adjectif antéposé (ADJECTIFS_ANTEPOSES) après un
+      # déterminant, une préposition ou « et » tient au mot qui le suit, son
+      # nom : « une grande beauté », « mon bel ami », « d'un seul mot |
+      # l'abîme » (pas un verbe), « du bel esprit | la carrière ». Pas en
+      # contemporain : dans les lots corrigés, le lecteur coupe (« un petit |
+      # plaisir », « ce beau | mensonge »).
+      # @private
+      def frontiere_nom_apres_adjectif(ctx)
+        return if ctx.contemporain
+        return unless ctx.prec.nature == :mot && ADJECTIFS_ANTEPOSES.include?(ctx.tete_prec.to_s)
+        return if fonctionnel?(ctx.tete) || ctx.morceaux.size > 1 || prec_sur_cesure?(ctx)
+
+        avant = ctx.i >= 2 ? ctx.tokens[ctx.i - 2] : nil
+        false if avant.nil? || (avant.nature == :mot && AVANT_ADJECTIF.include?(queue_de(avant).to_s))
+      end
+
+      # le déterminant qui suit un verbe trouvé par frontiere_verbe_transitif
+      # n'ouvre pas de groupe : le verbe prend son complément ou son sujet
+      # inversé (« Le silence | étend son velours », « Sous le pont Mirabeau
+      # | coule la Seine »), même quand le verbe a deux syllabes et ne
+      # serait pas fusionné (fusionner_monosyllabes). Seulement si le verbe
+      # a bien ouvert un groupe : après « font », « vont », « doit » la coupe
+      # avant l’infinitif n’a pas lieu (frontiere_modal), et celle du
+      # déterminant reste (« Les Amours font hâter | le pas »). Ni quand le
+      # verbe finit sur la césure de l’alexandrin : le mètre y met l’accent,
+      # la coupe reste (« Le couchant empourprait | mes vêtements de deuil »).
+      # L’octosyllabe classique n’a pas de césure obligée (« Mon cœur |
+      # suivit l’amour funeste »).
+      # @private
+      def frontiere_objet_du_verbe(ctx)
+        return if ctx.i < 2 || ctx.prec.nature != :mot
+
+        prec = contexte_frontiere(ctx.tokens, ctx.i - 1, ctx.contemporain, ctx.syllabes)
+        return unless frontiere_verbe_transitif(prec) == FORCE_PROPOSITION
+        return if prec_sur_cesure?(ctx)
+
+        false if frontiere_avant?(ctx.tokens, ctx.i - 1, contemporain: ctx.contemporain, syllabes: ctx.syllabes)
+      end
+
+      # mot qui peut être un verbe conjugué, un infinitif ou un participe
+      # présent, à sa fin (FIN_VERBALE, FIN_NON_VERBALE)
+      # @private
+      def verbe_possible?(mot)
+        mot.match?(FIN_VERBALE) && !mot.match?(FIN_NON_VERBALE) && !ADVERBES_FIN_VERBALE.include?(mot)
+      end
+
+      # tokens[idx] termine-t-il des mots pleins précédés d'un déterminant ?
+      # @private
+      def groupe_nominal_avant?(tokens, idx)
+        j = idx
+        j -= 1 while j >= 0 && tokens[j].nature == :mot && !fonctionnel?(tete_de(tokens[j]).to_s.downcase)
+        j >= 0 && tokens[j].nature == :mot && DETERMINANTS.key?(queue_de(tokens[j]).to_s.downcase)
+      end
+
       # token entièrement fait de clitiques préverbaux (« se », « leur », « n'y »)
       # @private
       def clitique_preverbal?(tok)
@@ -796,15 +919,61 @@ module Scansion
       end
 
       # vers classique : un participe en -é/-i/-u après un nom ouvre un groupe
-      # (« la date | choisie »), sauf nom propre capitalisé (« le dogue
-      # Liberté ») et terminaison de nom ou d'adjectif (NON_PARTICIPES :
-      # « grand oiseau », « sombre ennui ») ; en contemporain, frontiere_mots_pleins le couvre
+      # quand il ouvre son propre complément (« la date | choisie au fond de
+      # ta pensée », « un prêtre | ami des lois ») ; sans complément, il
+      # ferme le groupe de son nom comme un adjectif (« le sol sacré », « un
+      # vent glacé | pleurait », « sera l'ombre infinie »). En -it, -ît, le
+      # mot est le plus souvent un verbe fini (« le jour | fuit », « fit »,
+      # « doit ») : la frontière reste (participe_sans_complement_coupe?).
+      # Sauf nom propre capitalisé (« le dogue Liberté ») et terminaison de
+      # nom ou d'adjectif (NON_PARTICIPES : « grand oiseau », « sombre
+      # ennui ») ; en contemporain, frontiere_mots_pleins le couvre
       # @private
       def frontiere_participe(ctx)
         return if ctx.contemporain
 
-        FORCE_MOTS_PLEINS if prec_plein?(ctx) && !tete_verbe_fini?(ctx.tete_prec) &&
-                             !majuscule?(ctx.tok) && participe?(ctx.tete)
+        return unless prec_plein?(ctx) && !tete_verbe_fini?(ctx.tete_prec)
+        return if majuscule?(ctx.tok) || !participe?(ctx.tete)
+
+        FORCE_MOTS_PLEINS if participe_sans_complement_coupe?(ctx) || complement_suit?(ctx) || prec_sur_cesure?(ctx)
+      end
+
+      # mots qui coupent même sans complément : mot fonctionnel, verbe en
+      # -it (VERBE_EN_IT), verbe précédé d'un pronom élidé (« Colette |
+      # t'oublie »), adverbe qui ouvre une comparaison (« tendus | aussi bien
+      # que » ; mais « se quitter ainsi », « L'enthousiasme aussi | vient »)
+      # @private
+      def participe_sans_complement_coupe?(ctx)
+        fonctionnel?(ctx.tete) || ctx.tete.match?(VERBE_EN_IT) || comparaison_suit?(ctx) ||
+          (ctx.morceaux.size > 1 && PRONOMS_ELIDES.include?(ctx.morceaux.first.downcase))
+      end
+
+      # « aussi », « ainsi » suivis de « que », de « bien », ou d'un mot puis
+      # « que » (« aussi chère | que moi »)
+      # @private
+      def comparaison_suit?(ctx)
+        return false unless ADVERBES_COMPARATIFS.include?(ctx.tete)
+
+        suivants = ctx.tokens[(ctx.i + 1)..(ctx.i + 2)].to_a.map do |t|
+          t.nature == :mot ? morceaux(t).first.downcase : nil
+        end
+        %w[que qu bien].include?(suivants[0]) || %w[que qu].include?(suivants[1])
+      end
+
+      # le mot précédent finit sur la césure de l'alexandrin (syllabe 6) : le
+      # mètre l'accentue, la coupe reste (« Le couchant empourprait | mes
+      # vêtements », « le vent | affolé », « un chef | hardi »). Pas
+      # l'octosyllabe, sans césure obligée.
+      # @private
+      def prec_sur_cesure?(ctx)
+        ctx.syllabes&.size == 12 && !ctx.prec.fin.nil? && ctx.prec.fin == CESURES[12]
+      end
+
+      # le mot suivant ouvre un complément (préposition, du, des, en)
+      # @private
+      def complement_suit?(ctx)
+        suivant = ctx.tokens[ctx.i + 1]
+        suivant&.nature == :mot && OUVRE_COMPLEMENT.include?(morceaux(suivant).first.to_s.downcase)
       end
 
       # les mots fonctionnels (« qui », « nous ») gardent la frontière : le
@@ -816,11 +985,13 @@ module Scansion
         fonctionnel?(tete) || !tete.match?(NON_PARTICIPES) || tete.match?(PARTICIPE_EU)
       end
 
-      # deux mots pleins se séparent (« bile | noire », « reflets |
-      # dérisoires ») ; un pronom après un mot plein ouvre un groupe
-      # (« l'autre langage | te ressemble », « rien | qui jaillisse ») —
-      # frontière faible : un mot d'une syllabe la fait céder
-      # (fusionner_monosyllabes : « un premier fond », « deviens vieux »)
+      # vers classique, deux mots pleins restent ensemble (« la belle table
+      # ronde ») : ce sont les syntagmes et les propositions qui coupent.
+      # Vers contemporain, deux mots pleins se séparent (« reflets |
+      # dérisoires ») ; « qui », « dont », « où » coupent dans les deux
+      # régimes (« rien | qui jaillisse ») — frontière faible : un mot d'une
+      # syllabe la fait céder (fusionner_monosyllabes : « un premier fond »,
+      # « deviens vieux »)
       # @private
       def frontiere_mots_pleins(ctx)
         return unless prec_plein?(ctx)
@@ -835,7 +1006,8 @@ module Scansion
       private(*REGLES_FRONTIERE, :de?, :contexte_frontiere, :prec_plein?, :prec_fonctionnel?, :fonctionnel?,
               :majuscule?, :premier_mot?, :negation_postverbale?, :proposition_niee?, :que_conjonction?,
               :verbe_fini_sur?, :ent_muet?, :clitique_preverbal?, :verbe_apres_clitiques, :participe?,
-              :quoi_complement?)
+              :quoi_complement?, :verbe_possible?, :groupe_nominal_avant?, :complement_suit?,
+              :participe_sans_complement_coupe?, :comparaison_suit?, :prec_sur_cesure?)
 
       # Analyse accentuelle d'un Resultat DÉJÀ calculé (ex. par traiter_ligne) :
       # utile aux outils en aval (gem claudel) qui réutilisent une scansion

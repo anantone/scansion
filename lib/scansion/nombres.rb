@@ -3,8 +3,9 @@
 # Nombres écrits en chiffres, lus en toutes lettres (règle 2.1 f) : « depuis
 # 30 ans » -> trente, « le 17è » -> dix-septième, « 1er » -> premier,
 # « 2nde » -> seconde, « 600 000 » -> six cent mille, « 1,5 » -> un virgule
-# cinq, « 1h23 » -> une heure vingt-trois. Les mots lus portent la position
-# des chiffres (tokens, graphies).
+# cinq, « 1h23 » -> une heure vingt-trois, « 50 % » -> cinquante pour cent
+# (un % seul aussi : « cent % »). Les mots lus portent la position des
+# chiffres (tokens, graphies).
 #
 # Deux lectures (Scansion.avec_nombres) :
 # - :prudente (défaut), pour les textes récoltés (corpus, OCR) : seulement
@@ -44,12 +45,14 @@ module Scansion
     # ni après « 7- » (7-13)
     AVANT = %r{(?<![\d/.,:%[:alpha:]]|\d-)}
     APRES = %r{(?![\d[:alpha:]]|[/.,:-]\d)}
+    # signe pour cent, toujours lu « pour cent » ; pas %20 (adresse)
+    POURCENT = /%(?![[:alnum:]])/
     NOMBRE = /#{AVANT}(?:
       (?<heures>\d{1,2})h(?<minutes>\d{2})?(?![\d[:alpha:]]) |
       (?<entier>\d{1,3}(?:#{SEP}\d{3})+|\d+),(?<decimales>\d{1,3})#{APRES} |
       (?<groupe>\d{1,3}(?:#{SEP}\d{3})+)#{APRES} |
       (?<simple>\d+)(?<ordinal>#{ORDINAL})?#{APRES}
-    )/xo
+    )(?<pourcent>#{SEP}?#{POURCENT})?/xo
     # au-delà, un identifiant plutôt qu'un nombre : muet
     CHIFFRES_MAX = 12
 
@@ -74,9 +77,10 @@ module Scansion
     end
 
     # Chaque nombre lisible du vers : [début, fin incluse, texte en lettres].
+    # Un signe % sans chiffres devant lui (« cent % ») est lu seul.
     # @private
     def occurrences(line)
-      return [] unless line.match?(/\d/) && lisible?(line)
+      return [] unless line.match?(/[\d%]/) && lisible?(line)
 
       tous = lecture == :tous
       out = []
@@ -87,20 +91,35 @@ module Scansion
 
         out << [md.begin(0), md.end(0) - 1, lettres_de(md)]
       end
-      out
+      seuls = pourcents_seuls(line, out)
+      seuls.empty? ? out : (out + seuls).sort_by(&:first)
+    end
+
+    # Signes % hors des nombres lus : [position, position, « pour cent »].
+    def pourcents_seuls(line, nombres)
+      seuls = []
+      line.scan(POURCENT) do
+        i = Regexp.last_match.begin(0)
+        seuls << [i, i, 'pour cent'] unless nombres.any? { |debut, fin, _| i.between?(debut, fin) }
+      end
+      seuls
     end
 
     # Un entier seul : muet si numéro de section, trop long, ou, en lecture
-    # prudente, année, 0, jour d'une date ou appel de note.
+    # prudente, année, 0, jour d'une date ou appel de note ; suivi de %, lu.
     def simple_lu?(line, md, tous)
       return false if numero_de_section?(line, md) || md[:simple].length > CHIFFRES_MAX
-      return true if tous
+      return true if tous || md[:pourcent]
 
       !(md[:simple].length > 3 || md[:simple].to_i.zero? || line[md.end(0)..].match?(MOIS) ||
         appel_de_note?(line, md))
     end
 
     def lettres_de(md)
+      md[:pourcent] ? "#{lettres_du_nombre(md)} pour cent" : lettres_du_nombre(md)
+    end
+
+    def lettres_du_nombre(md)
       if md[:heures] then heure(md[:heures].to_i, md[:minutes]&.to_i)
       elsif md[:decimales] then "#{cardinal(entier(md[:entier]))} virgule #{decimales(md[:decimales])}"
       elsif md[:groupe] then cardinal(entier(md[:groupe]))
@@ -213,7 +232,7 @@ module Scansion
     end
 
     # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
-    private_class_method :lisible?, :simple_lu?, :lettres_de, :entier, :decimales, :heure, :feminin, :appel_de_note?,
+    private_class_method :lisible?, :pourcents_seuls, :simple_lu?, :lettres_de, :lettres_du_nombre, :entier, :decimales, :heure, :feminin, :appel_de_note?,
                          :numero_de_section?, :ordinal, :grands, :milliers, :centaines, :dizaines,
                          :soixante_dix_quatre_vingt
   end

@@ -10,7 +10,7 @@
 #   - une consonne : compté si 3 consonnes au moins se toucheraient (souffles
 #     courts), ou si la même consonne est de part et d'autre (géminée : vasque
 #     qui) ; avec 2 consonnes, compté aussi, sauf dans un mot en -re
-#     (singulier) ou si les groupes rythmiques en deviennent moins réguliers
+#     (singulier), un nombre en -e (trente, quinze : NOMBRES_E) ou si les groupes rythmiques en deviennent moins réguliers
 #     (score de Scansion::Rythme inférieur à celui du vers sans ce e).
 # Diérèse : jamais, sauf « u » + a/e interne après consonne (actuel,
 # perpétuelle, suave, puant : ty-ɛl, sy-av) et « ou » + voyelle après
@@ -46,6 +46,11 @@ module Scansion
     # lectures corrigées gardent « y-nə » à peu près aussi souvent qu'elles
     # le taisent.
     E_TOUJOURS_MUET = %w[elle elles].freeze
+
+    # Nombres en -e : comme un mot en -re, leur e ne se dit pas devant deux
+    # consonnes (« cinquante pour cent » -> sɛ̃-kɑ̃t-puʁ, « trente jours » ->
+    # tʁɑ̃t-ʒuʁ) ; il se dit devant trois ou une géminée (« trente-trois »).
+    NOMBRES_E = %w[onze douze treize quatorze quinze seize trente quarante cinquante soixante].freeze
 
     module_function
 
@@ -128,7 +133,7 @@ module Scansion
       # (« n'aime plus » -> nɛm-ply, « une tradition » -> yn-tʁa)
       attaque = attaque.first(1) if parle && attaque.size == 2 && attaque.last.match?(/[lʁ]/)
       return true if coda.size + attaque.size >= 3
-      return false if parle || word.end_with?('re')
+      return false if parle || word.end_with?('re') || NOMBRES_E.include?(word.downcase)
 
       Rythme.score_de(avec, line, contemporain: true) >= Rythme.score_de(base, line, contemporain: true)
     end

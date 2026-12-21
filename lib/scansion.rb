@@ -17,6 +17,8 @@
 #                        temps.rb (temps, mesures) et sons.rb (positions sonores) le complètent
 #   e_caduc.rb, nombres.rb, lecture_imposee.rb   e caduc du vers contemporain (1.2 b),
 #                        nombres lus en lettres (2.1 f), lectures corrigées à la main
+#   mots_outils.rb       listes de mots partagées (prépositions, déterminants, nombres,
+#                        adjectifs placés avant le nom) : groupes (accents.rb), liaison en composé
 #   cache_lignes.rb      Scansion::CacheLignes — cache des lignes partagé entre analyses (opt-in)
 #   cli.rb               Scansion.lancer (ligne de commande, via bin/scansion)
 #   version.rb           Scansion::VERSION

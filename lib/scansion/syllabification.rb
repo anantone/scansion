@@ -18,6 +18,7 @@ require_relative 'nombres'
 require_relative 'cache_lignes'
 require_relative 'e_caduc'
 require_relative 'graphies'
+require_relative 'mots_outils'
 require_relative 'entree_espeak'
 require_relative 'regles_alignement'
 require_relative 'syllabes'
@@ -57,7 +58,8 @@ module Scansion
 
   DIGRAPHES_CONSONNES = {
     'ch' => 'ʃ', 'ph' => 'f', 'th' => 't',
-    'qu' => 'k', 'ss' => 's', 'ck' => 'k', 'gn' => 'ɲ', 'sh' => 'ʃ'
+    'qu' => 'k', 'ss' => 's', 'ck' => 'k', 'gn' => 'ɲ', 'sh' => 'ʃ',
+    'ng' => 'ŋ' # emprunts en -ing quand espeak-ng dit ŋ (parking -> pɑkiŋ)
   }.freeze
 
   LETTRES_CONSONNES = {
@@ -357,6 +359,8 @@ module Scansion
                     mot[i..].to_s.length >= 2 &&
                     Scansion.finale_muette_depuis?(mot, i) &&
                     !mot[i..].to_s.end_with?('x') && # le x de -aux/-eux peut faire liaison (beaux yeux)
+                    # ni la finale dont la consonne de liaison suit (jouait un -> ʒwɛ-tœ̃, avouait-il)
+                    !(suivant_vocalique && LETTRES_LIAISON.fetch(mot[-1], []).include?(head[0])) &&
                     !Scansion.finale_ent?(mot, i) # -ent a sa propre règle
 
       # pluriel en -es devant une voyelle : le e muet est prononcé avec
@@ -681,7 +685,8 @@ module Scansion
       nxt = segs[curseur].to_s[0]
       if mot[j].to_s.match?(/[nm]/) &&
          !Scansion.lettre_voyelle?(mot[j + 1]) &&
-         !(nxt == mot[j] && %w[n m].include?(nxt)) # hymne : le phone m est encore en attente
+         !(nxt == mot[j] && %w[n m].include?(nxt)) && # hymne : le phone m est encore en attente
+         !(nxt == 'ŋ' && mot[j + 1] == 'g') # parking : le digramme ng attend son ŋ
         eat = j - i + 1
         absorbed_nasal = true
       end
@@ -876,6 +881,7 @@ module Scansion
         consonne_h_muet(ch, head, exp) ||
         consonne_finale_avant_attaque_suivante(head) ||
         consonne_muette_dans_groupe(ch, head) ||
+        consonne_r_avant_consonne(ch, head) ||
         consonne_lettre_muette(ch, head) ||
         consonne_l_muet_avant_s(ch, head) ||
         consonne_l_muet_avant_sh(ch, head) ||
@@ -962,6 +968,22 @@ module Scansion
                (ch == 'r' && mot[i + 1] == 'l' && head[0] == 'l')
       return unless silent
 
+      self.i += 1
+      true
+    end
+
+    # r après une voyelle et devant une consonne qu'espeak-ng n'a pas dit,
+    # comme dans un emprunt anglais (parking -> pɑkiŋ) : rendu, le r se dit en
+    # français (pɑʁ-kiŋ). Pas devant l (waterloo, consonne_muette_dans_groupe),
+    # ni dans une finale muette (« premiers échecs » -> pʁə-mje-ze-ʃɛk).
+    def consonne_r_avant_consonne(ch, head)
+      suivante = mot[i + 1].to_s
+      return unless ch == 'r' && i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) &&
+                    !suivante.empty? && !Scansion.lettre_voyelle?(suivante) &&
+                    head[0] != 'ʁ' && !head[0].match?(PHONEME_VOYELLE) &&
+                    !Scansion.finale_muette_depuis?(mot, i) # premiers échecs : -rs, liaison
+
+      sortie << ['ʁ', true]
       self.i += 1
       true
     end
@@ -1085,7 +1107,8 @@ module Scansion
       true
     end
 
-    # liaison r supprimée par espeak-ng (qu'amer aucun -> ka-meʁ-o)
+    # liaison r supprimée par espeak-ng (aimer encore -> ɛ-meʁ-ɑ̃) ; ôtée
+    # ensuite devant une pause ou après un déterminant (oter_r_restaure)
     def consonne_liaison_r(ch, head)
       return unless i == n - 1 && ch == 'r' && suivant_vocalique && head[0] != 'ʁ'
 
@@ -1802,6 +1825,8 @@ module Scansion
       liaison_inversion(words_out, hyphened)
       elaguer_schwas_restaures(words_out, paused, opts, hyphened)
       geminer_prefixe_in(words_out)
+      oter_r_restaure(words_out, words, paused)
+      lier_mots_en_ant(words_out, words, paused, opts)
       forcer_liaisons(words_out, words, paused, opts)
       flat, barriers, noyaux = aplatir_mots(words_out, words, paused)
       phones = marquer_syllabes(flat, barriers, noyaux)

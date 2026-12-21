@@ -20,7 +20,9 @@ RSpec.describe Scansion::Accents, 'accents de diction' do
                 'la sociale démesurée' => 'lasosjaldemzyʁe',
                 'nous attendions le printemps' => 'nuzatɑ̃djɔ̃ləpʁɛ̃tɑ̃',
                 'les couches plus souvent, préparaient les' => 'lekuʃplysuvɑ̃pʁepaʁɛle',
-                'les silences profonds' => 'lesilɑ̃spʁofɔ̃')
+                'les silences profonds' => 'lesilɑ̃spʁofɔ̃',
+                'Lorsque je fus juré' => 'lɔʁskəʒəfyʒyʁe',
+                'Tandis que la nuit tombe' => 'tɑ̃dikəlanyitɔ̃b')
   end
 
   def analyse(texte = vers, transcriptions: {})
@@ -56,6 +58,13 @@ RSpec.describe Scansion::Accents, 'accents de diction' do
     expect(a.notation_temps).to eq('nu-ˌza-tɑ̃-ˈdjɔ̃ |-lə-pʁɛ̃-ˈtɑ̃')
     b = Scansion.avec_diction { analyse('les silences profonds') }
     expect(b.notation_temps).to eq('le-si-ˈlɑ̃-sə |-pʁo-ˈfɔ̃')
+  end
+
+  it 'en début de vers, préfère la 2e syllabe à la 1re (DECOTE_PREMIERE, POIDS_DEUXIEME)' do
+    a = Scansion.avec_diction { analyse('Lorsque je fus juré') }
+    expect(a.notation_temps).to eq('lɔʁ-ˌskə-ʒə-ˈfy |-ʒy-ˈʁe')
+    b = Scansion.avec_diction { analyse('Tandis que la nuit tombe') }
+    expect(b.notation_temps).to eq('tɑ̃-ˌdi-kə-la-nyi-ˈtɔ̃b')
   end
 
   it 'coupe les mesures fines aux accents de diction, pas les mesures des groupes' do

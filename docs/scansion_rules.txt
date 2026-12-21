@@ -78,7 +78,9 @@ e_final_prononce?.
           ou si la même consonne est de part et d'autre (« telle la »,
           « vasque du ») ; avec 2 consonnes, compté aussi (« mes pères
           criaient » -> pɛ-ʁə, 9), sauf dans un mot en -re singulier (« mon
-          père dormait » -> pɛʁ) ou si les groupes rythmiques en deviennent
+          père dormait » -> pɛʁ), dans un nombre en -e (onze à seize,
+          trente à soixante, NOMBRES_E : « cinquante pour cent » ->
+          sɛ̃-kɑ̃t-puʁ, « trente jours » -> tʁɑ̃t-ʒuʁ) ou si les groupes rythmiques en deviennent
           moins réguliers (score de Rythme inférieur au vers sans ce e) ;
         - jamais devant le t euphonique (aime-t-il, 1.10 : le t attaché par
           un trait d'union ; « t' » élidé n'en est pas un, « tu t'agites
@@ -312,10 +314,49 @@ e_final_prononce?.
      s->z (« les amis » -> le-za-mi), d->t (« quand il » -> kɑ̃-til),
      g->k, b->p, z->s, t (« est autre » -> ɛ-totʁ), x -> z (« beaux
      yeux » -> bo-zjø), n/m après voyelle nasale (« un art » -> œ̃-naʁ), r
-     final restauré quand espeak-ng l'a supprimé (« qu'amer aucun » ->
-     ka-meʁ-o-kœ̃), f -> v (« neuf ans » -> nœ-vɑ̃, « neuf heures »). Aussi pour les pluriels en -ts/-ns/-nts (« fronts
+     final restauré quand espeak-ng l'a supprimé (« aimer encore » ->
+     ɛ-meʁ-ɑ̃-kɔʁ), f -> v (« neuf ans » -> nœ-vɑ̃, « neuf heures »). Aussi pour les pluriels en -ts/-ns/-nts (« fronts
      étoilés » -> fʁɔ̃-ze-twa-le). Une PAUSE graphique bloque la liaison.
      Côté aligneur : 2.9 c (nasale + liaison), 2.10 (consonne de frontière).
+     Le r restauré est celui de l'infinitif en -er (« aller à la chasse » ->
+     a-leʁ-a-la-ʃas, « pour le quitter enfin » -> ki-teʁ-ɑ̃-fɛ̃) : l'aligneur
+     le rend à tout mot en -r, et oter_r_restaure (syllabes.rb) l'ôte
+     a) devant une pause graphique (« travailler, alors » -> tʁa-va-je-a-lɔʁ),
+     b) après un déterminant qui n'est jamais pronom (DETERMINANTS_DU_NOM :
+        un, du, au, ce, cet, mon, ton, son, notre, votre, quel, chaque,
+        quelque, aucun, nul), car le mot est alors un nom (« un cerisier en
+        fleur » -> sə-ʁi-zje-ɑ̃-flœʁ, « son passager allait »). Pas après le,
+        la, l', les, leur, pronoms devant un infinitif. Sauf les adjectifs
+        de ADJECTIFS_EN_ER (léger, entier, singulier, princier), qui gardent
+        leur r devant leur nom (« un léger ennui » -> le-ʒeʁ-ɑ̃-nyi, « un
+        singulier effet » -> sɛ̃-gy-ljeʁ-e-fɛ ; premier, dernier sont liés
+        par espeak-ng lui-même).
+     Limites : un nom sans déterminant devant lui, ou après le, l', garde son
+     r (« le sentier étroit ») ; un adjectif hors de la liste le perd
+     après un déterminant (« un grossier animal »). Le
+     compte de syllabes ne change pas. « amer », dont le r se dit toujours,
+     est écrit « amère » pour espeak-ng (2.1 e).
+     Mots en -ant (lier_mots_en_ant, syllabes.rb) : le participe et
+     l'adjectif en -ant se lient par un t devant une initiale vocalique,
+     un h muet ou un y-glide, sans pause (« en fumant une cigarette » ->
+     ɑ̃-fy-mɑ̃-tyn, « ayant étudié » -> ɛ-jɑ̃-te-ty-dje, « éblouissant et
+     frêle »), liaison qu'espeak-ng fait rarement. En vers classique et en
+     vers contemporain soutenu, pas en registre parlé. Pas après un
+     déterminant (DETERMINANTS_DU_NOM, le, l') : le mot est alors un nom,
+     qui ne se lie pas (« un enfant à nourrir », « l'instant où ») ; après
+     « en », le ou l' est un pronom (« en le voyant arriver » ->
+     vwa-jɑ̃-ta-ʁi-ve). Les adverbes et prépositions de SANS_LIAISON_EN_ANT
+     (maintenant, pendant, avant, devant, durant, pourtant, cependant,
+     autant, tant, quant, auparavant, dorénavant) gardent la lecture
+     d'espeak-ng (« tant aimé », « quant à » liés ; « maintenant il » non).
+     Tirée d'une feuille de lecture (26 sites liés sur 30 pour les
+     participes et adjectifs, aucun sur 9 pour les noms). Limites : un nom
+     sans déterminant devant lui est lié (« sans carburant ou ») ; un
+     participe après le, l' pronom sans « en » ne l'est pas
+     (« l'encourageant au contraire »). Le compte de syllabes ne change pas.
+     Composés : la liaison se fait aussi à travers un trait d'union (« peut-
+     être » -> pø-tɛtʁ, « c'est-à-dire » -> sɛ-ta-diʁ, « États-Unis » ->
+     e-ta-zy-ni), le composé étant lu comme ses mots séparés (2.1 d).
 
 
 2. ALIGNEMENT LETTRES -> PHONES (anti-fallback)
@@ -359,6 +400,40 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
           réécrit « -zi » après s, x, z (liaison, que phonemizer_ffi perd en
           lisant chaque morceau entre tirets à part : songez-y -> sɔ̃-ʒe-zi),
           « -i » ailleurs ;
+        - trait d’union devant une voyelle ou un h (peut-être, c’est-à-dire,
+          bien-aimé, États-Unis, quelques-uns, fais-en) : remplacé par une
+          espace. phonemizer_ffi lit chaque morceau entre tirets à part, et
+          la liaison manquait (pø-ɛtʁ, « paraît-il » mal aligné) ; le composé
+          se lit désormais comme ses mots séparés : pø-tɛtʁ, sɛ-ta-diʁ,
+          bjɛ̃-nɛ-me, e-ta-zy-ni, kɛl-kə-zœ̃ (une syllabe de plus), fɛ-zɑ̃ ;
+          noʁ-ɛst (nord-est). Sans liaison là où espeak-ng n’en fait pas
+          entre deux mots (là-haut, pot-au-feu, avant-hier). Devant une
+          consonne, le trait d’union reste (est-ce, rez-de-chaussée), comme
+          ceux du t euphonique et du pronom -y. Il reste aussi, pour
+          qu'aucune liaison ne le franchisse (sans_liaison_en_compose?),
+          après un premier mot en -s, -x ou -z qui n'est pas un mot liant :
+          c'est un nom, dont la consonne finale ne se lie pas en composé
+          (porcs-épics -> pɔʁk-e-pik, guets-apens, arcs-en-ciel ->
+          aʁk-ɑ̃-sjɛl, bêtes-à-corne, nez-à-nez -> ne-a-ne, Jules-Antoine ->
+          ʒyl-ɑ̃-twan). La liaison passe après un mot liant (mot_liant? :
+          déterminant, préposition, nombre, adjectif qui se place avant le
+          nom, listes de mots_outils.rb, et MOTS_LIANTS_EN_PLUS : très, plus,
+          moins, mieux, pis, pas, nous, vous, ils, elles, bas, tiers) :
+          quelques-uns, beaux-arts, sous-entendu, très-humble, trois-étoiles,
+          bas-empire -> ba-zɑ̃-piʁ ; devant « en » final, après un verbe
+          (fais-en, parlons-en) ; entre deux mots à majuscule dont le second
+          est au pluriel (États-Unis, Champs-Élysées). Le même mot répété
+          autour de « à » ou « en » se lit d’un tenant (MOT_REPETE_EN_COMPOSE :
+          vis-à-vis -> vi-za-vi, pas-à-pas -> pa-za-pa, deux-à-deux), sauf
+          un nom en -s, -x ou -z (nez-à-nez, dos-à-dos). Elle passe aussi
+          après un nom pluriel en -es suivi directement d’un autre mot, hors
+          noms propres : c’est un couple libre de deux noms, lu comme deux
+          mots (poètes-éditeurs -> pɔ-ɛ-tə-ze-di-tœʁ, hommes-oiseaux ->
+          ɔ-mə-zwa-zo), alors que les composés figés finissent par une
+          consonne + s (porcs, guets, arcs) ou passent par à, au, aux, en
+          (bêtes-à-corne). Limites : cette distinction tient à la forme du
+          mot, non à son sens ; un adjectif hors des listes ne se lie pas
+          (frais-ouvert) ;
         - « aï », « oï » en fin de mot (haï, haïe, Sinaï, Mastaï) ou devant
           -le(s) (zoïle) : espeak-ng lisait le ï glide (aj, zɔjl) ; réécrit
           « ahi », « ohi » (a-i, zo-il), comme « ouï » -> « ouhi ». Ailleurs,
@@ -378,14 +453,25 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         chez Racine (a-ʁɔ̃). « sh » lu s + h muet à la jointure d’un composé
         (S_H_LU_Z : gentilshommes, Malesherbes, transhumance), qu’espeak-ng
         lit ʃ : il s’écrit z (ʒɑ̃-ti-zɔm, ma-lə-zɛʁb, tʁɑ̃-zy-mɑ̃s).
+        « de son » devant une voyelle ou un h (DE_SON_AVANT_VOYELLE) :
+        après « de », espeak-ng lit « son » comme le nom, sans liaison
+        (« de son âme » -> də-sɔ̃-am, quand « à son âme », « de mon âme »
+        sont liés) ; une virgule après « de », pour lui seul, les fait lire
+        à part : də-sɔ̃-nam, də-sɔ̃-ni-vʁɛs. Les pauses du vers se lisent
+        sur le vers, non sur ce texte. Limite : le nom lui-même (« un bruit
+        de son aigu »), rare.
+        « amer(s) » (AMER) -> « amère(s) » : espeak-ng le lisait sans r,
+        comme un infinitif (a-me) ; a-mɛʁ, « des fruits amers et doux » ->
+        a-mɛʁ-ze-du. « amertume », « ramer » ne changent pas.
      f) NOMBRES (nombres.rb) : un nombre en chiffres est lu en lettres,
         ordinal compris (« depuis 30 ans » -> trente, « le 17è » ->
         dix-septième, « 1er », « 2nde », « 9 ans » -> nœ-vɑ̃), comme les
         milliers groupés (« 600 000 » -> six cent mille, espace insécable ou
         fine comprise), les décimaux (« 1,5 » -> un virgule cinq) et les
         heures (« 1h23 » -> une heure vingt-trois, « 5h » -> cinq heures) ;
-        ses mots portent tout l'empan des chiffres (tokens, graphies), h et
-        virgule compris. Deux lectures (Scansion.avec_nombres, option
+        le signe % se lit « pour cent », après un nombre (« 50 % », lu même
+        en lecture prudente) ou seul (« cent % ») ; ses mots portent tout
+        l'empan des chiffres (tokens, graphies), h, virgule et % compris. Deux lectures (Scansion.avec_nombres, option
         nombres: d'analyser_lignes) :
         - prudente (défaut, textes récoltés) : seulement dans un vers qui a
           d'autres mots. Restent muets une ligne sans autre mot (date
@@ -412,7 +498,9 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
 2.3  CONSONNES : digrammes et lettres.
      a) ch->ʃ, sh->ʃ (Ashod, shako ; « déshabiller » garde s + h muet,
         dezabije ; gentilshommes : l muet, s lu z, h muet, voir 2.1 e), ph->f, th->t, qu->k, ss->s, ck->k, sch->ʃ (Eschyle, Porsche),
-        gn->ɲ (ou n, parfois n+j : « éteignent » -> etɛnj).
+        gn->ɲ (ou n, parfois n+j : « éteignent » -> etɛnj), ng->ŋ quand
+        espeak-ng dit ŋ (emprunts en -ing : « camping » -> kam-piŋ ; le n
+        n'est pas absorbé en nasale).
      b) Lettres doublées prononcées une fois (« belle », « bonne »,
         « pierre ») ; en fin de mot devant le même son, voir 2.10 c.
      c) X -> ks, s/z (« six », « dix »), ɡz (« existe » -> ɛɡzist), ou muet en
@@ -423,6 +511,10 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         (ASSOURDISSEMENT_FINAL : Austerlitz -> …lits).
      f) Un h réellement prononcé par espeak-ng est consommé (hier -> hiəʁ
         dans certains contextes).
+     g) r non dit par espeak-ng après une voyelle et devant une consonne
+        (emprunt lu à l'anglaise : « parking » -> pɑkiŋ) : rendu (r
+        restauré), pɑʁ-kiŋ. Pas devant l (waterloo, 2.6), ni dans une finale
+        muette (« premiers échecs » -> pʁə-mje-ze-ʃɛk).
 
 2.4  C/G DOUX ET -TION.
      a) Devant e i y é è ê (VOYELLES_ADOUCISSANTES) : c->s, g->ʒ ; « c’est »
@@ -452,7 +544,9 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         restante est absorbée au lieu de faire échouer le vers.
      b) Lettre voyelle ouvrant une queue muette de 2+ lettres devant un phone
         consonne : sautée avec toute la queue (boeufs -> bø). Sauf queues en
-        -x (liaison : beaux yeux -> bo-zjø) et -ent/-nt (1.10 prioritaire) ;
+        -x (liaison : beaux yeux -> bo-zjø), queue dont la consonne de liaison
+        suit devant un mot à initiale vocalique (jouait un air -> ʒwɛ-tœ̃-nɛʁ,
+        avouait-il : le t n'est pas avalé) et -ent/-nt (1.10 prioritaire) ;
         les queues d’une seule lettre (le u de « tu ») ne sont pas concernées.
      c) Silences lexicaux : h muet ; g après n devant consonne (« longtemps »
         -> lɔ̃tɑ̃) ; p après m (« compte » -> kɔ̃t) et devant t (sept -> sɛt) ;
@@ -662,17 +756,39 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         éditeur », « existe-t-il | rien ») ; un groupe qui finit par un sujet
         inversé, un démonstratif complément ou « quoi » après préposition
         porte son accent et ne se
-        recolle pas au suivant comme un groupe de mots fonctionnels ;
-     f) mode contemporain : deux mots pleins se séparent (« reflets |
-        dérisoires », « mes pères | criaient ») ; en classique, non (« la
-        belle table ronde ») ; le participe après un nom ouvre un groupe en
-        classique (« la date | choisie »), reconnu à sa terminaison (-é, -i,
-        -u, -is, -it…) sauf celles qu'aucun participe n'a : -que/-gue
-        (« fleur antique »), voyelle + u hors « eu » (« grand oiseau »,
-        « ciel bleu »), -ai/-oi hors -ait/-oit (« vieux roi », « joie »),
-        -ui hors -oui (« sombre ennui » ; « ébloui » reste), -nuit/-ruit
-        hors -truit (« nuit », « bruit ») ; « esprit », « génie », « ami »,
-        « beauté » restent pris pour des participes ; un verbe fini aussi, frontière
+        recolle pas au suivant comme un groupe de mots fonctionnels ; un
+        pronom toujours sujet (je, tu, il, ils, on ; pas elle, nous, vous,
+        toniques après une préposition) ouvre sa proposition après un mot
+        plein (« les jours s'en vont | je demeure », « ou bien | je peux »),
+        pas après un mot fonctionnel (« et je », « qui je suis ») ;
+     f) en classique, deux mots pleins restent ensemble (« la belle table
+        ronde ») ; en contemporain, ils se séparent (« reflets |
+        dérisoires », « mes pères | criaient ») : des groupes fins, à peu
+        près un par mot plein, que lisent aussi le e caduc (1.2 b) et le
+        tirage (3.2). En classique, le
+        participe après un nom ouvre un groupe quand il ouvre son
+        complément (préposition, du, des, en : « la date | choisie au fond de ta pensée », « un prêtre | ami
+        des lois ») ; sans complément il ferme le groupe de son nom comme
+        un adjectif (« le sol sacré », « un vent glacé | pleurait », « sera
+        l'ombre infinie »). Il coupe pourtant sans complément s'il finit en
+        -it/-ît (souvent un verbe fini : « le jour | fuit », « fit »,
+        « doit »), s'il porte un pronom élidé (« Colette | t'oublie »),
+        devant une comparaison (« tendus | aussi bien que », « ainsi
+        qu'un œil ») ou si le nom finit sur la césure de l'alexandrin
+        (« un chef | hardi », le mètre accentue la syllabe 6). Le
+        participe est reconnu à sa terminaison (-é, -i, -u, -is, -it…)
+        sauf celles qu'aucun participe n'a : -que/-gue (« fleur
+        antique »), voyelle + u hors « eu » (« grand oiseau », « ciel
+        bleu »), -ai/-oi hors -ait/-oit (« vieux roi », « joie »), -ui
+        hors -oui (« sombre ennui » ; « ébloui » reste), -nuit/-ruit hors
+        -truit (« nuit », « bruit »). Un adjectif usuel antéposé (grand,
+        beau, seul, vain, doux, pâle…) après un déterminant, une
+        préposition ou « et » tient à son nom : « une grande beauté »,
+        « du bel esprit », « d'un seul mot | l'abîme » (sauf sur la césure
+        de l'alexandrin) ; pas en contemporain, où le lecteur coupe (« un
+        petit | plaisir »). Reste ambigu le
+        présent en -ie/-ue (« ta nuance varie » comme « sa terre
+        chérie »). Un verbe fini ouvre aussi un groupe, frontière
         sujet | verbe (« les repus | commençaient », « les étoiles du soir |
         brillent »), avec ses clitiques (« des ondulations | leur donna »,
         « les flots | se brisent »). Sans dictionnaire, le verbe n'est
@@ -681,7 +797,23 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         futur en -er-/-ir- (« emplira »), passé simple en -a après consonne
         (« enchanta »), imparfait en -ait hors fait, trait, lait, hait
         (« portrait », « parfait »). Le présent en -e (« gronde », « sort »)
-        reste indiscernable d'un nom et n'ouvre pas de groupe. Force de
+        n'est reconnu qu'à sa place : un mot plein pris entre un groupe
+        nominal (mots pleins précédés d'un déterminant) et un article, un
+        possessif ou un démonstratif (pas du, des, de) ouvre un groupe,
+        s'il a une fin de verbe (-e, -t, -d, -a, -er, -ir, -re, -oir ; pas
+        -ique, -ible, -ment, -ée, ni encore, pourtant, souvent…) : « Vienne
+        la nuit | sonne l'heure », « Sous le pont Mirabeau | coule la
+        Seine », « Le silence | étend son velours » ; « le sang glorieux |
+        les arrose » reste. Le déterminant qui suit un verbe ainsi placé
+        (reconnu par sa place ou par sa fin : « emplira les voiles
+        blanches ») n'ouvre pas de groupe : le verbe prend son complément
+        ou son sujet inversé. Sauf si le verbe n'a pas ouvert de groupe
+        (« Les Amours font hâter | le pas ») ou s'il finit sur la césure
+        de l'alexandrin (« Le couchant empourprait | mes vêtements de
+        deuil » : le mètre y met l'accent ; l'octosyllabe n'a pas de
+        césure obligée). Un adjectif antéposé usuel n'est plus pris pour un
+        verbe (« d'un seul mot | l'abîme ») ; reste l'adjectif postposé à
+        fin de verbe (« son front | délicat une double couronne »). Force de
         proposition : un verbe d'une syllabe rejoint ses compléments
         (« Tout rayonnement | vient du centre ») ;
      g) un groupe d'UNE syllabe rejoint un voisin, à travers la plus faible
@@ -710,6 +842,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         (CESURES_TOUS_REGIMES).
      Les groupes nourrissent le score de rythme (3.2) et donc la règle du e
      caduc (1.2 b, « moins réguliers ») : changer les groupes change des e.
+     En contemporain, ce sont les groupes fins (un par mot plein).
 
 3.4  RE-SCAN CLASSIQUE (mode :classique ; Classique.ligne_auto) : un vers hors
      mètre pair est re-scanné, et le re-scan n'est retenu que s'il mène le
@@ -823,6 +956,10 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         ou après un autre accent. Distance à l'accent suivant : 3 syllabes
         sans coût, 2 ou 4 : 0,5, au-delà 0,5 par syllabe ; à égalité,
         la candidate la plus proche du milieu de la suite, puis la plus tôt.
+        Début de vers : aucun accent ne précède la première syllabe ; elle
+        perd 2 (DECOTE_PREMIERE) et la deuxième est candidate d'office
+        (au moins 1, POIDS_DEUXIEME, même schwa ou atone) : « lɔʁ-ˌskə-ʒə-ˈfy »,
+        « tɑ̃-ˌdi-kə-la-nyi-ˈtɔ̃b ».
         Ex. « la-ˌmɛ-mə-ˌma-ti-ˈne |-dɑ̃-la-ˈfʁɑ̃s |-ɑ̃-ˈtjɛʁ »,
         « la-so-ˈsja-lə |-ˌde-mə-zy-ˈʁe ».
      c) Lecture imposée : « ˌ » marque un accent de diction ; un « ˈ » hors

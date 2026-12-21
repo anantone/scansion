@@ -2,9 +2,21 @@
 
 # Syllabes : décompte (compter_syllabes, noyau_syllabique?) et découpage par
 # tirets de Resultat#phones (marquer_syllabes, attaque_valide?,
-# geminer_prefixe_in, forcer_liaisons). Voir docs/scansion_rules.txt, section 5 (et 2.8 h,
-# 2.10 a pour le noyau).
+# geminer_prefixe_in, oter_r_restaure, lier_mots_en_ant, forcer_liaisons). Voir
+# docs/scansion_rules.txt, section 5 (et 2.8 h, 2.10 a pour le noyau ; 1.13 pour les liaisons).
 module Scansion
+  # Déterminants du nom masculin singulier qui ne sont jamais pronoms devant
+  # un verbe : le mot en -er qui les suit est un nom (voir oter_r_restaure).
+  DETERMINANTS_DU_NOM = %w[un du au ce cet mon ton son notre votre quel chaque quelque aucun nul].freeze
+  # Adjectifs en -er au r muet qui se placent avant le nom : après un
+  # déterminant, ils ne sont pas pris pour un nom (voir oter_r_restaure).
+  # Les quatre que portent presque tous les cas relevés.
+  ADJECTIFS_EN_ER = %w[léger entier singulier princier].freeze
+  # Adverbes et prépositions en -ant : leur liaison reste celle d'espeak-ng
+  # (voir lier_mots_en_ant).
+  SANS_LIAISON_EN_ANT = %w[maintenant pendant avant devant durant pourtant cependant autant tant quant
+                           auparavant dorénavant].freeze
+
   class << self
     # Ce cluster de consonnes est-il une attaque de syllabe française valide ?
     # consonne seule ; obstruente+liquide(+glide) ; obstruente+glide ;
@@ -143,6 +155,77 @@ module Scansion
       end
     end
 
+    # Le r final qu'espeak-ng ne dit pas, restauré devant une voyelle
+    # (consonne_liaison_r), est celui d'un infinitif en -er : « aller à la
+    # chasse » -> a-leʁ-a. L'aligneur, qui lit mot à mot, le rend à tout mot
+    # en -r. Il est ôté ici :
+    # - devant une pause graphique, qui bloque toute liaison (« de retourner
+    #   travailler, alors » -> tʁa-va-je-a-lɔʁ) ;
+    # - après un déterminant qui n'est jamais pronom (DETERMINANTS_DU_NOM) :
+    #   le mot est alors un nom (« un cerisier en fleur » -> sə-ʁi-zje-ɑ̃,
+    #   « son passager allait »). Pas après le, la, l', les, leur, pronoms
+    #   devant un infinitif (« le quitter enfin »).
+    #   Sauf les adjectifs de ADJECTIFS_EN_ER, qui gardent leur r devant leur
+    #   nom (« un léger ennui » -> le-ʒeʁ-ɑ̃-nyi, « un singulier effet » ;
+    #   premier, dernier sont liés par espeak-ng et ne passent pas par ici).
+    # Limites : un nom sans déterminant devant lui, ou après le, l', garde son
+    # r ; un adjectif hors de la liste le perd après un déterminant (« un
+    # grossier animal »). Le compte de syllabes ne change pas. Modifie
+    # words_out en place.
+    def oter_r_restaure(words_out, words, paused)
+      words_out.each_with_index do |w, k|
+        paires = w[:pairs]
+        mot = words[k].downcase
+        next unless paires.size > 1 && paires.last == ['ʁ', true] && mot.end_with?('r')
+
+        nom = k.positive? && !ADJECTIFS_EN_ER.include?(mot) && DETERMINANTS_DU_NOM.include?(words[k - 1].downcase)
+        next unless paused[k] || nom
+
+        w[:tags].pop if w[:tags].size == paires.size
+        paires.pop
+      end
+    end
+
+    # Liaison en t après un mot en -ant (participe ou adjectif) devant une
+    # initiale vocalique, un h muet ou un y-glide, sans pause : « en fumant
+    # une cigarette » -> ɑ̃-fy-mɑ̃-tyn, « ayant étudié », « éblouissant et
+    # frêle ». espeak-ng la fait rarement ; le lecteur des lectures corrigées
+    # la fait (26 sites sur 30 d'une feuille de 2026-12-21). Pas :
+    # - en registre parlé (opts[:parle]) ;
+    # - après un déterminant (DETERMINANTS_DU_NOM, le, l') : le mot est un
+    #   nom, qui ne se lie jamais (« un enfant à nourrir », « l'instant où »).
+    #   Après « en », le ou l' est un pronom (« en le voyant arriver ») ;
+    # - pour les adverbes et prépositions de SANS_LIAISON_EN_ANT, laissés à
+    #   la lecture d'espeak-ng (« tant aimé », « quant à » liés ;
+    #   « maintenant il », « pendant un » non).
+    # Limites : un nom sans déterminant devant lui est lié (« sans carburant
+    # ou ») ; un participe après le, l' pronom sans « en » ne l'est pas
+    # (« l'encourageant au contraire »). Le compte de syllabes ne change pas.
+    # Modifie words_out en place.
+    def lier_mots_en_ant(words_out, words, paused, opts)
+      return if opts[:parle]
+
+      words_out.each_with_index do |w, k|
+        mot = words[k].downcase
+        paires = w[:pairs]
+        next unless mot.end_with?('ant') && !SANS_LIAISON_EN_ANT.include?(mot) && !nom_en_ant?(words, k)
+        next unless paires.any? && paires.last.first.match?(PHONEME_VOYELLE) &&
+                    son_de_liaison(mot, words[k + 1], paused[k]) == 't'
+
+        paires << ['t', false]
+        w[:tags] << [w[:word].size - 1, w[:word].size] # le t final écrit
+      end
+    end
+
+    # Le mot en -ant d'indice +indice+ suit-il un déterminant (c'est alors un nom) ?
+    def nom_en_ant?(words, indice)
+      return false unless indice.positive?
+
+      avant = words[indice - 1].downcase
+      DETERMINANTS_DU_NOM.include?(avant) ||
+        (%w[le l].include?(avant) && !(indice > 1 && words[indice - 2].casecmp?('en')))
+    end
+
     # Son de liaison de +mot+ devant +suivant+ (forcer_liaisons), ou nil.
     def son_de_liaison(mot, suivant, pause)
       return if suivant.nil? || pause || !liaison_initiale?(suivant) || h_aspiré?(suivant.downcase) ||
@@ -206,5 +289,6 @@ module Scansion
 
   # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
   private_class_method :attaque_valide?, :liaison_avant_glide?, :liaison_phone?, :noyau_syllabique?,
-                       :apres_groupe_liquide?, :geminer_prefixe_in, :forcer_liaisons, :son_de_liaison
+                       :apres_groupe_liquide?, :geminer_prefixe_in, :forcer_liaisons, :son_de_liaison,
+                       :oter_r_restaure, :lier_mots_en_ant, :nom_en_ant?
 end
