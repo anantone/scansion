@@ -17,7 +17,8 @@ surface = {
             traiter_ligne traiter_lignes],
     labo: %i[cache_pour detecter_mode_depuis liaison_initiale? mots_de normaliser_entree premiere_passe
              scander_ligne],
-    internes: %i[calculer_scansion changements_de_langue compter_syllabes consonne_attendue cr_e_prononce?
+    internes: %i[avec_liaison_initiale liaisons_de_vers
+                 calculer_scansion changements_de_langue compter_syllabes consonne_attendue cr_e_prononce?
                  e_final_avant_voyelle? e_final_elidable? elide_devant? entree_espeak espeak_brut
                  finale_e_muet? finale_ent? finale_muette_depuis? glide_y? h_aspiré? initiale_vocalique?
                  lettre_voyelle? lettres_ordinaires marquer_syllabes marques_lecture marques_pause

@@ -1698,6 +1698,53 @@ RSpec.describe Scansion do
     end
   end
 
+  describe 'liaison d’un vers au suivant (règle 1.13)' do
+    # +vers+ => IPA d'espeak (stub) ; rend les lectures du poème
+    def lire(poeme, mode: :contemporain, registre: :soutenu)
+      allow(described_class).to receive(:espeak) { |l| poeme.fetch(l, '') }
+      described_class.traiter_lignes(poeme.keys, mode: mode, registre: registre).map(&:phones)
+    end
+
+    it 'ouvre le vers par la consonne finale du précédent devant à, au, aux, en' do
+      poeme = { 'pour nous qui sommes exceptionnels' => 'puʁnukisɔmɛksɛpsjɔnɛl', 'à leurs yeux' => 'alœʁzjø' }
+      expect(lire(poeme).last).to eq('za-lœʁ-zjø')
+      expect(lire({ 'je vais chez' => 'ʒəvɛʃe', 'en ville' => 'ɑ̃vil' }).last).to eq('zɑ̃-vil')
+    end
+
+    it 'garde le compte de syllabes et porte la consonne sur la première lettre du vers' do
+      poeme = { 'des jours entiers' => 'deʒuʁɑ̃tje', 'au soleil' => 'osɔlɛj' }
+      allow(described_class).to receive(:espeak) { |l| poeme.fetch(l, '') }
+      r = described_class.traiter_lignes(poeme.keys, mode: :contemporain).last
+      expect(r.syllabes).to eq(3)
+      expect(r.graphies.first.map { |g| [g.phones, g.char_debut, g.char_fin] }).to eq([['z', 0, 1], ['o', 0, 1]])
+    end
+
+    it 'traverse une ligne vide, pas une ponctuation' do
+      expect(lire({ 'les jours entiers' => 'leʒuʁɑ̃tje', '' => '', 'à la mer' => 'alamɛʁ' }).last).to eq('za-la-mɛʁ')
+      expect(lire({ 'dans les recoins,' => 'dɑ̃leʁəkwɛ̃', 'en quête' => 'ɑ̃kɛt' }).last).to eq('ɑ̃-kɛt')
+    end
+
+    it 'ne lie ni après un pluriel en -es, ni après une consonne déjà dite, ni devant un autre mot' do
+      expect(lire({ 'les étoiles' => 'lezetwal', 'à midi' => 'amidi' }).last).to eq('a-mi-di')
+      expect(lire({ 'un os' => 'œ̃nɔs', 'à ronger' => 'aʁɔ̃ʒe' }).last).to eq('a-ʁɔ̃-ʒe')
+      expect(lire({ 'des caresses appuyées' => 'dekaʁɛsapɥije', 'à midi' => 'amidi' }).last).to eq('a-mi-di')
+      expect(lire({ 'les jours entiers' => 'leʒuʁɑ̃tje', 'et la mer' => 'elamɛʁ' }).last).to eq('e-la-mɛʁ')
+    end
+
+    it 'vaut en vers classique, pas en registre parlé' do
+      poeme = { 'des jours entiers' => 'deʒuʁɑ̃tje', 'au soleil' => 'osɔlɛj' }
+      expect(lire(poeme, mode: :classique).last).to eq('zo-sɔ-lɛj')
+      expect(lire(poeme, registre: :parle).last).to eq('o-sɔ-lɛj')
+    end
+
+    it 'passe par la couche accents, après le tirage 3.2' do
+      poeme = { 'des jours entiers' => 'deʒuʁɑ̃tje', 'au soleil' => 'osɔlɛj' }
+      allow(described_class).to receive(:espeak) { |l| poeme.fetch(l, '') }
+      a = Scansion::Accents.analyser_lignes(poeme.keys, mode: :contemporain)
+      expect(a.last.syllabes.first).to start_with('z')
+    end
+  end
+
   describe 'r final restauré devant une voyelle (règle 1.13)' do
     def scan(line, raw, mode = :contemporain)
       allow(described_class).to receive(:espeak).and_return(raw)

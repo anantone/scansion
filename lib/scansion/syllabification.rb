@@ -22,6 +22,7 @@ require_relative 'mots_outils'
 require_relative 'entree_espeak'
 require_relative 'regles_alignement'
 require_relative 'syllabes'
+require_relative 'liaison_de_vers'
 
 # Module principal du gem scansion : scansion (syllabification) des vers
 # français — phonétisation espeak-ng via phonemizer_ffi, alignement
@@ -1723,8 +1724,10 @@ module Scansion
     # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
     # @param cache [Hash, nil] cache partagé optionnel (aussi réutilisé par la
     #   couche accents pour le tirage contemporain, règle 3.2)
+    # @param lier_les_vers [Boolean] liaison d'un vers au suivant (règle 1.13) ;
+    #   false pour la couche accents, qui l'ajoute après son tirage 3.2
     # @return [Array<Scansion::Resultat>] un résultat par ligne (dans l'ordre)
-    def traiter_lignes(lines, mode: :auto, cache: nil, registre: :soutenu)
+    def traiter_lignes(lines, mode: :auto, cache: nil, registre: :soutenu, lier_les_vers: true)
       cache = cache_pour(cache)
       first = premiere_passe(lines, cache)
       counts = first.map { |r| r&.syllabes }
@@ -1737,7 +1740,7 @@ module Scansion
       cibles = mode == :classique ? Classique.cibles_du_schema(counts) : []
       # poème isométrique : un vers court d'une ou deux syllabes vise ce mètre
       dominant = mode == :classique ? Classique.metre_dominant(counts) : nil
-      lines.each_with_index.map do |l, i|
+      lus = lines.each_with_index.map do |l, i|
         r = traiter_ligne(l, mode: mode, cache: cache, registre: registre, cible: cibles[i],
                              dominant: cibles[i] ? nil : dominant)
         # règle 3.1 (Scansion::Classique) : mode contemporain, registre
@@ -1748,6 +1751,11 @@ module Scansion
         end
         r
       end
+      return lus unless lier_les_vers
+
+      # liaison d'un vers au suivant (règle 1.13, liaison_de_vers.rb)
+      sons = liaisons_de_vers(lines, lus, parle: registre == :parle && mode == :contemporain)
+      lus.each_with_index.map { |r, i| avec_liaison_initiale(r, sons[i]) }
     end
 
     # Options de scander_ligne et leurs valeurs par défaut (l'ordre fait la

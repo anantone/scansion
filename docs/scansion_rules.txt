@@ -354,6 +354,27 @@ e_final_prononce?.
      sans déterminant devant lui est lié (« sans carburant ou ») ; un
      participe après le, l' pronom sans « en » ne l'est pas
      (« l'encourageant au contraire »). Le compte de syllabes ne change pas.
+     D'un vers au suivant (liaison_de_vers.rb, appelé par traiter_lignes et
+     par Accents.analyser_lignes après le tirage 3.2) : chaque vers se lit
+     seul, mais un vers reçoit la consonne finale du précédent quand
+     a) aucune ponctuation ne suit le dernier mot du vers précédent (une
+        ligne vide peut les séparer : sans ponctuation, la lecture enchaîne
+        d'une strophe à l'autre),
+     b) ce mot finit par un s, un x ou un z écrit qu'il ne fait pas entendre
+        (pas « os », « six ») et que ne précède pas un e muet (pas le pluriel
+        en -es, ni « appuyées » ; « chez », « les », « tu es » passent),
+     c) le vers commence par « à », « au », « aux » ou « en ».
+     La consonne, z, ouvre la première syllabe du vers : « pour nous qui
+     sommes exceptionnels / à leurs yeux » -> za-lœʁ-zjø ; « je m'en vais /
+     au vent mauvais » -> zo-vɑ̃-mo-vɛ. Elle porte la lettre du premier son
+     du vers (graphies), la sienne étant dans le vers d'avant. En vers
+     classique et en vers contemporain soutenu, pas en registre parlé. Le
+     compte de syllabes ne change pas. Une lecture imposée garde la sienne.
+     Tirée d'une feuille où le lecteur juge la liaison juste pour un lecteur
+     à 22 fins de vers sur 23 (la vingt-troisième attendait une virgule) ;
+     lui-même la dit deux fois sur trois. Aucune autre liaison ne passe d'un
+     vers à l'autre : hors de ce cas, elle se fait une fois sur trois, sans
+     règle dans les mots.
      Composés : la liaison se fait aussi à travers un trait d'union (« peut-
      être » -> pø-tɛtʁ, « c'est-à-dire » -> sɛ-ta-diʁ, « États-Unis » ->
      e-ta-zy-ni), le composé étant lu comme ses mots séparés (2.1 d).

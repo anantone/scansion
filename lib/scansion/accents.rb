@@ -433,8 +433,10 @@ module Scansion
         # régime résolu UNE fois, puis transmis : syllabification et accents
         # travaillent ainsi sous le même régime
         mode = Scansion.detecter_mode(lines, cache: cache) if mode == :auto
-        results = Scansion.traiter_lignes(lines, mode: mode, cache: cache, registre: registre)
+        results = Scansion.traiter_lignes(lines, mode: mode, cache: cache, registre: registre, lier_les_vers: false)
         contemporain = (mode == :contemporain)
+        # liaison d'un vers au suivant (règle 1.13), posée après le tirage 3.2
+        liaisons = Scansion.liaisons_de_vers(lines, results, parle: contemporain && registre == :parle)
         tirage = contemporain && registre == :soutenu # 3.2 : registre soutenu seulement
         # cible du tirage 3.2 : mètre dominant du poème (vers contemporain) —
         # ex. un poème en octosyllabes tire les vers courts vers 8
@@ -450,6 +452,7 @@ module Scansion
           marques = nil
           # règle 3.2 (Scansion::Rythme) : tirage accentuel, mode contemporain
           calcule = tirage ? Scansion::Rythme.attraction_accent(text, res, cache: cache, target: cible) : res
+          calcule = Scansion.avec_liaison_initiale(calcule, liaisons[i])
           if transcriptions[i]
             impose = Scansion.resultat_impose(text, transcriptions[i])
             marques = Scansion.marques_lecture(transcriptions[i])
