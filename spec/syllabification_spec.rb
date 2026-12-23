@@ -1252,6 +1252,26 @@ RSpec.describe Scansion do
       expect(described_class.instance_variable_get(:@ffi_unavailable)).to be_nil
     end
 
+    # Les sons eux-mêmes, avec le vrai backend : les specs d'entree_espeak ne
+    # voient que le texte envoyé. Un trait d'union laissé après s, x ou z doit
+    # rester une coupure pour phonemizer_ffi, sinon la liaison revient
+    # (aʁkzɑ̃sjɛl).
+    it 'ne fait pas de fausse liaison dans un composé (arcs-en-ciel)' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'arcs-en-ciel' => 'aʁkɑ̃sjɛl', 'porcs-épics' => 'pɔʁkepik', 'guets-apens' => 'gɛapɛn',
+        'nez-à-nez' => 'neane', 'Jules-Antoine' => 'ʒylɑ̃twan' }.each do |mot, ipa|
+        expect(described_class.espeak(mot)).to eq(ipa), mot
+      end
+    end
+
+    it 'fait la liaison des composés qui la demandent (États-Unis)' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'États-Unis' => 'etazyni', 'quelques-uns' => 'kɛlkəzœ̃', 'beaux-arts' => 'bozaʁ',
+        'vis-à-vis' => 'vizavi', 'peut-être' => 'pøtɛtʁ' }.each do |mot, ipa|
+        expect(described_class.espeak(mot)).to eq(ipa), mot
+      end
+    end
+
     context 'quand le backend FFI lève une erreur' do
       before do
         skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
