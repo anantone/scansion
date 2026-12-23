@@ -5,3 +5,6 @@ doc/
 .yardoc/
 html/
 pkg/
+.bundle/
+Gemfile.local
+Gemfile.local.lock
