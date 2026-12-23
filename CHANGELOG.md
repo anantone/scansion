@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 5.2.1 - 2026-12-23
+
+- **Specs sur les sons des composés**, avec le vrai phonemizer_ffi : pas de fausse liaison dans « arcs-en-ciel », « porcs-épics », « guets-apens », « nez-à-nez », « Jules-Antoine » ; liaison faite dans « États-Unis », « quelques-uns », « beaux-arts », « vis-à-vis », « peut-être ». Les specs existantes ne vérifiaient que le texte envoyé à espeak-ng : une version de phonemizer_ffi qui lirait les composés d'un tenant aurait ramené la liaison (aʁkzɑ̃sjɛl) sans qu'aucune n'échoue. Aucun changement du code ni des analyses.
+
 ## 5.2.0 - 2026-12-23
 
 - **Documentation et commentaires relus contre le code** : README, `docs/scansion_rules.txt` et commentaires de `lib/`. Exemples périmés corrigés, fichiers manquants ajoutés aux listes, détection du régime par motif de longueurs décrite. Règle 3.1 : la description suit le code (au moins 70 % des voisins sur un mètre pair, 6, 8, 10 et 12 comptés ensemble, le plus fréquent servant de cible), et non plus « un même mètre ». Aucune lecture ne change.
