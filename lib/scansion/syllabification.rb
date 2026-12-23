@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 #
-# syllabification.rb — cœur du gem scansion : phonétisation (espeak-ng via
-# phonemizer_ffi en repli) + alignement lettres/phonèmes + restauration du
-# e muet + frontières et compte des syllabes (voir docs/scansion_rules.txt).
-# Le point d'entrée du gem est lib/scansion.rb (qui require aussi
-# scansion/accents et scansion/cli) ; on peut aussi ne charger que le cœur :
+# syllabification.rb — cœur du gem scansion : phonétisation (espeak-ng par
+# phonemizer_ffi d'abord, d'autres voies en repli : entree_espeak.rb) + alignement
+# lettres/phonèmes + restauration du e muet + frontières et compte des syllabes
+# (voir docs/scansion_rules.txt). Le point d'entrée du gem est lib/scansion.rb
+# (qui require aussi scansion/accents et scansion/cli) ; on peut aussi ne
+# charger que le cœur :
 #   require "scansion/syllabification"
 # (aucun require de phonemizer_ffi au chargement de ce fichier seul : les
 # backends sont chargés paresseusement dans Scansion.espeak ; scansion/accents,
@@ -100,21 +101,20 @@ module Scansion
                           'ei' => 1, 'ay' => 1, 'ey' => 1, 'ui' => 2,
                           'ue' => 1, 'oe' => 2 }.freeze # boeufs -> b-øo
 
-  # lettres dont la consonne finale fait liaison devant un mot à initiale
-  # vocalique (elle reste donc l'ATTAQUE de la syllabe suivante :
-  # les amis -> lɛ-za-mi ; est autre -> ɛ-totʁ ; ils chantent ici ->
-  # il-ʃɑ̃t-ti-si)
-  # Lettre finale -> sons de liaison possibles (dévoisement compris).
   # « ui » en deux voyelles après consonne + l/r (règle 2.8 h, lexicale) :
   # fluide, fluidité, superfluide, druide, druidesse.
   UI_VOYELLE = /(?:fl|dr)ui(?:d)/
 
+  # Lettres dont la consonne finale fait liaison devant un mot à initiale
+  # vocalique (elle reste donc l'ATTAQUE de la syllabe suivante :
+  # les amis -> le-za-mi ; est autre -> ɛ-totʁ).
+  # Lettre finale -> sons de liaison possibles (dévoisement compris).
   LETTRES_LIAISON = { 's' => %w[z s], 'x' => %w[z s], 'z' => %w[z s], 'd' => %w[t d],
                       't' => %w[t], 'g' => %w[k g], 'b' => %w[p b], 'n' => %w[n],
                       'm' => %w[m n], 'f' => %w[v] }.freeze
 
   # consonne finale prononcée avec sa valeur de liaison devant une voyelle
-  # (les amis -> lɛzami, quand il -> kɑ̃til, grand ami -> gʁɑ̃tami...)
+  # (les amis -> le-za-mi, quand il -> kɑ̃-til, grand ami -> gʁɑ̃-ta-mi...)
   LIAISON_FINALE = { 's' => 'z', 'z' => 's', 'd' => 't', 'g' => 'k', 'b' => 'p', 'f' => 'v' }.freeze
 
   # Monosyllabes grammaticaux à « e fixe » (schwa stable, NON caduc) : jamais
@@ -156,8 +156,9 @@ module Scansion
   # mots en -rre est prononcé devant une consonne, aussi en contemporain
   # (guerre -> gɛ-ʁə, tonnerre -> tɔ-nɛ-ʁə). Les mots en -Cre (astre, entre,
   # être, ombre…) n'y figurent plus : la règle générale 1.7 b leur donne
-  # leur e devant toute consonne. Devant une voyelle, une pause ou en fin de
-  # vers, l'élagage normal s'applique (élision / non compté).
+  # leur e devant toute consonne. Devant une pause, il reste compté dans les
+  # deux régimes ; devant une voyelle ou en fin de vers, l'élagage normal
+  # s'applique (élision / non compté).
   EXCEPTIONS_E_PRONONCE = %w[guerre tonnerre].freeze
 
   # Résultat de la scansion d'un vers (voir Scansion.traiter_ligne /
@@ -305,7 +306,6 @@ module Scansion
       end
     end
 
-    # Une lettre voyelle face à la tête de segment courante.
     # -es pluriel non déterminant en mode contemporain : PAS de restauration du
     # schwa de liaison (règle 1.3, pluriels, voir Scansion.pluriel_es_contemporain?)
     def pluriel_es_ignore?
@@ -654,11 +654,10 @@ module Scansion
       consumed = units.first(take).join
       rest = head[consumed.length..].to_s
       # espeak-ng fait parfois écho à la 2e lettre du digramme
-      # (pays -> p-ɛ-i, paysage -> p-ɛ-i-zaʒ) : on avale cet écho quand
-      # le mot se termine juste après le digramme, ou en milieu de mot
-      # avant une consonne (mais ou entendre garde la voyelle du mot
-      # suivant : mot suivant à initiale vocalique)
-      # « ay » + i n'est pas un écho (pays -> pe-i : voir ay_voyelle_i?)
+      # (règle 2.7 f) : on avale cet écho quand le mot se termine juste après le
+      # digramme, ou en milieu de mot avant une consonne (mais ou entendre garde
+      # la voyelle du mot suivant : mot suivant à initiale vocalique).
+      # « ay » + i n'est pas un écho (pays -> pɛ-i : voir ay_voyelle_i?)
       if digraph && !ay_voyelle_i?(rest) && rest.length == 1 && rest.match?(PHONEME_VOYELLE) &&
          (mot[(i + 2)..].to_s.match?(/\A(?:s|x)?\z/) ||
           (!Scansion.lettre_voyelle?(mot[i + 2]) && mot[i + 2])) &&
@@ -727,7 +726,7 @@ module Scansion
 
     # DIÉRÈSE : un « i » devant une voyelle pleine qu'espeak-ng a rendu
     # comme un glide compte pour DEUX syllabes en vers (lion -> li-jɔ̃,
-    # violent -> vi-jɔ-lɑ̃, dieu -> di-jø) — sauf « hier » [jɛʁ], scindé
+    # violent -> vi-jo-lɑ̃, dieu -> di-jø) — sauf « hier » [jɛʁ], scindé
     # seulement en re-scan ciblé (hi-er) ; de même un
     # « y » après consonne ou h (hyacinthe -> i-ja-sɛ̃t, hyène -> i-jɛn), mais
     # pas après voyelle (voyage, royaume) ni en tête de mot (yeux)
@@ -1041,7 +1040,7 @@ module Scansion
       true
     end
 
-    # -ll- après une voyelle se rend par j (aiguille -> ɛgij)
+    # -ll- après une voyelle se rend par j (fille -> fij)
     def consonne_ll_glide(ch, head)
       return unless ch == 'l' && i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) &&
                     head[0] == 'j'
@@ -1076,7 +1075,7 @@ module Scansion
       true
     end
 
-    # liaison d'une consonne finale devant une voyelle (les amis -> lɛzami,
+    # liaison d'une consonne finale devant une voyelle (les amis -> lezami,
     # fronts étoilés -> fʁɔ̃zetwal, quand il -> kɑ̃til, grand ami, neuf ans
     # -> nœvɑ̃...)
     # pluriel en -es : le e muet est prononcé avant la liaison
@@ -1251,11 +1250,9 @@ module Scansion
       true
     end
 
-    # EXCEPTIONS_E_PRONONCE avec tolérance pour le pluriel en -s/-x (astres, hydres,
-    # tonnerres, maîtres…)
     # e muet + s/x final (pluriel : « âmes », « nouvelles », « tables ») :
     # devant un mot à initiale vocalique, le e est PRONONCÉ avec liaison
-    # du s (« âmes hautaines » -> â-mə-zɔ-tɛn) — l'élagage ne le retire pas.
+    # du s (« nouvelles amours » -> nu-vɛ-lə-za-muʁ) — l'élagage ne le retire pas.
     # @private
     def pluriel_e_muet?(word)
       w = word.to_s.downcase
@@ -1291,6 +1288,7 @@ module Scansion
         !(mots_e && mots_e.include?(word.to_s.downcase))
     end
 
+    # EXCEPTIONS_E_PRONONCE, avec tolérance pour le pluriel (tonnerres).
     # @private
     def cr_e_prononce?(word)
       EXCEPTIONS_E_PRONONCE.any? { |w| word == w || ["#{w}s", "#{w}x"].include?(word) }
@@ -1306,12 +1304,12 @@ module Scansion
     # En contexte classique (dierese actif), le e final d'un mot en -Cre
     # (consonne + r + e : notre, vivre, âpre, spectre, meurtre, centre,
     # pauvre, ivre, ombre, sombre, décembre…) est COMPTÉ — no-tre, vi-vre,
-    # â-pʁə, mœʁ-tʁə… La règle 1.7 (e muet après -Cr- jamais compté) est une
-    # règle de prononciation moderne : elle ne s'applique qu'en mode
-    # contemporain (mode: :contemporain).
+    # â-pʁə, mœʁ-tʁə… En mode contemporain, la règle 1.7 en décide
+    # (re_e_garde_devant?).
     # En contexte classique, le e final de tout mot en -re est COMPTÉ
     # (notre -> no-tʁə, vivre -> vi-vʁə, mais aussi -ère/-oire/-ire :
-    # mère -> mè-re, chère -> chè-re, gloire -> gloi-re, terre -> ter-re…).
+    # mère -> mè-re, chère -> chè-re, gloire -> gloi-re, terre -> ter-re…),
+    # comme celui d'un mot en -ce/-ge/-que/-gue.
     # `on` = false en mode contemporain, true sinon (ou ciblage mots_re).
     # @private
     def re_prononce?(word, on)
@@ -1323,7 +1321,7 @@ module Scansion
     # d'un mot en -re/-que/-gue reste PRONONCÉ quand le mot suivant commence
     # - par une consonne, pour un vrai -Cre (consonne obstruante + r + e) :
     #   le e tombé, trois consonnes se toucheraient (« sombre nuit » ->
-    #   sɔ̃-bʁə-nɥi, « votre destin » -> vo-tʁə-dɛs-tɛ̃) ;
+    #   sɔ̃-bʁə-nyi, « votre destin » -> vo-tʁə-dɛs-tɛ̃) ;
     # - par « r », après -rr- (« terre rouge » -> tɛ-ʁə-ʁuʒ ; mais « écriture
     #   ramène » -> kʁi-tyʁ-ʁa-mɛn) ;
     # - par une labiale (p b f v m), pour tout -re/-que/-gue (pas -ce/-ge) :
@@ -1332,7 +1330,7 @@ module Scansion
     # - par un h aspiré, qui interdit élision et enchaînement (« sombre
     #   héros » -> sɔ̃-bʁə-e-ʁo, règle 1.8).
     # Jamais devant une voyelle (élision), ni devant une pause (+paused+) :
-    # « sombre, la nuit » -> sɔ̃bʁ-la-nɥi, « noires, mornes » -> nwaʁ-mɔʁn.
+    # « sombre, la nuit » -> sɔ̃bʁ-la-nyi, « noires, mornes » -> nwaʁ-mɔʁn.
     # @private
     def re_e_garde_devant?(word, mot_suivant, on, paused: false, parle: false)
       return false if on || paused || mot_suivant.nil?
@@ -1348,7 +1346,7 @@ module Scansion
 
     # word[i] est un e strictement final (terminaison vide ou x) après un
     # cluster -Cr- dont le e est muet (sombre -> sɔ̃bʁ, mettre -> mɛtʁ) —
-    # SAUF EXCEPTIONS_E_PRONONCE (astre -> as-tʁə, entendre -> ɑ̃-tɑ̃-dʁə, …) et,
+    # SAUF EXCEPTIONS_E_PRONONCE (cr_e_prononce?) et,
     # en contexte classique, sauf les mots en -Cre comptés
     # (voir re_prononce? : notre -> no-tʁə en vers classique).
     def cr_e_final_muet?(word, i, dierese = false)
@@ -1497,10 +1495,10 @@ module Scansion
       end
     end
 
-    # Aligne un mot orthographique sur segs à partir de cursor.
+    # Aligne un mot orthographique sur segs à partir de curseur.
     # suivant_vocalique : si le mot suivant commence par une voyelle (ou un
     # h muet), ce qui indique qu'espeak-ng a élidé un schwa final.
-    # Renvoie [pairs, new_cursor, tags] avec des paires [phone, restauré ?]
+    # Renvoie [sortie, curseur, marques] avec des paires [phone, restauré ?]
     # et, pour chacune, les lettres [début, fin exclue] du mot qui l'écrivent ;
     # ou nil quand le mot ne peut pas être aligné sûrement.
     # +options+ : les options d'alignement de scander_ligne
@@ -1523,8 +1521,8 @@ module Scansion
     # Sert au découpage des suites / aux frontières (au hasard -> o-a-zaʁ).
     # « y » suivi d'une voyelle = glide /j/ (Yosen, yeux) : initiale
     # CONSONANTIQUE pour l'élision (peintre Yosen -> pein-tʁə, pas d'élision),
-    # mais la liaison d'une consonne finale du mot précédent a bien lieu
-    # (les yeux ->lez-jø, des yachts -> de-zjat).
+    # mais la liaison d'une consonne finale du mot précédent peut avoir lieu
+    # (les yeux -> le-zjø ; pas « des yachts » -> de-jɔts, règle 1.11).
     # @private
     def glide_y?(word)
       w = word.to_s.downcase
@@ -1574,8 +1572,8 @@ module Scansion
     end
 
     # Pour chaque mot de la ligne, indique s'il est directement suivi d'une
-    # pause graphique (, ; : ! ? … —). Le e muet d'un tel mot n'est pas
-    # compté (rêche, -> ʁɛʃ), comme en fin de vers.
+    # pause graphique (. , ; : ! ? … — –, ou un tiret entre espaces). Le e muet
+    # d'un tel mot n'est pas compté (rêche, -> ʁɛʃ), comme en fin de vers.
     # @private
     def marques_pause(line, words)
       toks = line.downcase.gsub(/&[a-zA-Z#0-9]+;/, ' ')
@@ -1584,9 +1582,6 @@ module Scansion
       flags.fill(false, words.size...flags.size) if flags.size < words.size
       flags.first(words.size)
     end
-
-    # Mètres de vers attendus, pairs (utilisés par le mode classique pour le
-    # re-scan d'un vers hors mètre — Scansion::Classique.ligne_auto)
 
     # Mètre dominant du contexte (vers voisins) — voir Scansion::Classique
     # (metre_du_contexte, ligne_auto, tirer_vers_metre). Sert en mode contemporain
@@ -1626,7 +1621,6 @@ module Scansion
       Classique.detecter_mode(counts, keys: keys)
     end
 
-    # Lève ArgumentError si +mode+ n'est pas un régime résolu.
     # Résultat d'une lecture IMPOSÉE (transcription corrigée à la main) :
     # +phones+ = syllabes séparées par « - » (« | » et « / » séparent aussi) ;
     # « ˈ », « ˌ » et espaces sont ignorés. Pas d'étendues de mots ni de graphies : la couche
@@ -1644,13 +1638,14 @@ module Scansion
     REGISTRES = %i[soutenu parle].freeze
 
     # Registre d'un poème contemporain : :soutenu (défaut) ou :parle (e
-    # caducs qui tombent davantage, voir 1.1 et 1.2 b).
+    # caducs qui tombent davantage, voir 1.2 c).
     def valider_registre!(registre)
       return if REGISTRES.include?(registre)
 
       raise ArgumentError, "registre inconnu : #{registre.inspect} (attendu : :soutenu, :parle)"
     end
 
+    # Lève ArgumentError si +mode+ n'est pas un régime résolu.
     def valider_mode!(mode)
       return if %i[classique contemporain].include?(mode)
 
@@ -1673,10 +1668,11 @@ module Scansion
     #   puis ciblage mot à mot) — Scansion::Classique.ligne_auto. Priorité
     #   aux longueurs de vers classiques paires, à la césure et aux accents
     #   de groupe. Aucun tirage 3.2.
-    # - :contemporain — e caduc non compté devant une consonne, pas de
-    #   diérèse. Le tirage vers le mètre du poème (règle 3.1, dans
-    #   traiter_lignes) et le tirage accentuel 3.2 (Scansion::Rythme, dans
-    #   Accents.analyser_ligne(s)) s'appliquent dans ce régime.
+    # - :contemporain — e caduc compté ou non selon la règle 1.2 b, qui dit
+    #   aussi les seules diérèses (« u », « ou » ; Scansion::ECaduc). Pour un
+    #   poème entier s'y ajoutent le tirage vers le mètre des vers voisins
+    #   (3.1, traiter_lignes) et celui du poème (3.2, Scansion::Rythme, dans
+    #   Accents.analyser_lignes).
     #
     # @param line [String] un vers (ou une ligne de texte)
     # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
@@ -1697,7 +1693,8 @@ module Scansion
       classique = (mode == :classique)
       # la 1re passe garde le comptage classique de l'e muet devant consonne
       # en mode classique (sinon elle pourrait tomber sur 10 et arrêter là) ;
-      # en mode contemporain, l'e muet n'est pas compté.
+      # en mode contemporain, l'e muet n'est pas compté ici : ECaduc,
+      # plus bas, ajoute ceux de la règle 1.2 b.
       r = scander_ligne(line, dierese: false, cache: cache,
                               compter_e_muet: classique, pause_e: classique, parle: parle && !classique)
       # mode classique : re-scan vers un mètre pair si hors mètre
@@ -1711,8 +1708,8 @@ module Scansion
 
     # Point d'entrée par lot. Le régime se choisit par `mode` pour TOUT le
     # texte — :auto (défaut) détecte le régime sur une 1re passe (voir
-    # Scansion.detecter_mode : majorité de mètres pairs -> :classique), ou
-    # :classique / :contemporain explicitement (cas limites).
+    # Scansion.detecter_mode : mètres pairs ou motif de longueurs, et rimes ->
+    # :classique), ou :classique / :contemporain explicitement (cas limites).
     #
     # En mode contemporain, la règle 3.1 s'applique (Scansion::Classique
     # .tirer_vers_metre) : un vers hors mètre [6,8,10,12] est re-scanné avec l'e
@@ -1779,8 +1776,9 @@ module Scansion
     #   « u »/« ou » + voyelle (pas « i »/« y » : situation -> si-ty-a-sjɔ̃) ;
     # - mots_e: [mots] — e final de ces seuls mots compté devant consonne,
     #   jusque dans l'aligneur (-es pluriel non déterminant, -Cre compris).
-    # mute_e_words (tirage 3.2, Scansion::Rythme) n'agit qu'à l'élagage : le
-    # -es pluriel non déterminant n'y retrouve pas son e.
+    # mute_e_words n'agit qu'à l'élagage (plus utilisé dans le gem : le tirage 3.2
+    # passe par indices_e_elagage) : le -es pluriel non déterminant n'y retrouve
+    # pas son e.
     # - elide_words: [mots] — e final de ces mots en -es élidé devant une
     #   voyelle (licence classique : Jean-Jacques au, certes ! il ; re-scan
     #   classique 3.4 c).
@@ -1940,7 +1938,7 @@ module Scansion
       end
     end
 
-    # Registre parlé (1.1) : un e interne restauré tombe entre une voyelle
+    # Registre parlé (1.2 c) : un e interne restauré tombe entre une voyelle
     # suivie d'une seule consonne et une consonne suivie d'une voyelle du
     # même mot (samedi -> sam-di, parfaitement -> paʁ-fɛt-mɑ̃, boulevard ->
     # bul-vaʁ) ; un e en début de mot (redémarre) ou après deux consonnes
@@ -1980,8 +1978,9 @@ module Scansion
       # -> sə-ʁɛs, « aurais-je » -> o-ʁɛʒ). « dis-le » garde le sien.
       return !schwa_stable?(word) || enclitic if mot_suivant.nil?
       # élision devant une voyelle / un h muet (sauf pluriel -es/-eux : e
-      # prononcé) — mode contemporain : le -es pluriel non déterminant ne
-      # garde pas son e de liaison (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt)
+      # prononcé) — lecture de base du mode contemporain (ECaduc peut rendre le e
+      # ensuite, règle 1.2 b) : le -es pluriel non déterminant ne garde pas son e
+      # de liaison (« jambes ouvertes » -> ʒɑ̃b-zu-vɛʁt)
       # Mode contemporain : un monosyllabe à e stable écrit en entier devant
       # une voyelle ne s'élide pas, c'est un hiatus (« c'est ce à quoi » ->
       # sɛ-sə-a-kwa, « prends-le avec » -> pʁɑ̃-lə-a ; règle 1.3) — sauf
@@ -2004,8 +2003,9 @@ module Scansion
       # (le u de -que/-gue ne se dit pas : barque hardie -> baʁ-kə-aʁ-di)
       return lettre_voyelle?(word.sub(/s\z/, '')[-2]) && !word.match?(/[qg]ues?\z/) if h_aspiré?(mot_suivant)
 
-      # mode contemporain (mode: :contemporain) : l'e CADUC n'est jamais compté
-      # devant une consonne (« mes pères criaient » -> pɛʁ, 8 syllabes) ;
+      # mode contemporain (mode: :contemporain), lecture de base : l'e CADUC
+      # n'est pas compté devant une consonne (« mes pères criaient » -> pɛʁ,
+      # 8 syllabes) ; ECaduc le rend ensuite selon la règle 1.2 b (pɛ-ʁə, 9) ;
       # en mode classique (mode: :classique, pause_e) il reste compté.
       # Exception : le schwa des monosyllabes grammaticaux (le, de, me,
       # te, se, que, ne, je, ce) est un « e fixe » — jamais élidé devant

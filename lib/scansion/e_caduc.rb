@@ -10,18 +10,20 @@
 #   - une consonne : compté si 3 consonnes au moins se toucheraient (souffles
 #     courts), ou si la même consonne est de part et d'autre (géminée : vasque
 #     qui) ; avec 2 consonnes, compté aussi, sauf dans un mot en -re
-#     (singulier), un nombre en -e (trente, quinze : NOMBRES_E) ou si les groupes rythmiques en deviennent moins réguliers
-#     (score de Scansion::Rythme inférieur à celui du vers sans ce e).
+#     (singulier), un nombre en -e (trente, quinze : NOMBRES_E) ou si les
+#     groupes rythmiques en deviennent moins réguliers (score de
+#     Scansion::Rythme inférieur à celui du vers sans ce e).
 # Diérèse : jamais, sauf « u » + a/e interne après consonne (actuel,
-# perpétuelle, suave, puant : ty-ɛl, sy-av) et « ou » + voyelle après
-# consonne (jouer, voué, alouettes : ʒu-e, vu-e, a-lu-ɛ-tə) ; « ou » + i
-# seulement après consonne + liquide (éblouissement : blu-i ; mais jouis,
+# perpétuelle, suave, puant : ty-ɛl, sy-av) et « ou » + é/è/ê ou e
+# qui sonne après consonne (jouer, voué, alouettes : ʒu-e, vu-e, a-lu-ɛ-tə) ;
+# « ou » + i seulement après consonne + liquide (éblouissement : blu-i ; mais jouis,
 # enfouir : ʒwi, fwiʁ), « ou » + e muet jamais (louerait, jouent).
 # Après un marqueur d'oralité (c'est, y a, t'es), le e reste muet (« c'est
 # une » -> sɛ-tyn) ; celui de « elle(s) », toujours (E_TOUJOURS_MUET).
-# Le e interne reste compté (1.1). La règle ne fait
-# qu'AJOUTER des e à la lecture de base : les monosyllabes à e stable et
-# les -Cre déjà comptés (1.7) ne sont pas des options du vers.
+# Le e interne reste compté (1.1), sauf après une lettre voyelle
+# (dévouement -> de-vu-mɑ̃). La règle ne fait qu'AJOUTER des e à la lecture de
+# base : les monosyllabes à e stable et les -Cre déjà comptés (1.7) ne sont pas
+# des options du vers.
 module Scansion
   # Règle du e caduc du vers contemporain (voir l'en-tête).
   # @private
@@ -31,7 +33,7 @@ module Scansion
     # classiques u + é/è, u + eu, -ua final (nuée, majestueux, ruas : 1.12).
     U_DIERESE = /[^aeiouyàâäéèêëîïôöùûüœgq]u(?:a(?![sx]?\z)|e(?!u)|ê)/
 
-    # « ou » écrit après une consonne devant a/é/è/ê, devant un e qui sonne
+    # « ou » écrit après une consonne devant é/è/ê, devant un e qui sonne
     # (jouer, jouet, alouette : pas un e final, ni -ent, ni un e suivi d'une
     # seule consonne puis d'une voyelle, muet : louerait, dévouement), ou
     # devant i après consonne + liquide (éblouir) ; « ou » initial jamais

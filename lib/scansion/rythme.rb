@@ -40,10 +40,8 @@ module Scansion
     SANS_DIERESE = %w[dieu dieux].freeze
 
     # Marqueurs d'oralité (registre parlé) : après eux, un mot à e caduc
-    # optionnel perd son e (« c'est une promesse » -> sɛt-yn, pas sɛt-yn-ə),
-    # même sous la pression du tirage vers le mètre. N figurent ici que les
-    # marqueurs attestés dans les samples : « c'est » (45 occ.), « ya »
-    # (2015-6-6-philosophie.txt), « t'es » (id.).
+    # optionnel perd son e (« c'est une promesse » -> sɛ-tyn, pas sɛ-ty-nə),
+    # même sous la pression du tirage vers le mètre.
     MARQUEURS_ORALITE = /(?<![[:alpha:]])(?:c['’]est|ya|t['’]es)\s+/i
 
     # Signature d'un vers = tailles des groupes rythmiques en syllabes
@@ -60,7 +58,7 @@ module Scansion
     # claudel le note. Les règles du vers (tirage 3.2, e caducs 1.2 b)
     # gardent la signature des groupes (.signature).
     # « Comme le vent d'automne bercent mon cœur » (classique) : groupes
-    # [4, 3, 2, 2], mesures [4, 2, 2, 3].
+    # [4, 3, 4], mesures [4, 2, 5].
     # +diction+ : les accents de diction ˌ coupent aussi les mesures
     # (règle 3.6 ; identique sans accent de diction).
     # @param analysis [Scansion::Accents::Analyse] analyse du vers
@@ -83,7 +81,7 @@ module Scansion
     # que les mesures fines ajoutent au score des mesures de groupes. Claudel
     # et l'atelier le comptent en entier, le reste des mesures fines à
     # poids_diction. Une paire 2 | 2, facile à obtenir en coupant, n'est pas
-    # un écho : elle garde le poids des mesures fines (user, 2026-12-13).
+    # un écho : elle garde le poids des mesures fines (2026-12-13).
     # @param analysis [Scansion::Accents::Analyse]
     # @param taille_min [Integer] taille de mesure minimale d'un écho
     # @return [Integer]
@@ -186,10 +184,10 @@ module Scansion
       fins.filter_map { |f| debuts.index(f) }
     end
 
-    # Candidats à un « +e » ciblé, [indice, mot] : terminaison en -e/-es/-x
+    # Candidats à un « +e » ciblé, [indice, mot] : terminaison en -e/-es/-ex
     # avec un schwa non fixe (pas les monosyllabes grammaticaux le/de/me…),
     # ni en fin de vers, ni devant une pause, ni après un marqueur
-    # d'oralité (« c'est une » -> sɛt-yn). Par occurrence : chaque variante
+    # d'oralité (« c'est une » -> sɛ-tyn). Par occurrence : chaque variante
     # ne compte que le e de ce mot-là.
     def candidats_e_muet(line)
       norm = Scansion.normaliser_entree(line)

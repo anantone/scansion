@@ -172,7 +172,8 @@ module Scansion
     end
 
     # Mètre dominant du contexte (vers voisins) : la valeur de METRES la plus
-    # fréquente parmi les voisins, si elle est majoritaire (>= 70 %).
+    # fréquente parmi les voisins, si au moins 70 % d'entre eux sont sur un
+    # mètre de METRES, tous mètres confondus (pas forcément le même).
     # Sert à « tirer » un vers contemporain régulier vers le mètre du poème
     # (ex. octosyllabe : un vers de 7 tire l'e caduc pour faire 8).
     # @private
@@ -335,10 +336,11 @@ module Scansion
       end
     end
 
-    # Règle 3.1 — tirage contextuel vers le mètre : en mode plain, un vers hors
-    # mètre est re-scanné avec l'e caduc compté (sans diérèse) quand les vers
-    # voisins sont unanimes (>= 70 %) sur un mètre M ; retenu si le résultat
-    # fait exactement M (« les gouttes du dernier envol » -> 8).
+    # Règle 3.1 — tirage contextuel vers le mètre : en mode contemporain, un
+    # vers hors mètre est re-scanné avec l'e caduc compté (sans diérèse) quand
+    # au moins 70 % des vers voisins sont sur un mètre pair, M étant le plus
+    # fréquent (.metre_du_contexte) ; retenu si le résultat fait
+    # exactement M (« les gouttes du dernier envol » -> 8).
     # Retourne le Resultat tiré, ou nil.
     # @private
     def tirer_vers_metre(line, counts, idx, cache: nil)

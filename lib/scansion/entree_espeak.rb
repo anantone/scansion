@@ -13,8 +13,8 @@ module Scansion
     # Phonétise, en essayant dans l'ordre : le backend FFI en processus
     # (gem phonemizer_ffi, appelle libespeak-ng directement — pas de
     # fork/exec par mot, sortie identique octet par octet au gem, voir
-    # spec/scansion_spec), puis l'API du gem phonemizer (son nom de require),
-    # puis le CLI `phonemize` qu'il fournit, puis espeak-ng directement.
+    # spec/syllabification_spec.rb), puis l'API du gem phonemizer (son nom de
+    # require), puis le CLI `phonemize` qu'il fournit, puis espeak-ng directement.
     # Chaque stratégie renvoie nil en cas d'échec (LoadError compris), sauf le
     # dernier recours qui laisse l'erreur d'espeak-ng se propager.
     # +frontieres+ : garder les espaces d'espeak entre les mots, en FRONTIERE
@@ -46,8 +46,9 @@ module Scansion
     end
 
     # Normalise la ligne d'entrée pour mots_de ET espeak, afin que lettres et
-    # phones restent cohérents : entités HTML (&nbsp; etc.) et chiffres
-    # (espeak lit « 31 » comme « trente et un », mots_de les ignore).
+    # phones restent cohérents : entités HTML (&nbsp; etc.) et chiffres,
+    # écrits en lettres (règle 2.1 f) ou masqués (espeak lirait « 31 »,
+    # mots_de ne garde que les lettres).
     # Idempotent : scander_ligne normalise une fois et passe la ligne nettoyée en
     # aval ; espeak normalise à nouveau seulement pour rester sûr comme point
     # d'entrée autonome.
@@ -97,8 +98,15 @@ module Scansion
     # restent valables (masque, Graphies, tokens).
     STYLES_DE_LETTRES = /[\u{1D400}-\u{1D7FF}\u{FF01}-\u{FF5E}\u{2100}-\u{214F}]/
 
+    # Traits d'union typographiques (U+2010, et U+2011 l'insécable, que posent
+    # les traitements de texte) : lus comme le trait d'union du clavier, UN
+    # caractère pour UN. Sans cela « dit‑il » était deux mots sans liaison, et
+    # le vers ne s'alignait pas.
+    TRAITS_D_UNION = "\u2010\u2011"
+
     # @private
     def lettres_ordinaires(line)
+      line = line.tr(TRAITS_D_UNION, '-') if line.match?(/[#{TRAITS_D_UNION}]/o)
       return line unless line.match?(STYLES_DE_LETTRES)
 
       line.gsub(STYLES_DE_LETTRES) do |c|

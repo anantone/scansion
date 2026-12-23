@@ -8,21 +8,24 @@
 #   - l'accent de groupe (ˈ), structurel, automatique : dernière syllabe
 #     non caduque du groupe (Accents.placer_accent). Seules les limites de
 #     groupe se corrigent à la main ; l'accent suit son groupe. Seuls les
-#     accents de groupe sont des temps : les mesures (et le critère
-#     rythmique de claudel) restent celles des groupes ;
+#     accents de groupe sont des temps : les mesures restent celles des groupes ;
 #   - l'accent de diction (ˌ), plus faible, de place variable selon le
 #     lecteur : à l'intérieur d'un groupe long, sur l'initiale d'un mot
-#     (MA-tinée), un monosyllabe plein, une négation ou un mot d'insistance
-#     (« très », « jamais »), en alternance avec l'accent de groupe (.x.x,
-#     .x..x, ..x..x). Il ne coupe pas de mesure.
+#     (MA-tinée), un monosyllabe plein, un mot fonctionnel non atone
+#     (« sans », « dans »), une négation ou un mot d'insistance (« très »,
+#     « jamais »), en alternance avec l'accent de groupe (.x.x, .x..x, ..x..x). Il
+#     ne coupe que les mesures fines (Analyse#mesures(diction: true)), que claudel
+#     compte en partie (poids_diction).
 #
 # Placement automatique, groupe par groupe : tant qu'il reste, entre deux
 # accents (le premier pouvant être celui du groupe d'avant, son e final
 # compté), SEUIL_DICTION syllabes inaccentuées ou plus, dont une au moins
 # dans le groupe, un accent de diction va à la meilleure candidate
 # (poids, moins un coût de distance à l'accent qui suit), jamais juste
-# avant ni juste après un autre accent. Une suite plus courte n'en reçoit
-# un que pour un mot d'insistance ou une négation (POIDS_EMPHASE et plus).
+# avant ni juste après un autre accent. Une suite de trois en reçoit un
+# dans un groupe sans e final après son accent (SEUIL_DICTION_SANS_E) ;
+# ailleurs, seulement pour un mot d'insistance ou une négation
+# (POIDS_EMPHASE et plus).
 #
 # Lecture imposée : « ˌ » marque un accent de diction ; un « ˈ » qui ne
 # tombe pas sur l'accent de son groupe en est un aussi (lectures marquées

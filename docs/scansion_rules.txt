@@ -25,11 +25,13 @@ Tous les points d'entrée (traiter_ligne, traiter_lignes, Accents.analyser_ligne
 CLI) prennent `mode: :auto | :classique | :contemporain` :
 - :auto (DÉFAUT) — le régime est détecté UNE FOIS pour tout le texte
   (Scansion.detecter_mode / Classique.detecter_mode, sur une 1re passe au comptage
-  classique : e muet compté, y compris devant une pause) : :classique si >= 70 % des vers tombent sur un mètre pair
-  [6, 8, 10, 12] ET si >= 70 % des vers (à partir de 4 vers) participent à une
+  classique : e muet compté, y compris devant une pause) : :classique si
+  >= 70 % des vers tombent sur un mètre pair [6, 8, 10, 12], ou si leurs
+  longueurs suivent un motif qui se répète (Classique.schema_periodique :
+  strophes à mètres mêlés ou impairs, 4-4-3, 5-5-7), ET si >= 70 % des vers (à partir de 4 vers) participent à une
   rime STRICTE de fin de vers (Classique.cle_rime : voyelle de la dernière
   syllabe jusqu'à la fin, nasales aplaties, m/n final ignoré) ; :contemporain
-  sinon (comptes impairs, irrégularité, absence de rimes). Jamais de décision
+  sinon (comptes irréguliers, absence de rimes). Jamais de décision
   ligne à ligne : en poésie contemporaine, la diérèse ne peut pas être déduite
   d'un nombre cible.
 - :classique — e muet compté devant une consonne (1.2) ; tout vers hors mètre
@@ -37,7 +39,7 @@ CLI) prennent `mode: :auto | :classique | :contemporain` :
   de mot (la césure ne force pas de frontière, 3.3 i) ; AUCUN tirage 3.1 ni 3.2.
 - :contemporain — e caduc compté ou non selon la règle 1.2 b (consonnes en
   contact, -re, rythme des groupes), diérèse seulement pour « u » + a/e
-  interne ; tirage 3.1 vers le mètre dominant des vers voisins, puis tirage
+  interne et « ou » + voyelle (1.2 b) ; tirage 3.1 vers le mètre dominant des vers voisins, puis tirage
   3.2 vers le mètre dominant du poème.
 Groupes (3.3), accents et temps (3.5) valent dans les deux régimes.
 
@@ -49,7 +51,7 @@ COMPTÉ (prononcé) ; prédicat central : retirer_schwa_final? (élagage) et
 e_final_prononce?.
 
 1.1  E muet INTERNE : compté devant une consonne.
-     « redemande encore » -> ʁdəmɑ̃dɑ̃kɔʁ (le e de re-de-man-de restauré).
+     « redemande encore » -> ʁə-də-mɑ̃d-ɑ̃-kɔʁ (le e de re-de-man-de restauré).
      SAUF après une lettre voyelle, devant une consonne puis une autre
      voyelle du mot : muet dans les deux modes (dévouement -> de-vu-mɑ̃,
      crierai -> kʁi-ʁe, paiement -> pɛ-mɑ̃, reniement -> ʁə-ni-mɑ̃, louerait
@@ -84,7 +86,7 @@ e_final_prononce?.
           moins réguliers (score de Rythme inférieur au vers sans ce e) ;
         - jamais devant le t euphonique (aime-t-il, 1.10 : le t attaché par
           un trait d'union ; « t' » élidé n'en est pas un, « tu t'agites
-          t'agites » -> ta-ʒi-tə-ta-ʒi-tə, géminée), ni après un marqueur
+          t'agites encore » -> ta-ʒi-tə-ta-ʒi-tə-zɑ̃-kɔʁ, géminée), ni après un marqueur
           d'oralité en tête de mot (« c'est une » -> sɛ-tyn ; pas « Maya
           une ») ;
         - jamais pour le pronom « elle(s) », dans les deux registres, même
@@ -137,7 +139,7 @@ e_final_prononce?.
      sauf « le » (« dis-le » -> di-lə). Accent : 3.3.
 
 1.3  E muet FINAL devant un mot à initiale vocalique (voyelle ou h muet) :
-     élidé. « table orange » -> tablɔʁɑ̃ʒ ; « la table amie » -> la-tabl-a-mi.
+     élidé. « table orange » -> tabl-o-ʁɑ̃ʒ ; « la table amie » -> la-tabl-a-mi.
      PLURIELS en -es/-ex après consonne (pluriel_e_muet?) : le s fait liaison
      et le e est compté, dans les deux régimes (en contemporain par la règle
      1.2 b) : « nouvelles amours » -> nu-vɛ-lə-za-muʁ, « jambes ouvertes »
@@ -192,7 +194,7 @@ e_final_prononce?.
         - par une CONSONNE, pour un vrai -Cre (consonne obstruante b c d f g
           k p t v + r + e, pluriel compris) : sinon trois consonnes se
           toucheraient (loi des trois consonnes) — « sombre nuit » ->
-          sɔ̃-bʁə-nɥi, « votre destin » -> vo-tʁə-dɛs-tɛ̃, « les autres
+          sɔ̃-bʁə-nyi, « votre destin » -> vo-tʁə-dɛs-tɛ̃, « les autres
           professeurs » -> le-zo-tʁə-pʁo-fɛ-sœʁ, « Notre-Dame » -> no-tʁə-dam ;
         - par « r », après -rr- : « terre rouge » -> tɛ-ʁə-ʁuʒ (pas de double
           r) ;
@@ -258,7 +260,7 @@ e_final_prononce?.
      re-scan ciblé mot à mot (mots_ent, 3.4) — t’arrivent -> ta-ʁi-vɑ̃,
      surgissent -> syʁ-ʒi-sɑ̃, marquent -> maʁ-kɑ̃ (sans t de liaison) ; jamais
      en passe globale, ni devant une nasale déjà prononcée (moment ->
-     mɔ-mɑ̃).
+     mo-mɑ̃).
 
      -te devant le t euphonique : le e se dit, dans les deux régimes,
      pour ne pas géminer le t (« existe-t-il » -> ɛg-zis-tə-til,
@@ -287,7 +289,7 @@ e_final_prononce?.
        royaume) ni en tête de mot (yeux) ;
      - « u » + é/è, eu, ou a final (± s/x) : nuée -> nu-ée, exténuée ->
        ex-té-nu-ée, majestueux -> ma-jes-tu-eux, ruas -> ru-as ; PAS
-       « ue »/« ua » interne en passe globale (ruelle -> ʁɥɛl, nuage -> nyaʒ) ;
+       « ue »/« ua » interne en passe globale (ruelle -> ʁyɛl, nuage -> nyaʒ) ;
      - « ou » + a/é/è (couardise -> cou-ar-dise, joua -> jou-a, dénoué ->
        dé-nu-é) ou + e (alouettes -> a-lu-ɛ-tə, rouet -> rou-et, jouer ->
        jou-er ; « les alouettes lestes qui mélangent » ->
@@ -390,7 +392,9 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      a) normaliser_entree (appliqué aux mots du vers ET à l'entrée espeak, pour
         garder lettres et phones cohérents) : remplace d'abord les lettres de
         style (alphabets « mathématiques » 𝘊’𝘦𝘴𝘵, pleine chasse ｍｏｔ, ℎ ℯ) par
-        leur lettre ordinaire, un caractère pour un (lettres_ordinaires) ;
+        leur lettre ordinaire, un caractère pour un (lettres_ordinaires), et
+        les traits d’union typographiques (U+2010, U+2011 insécable) par le
+        trait d’union du clavier (« dit‑il » -> di-til) ;
         compose les accents tapés comme diacritiques séparés (« e » + U+0302
         -> « ê », NFC ; pour les positions, masque complète chaque mot composé
         par des JOINT_INVISIBLE et Graphies replace les lettres sur le texte
@@ -543,7 +547,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         (« scellé » -> sɛle) ; « second(e) » -> g dur (səɡɔ̃d).
      b) Le e après c/g doux est muet devant une voyelle (1.9).
      c) t -> s devant i + voyelle SEULEMENT si espeak-ng a vraiment remplacé
-        le t (tête == s) : captieux -> kap-sjø, dilatation -> di-la-sjɔ̃ ;
+        le t (tête == s) : captieux -> kap-sjø, dilatation -> di-la-ta-sjɔ̃ ;
         pitié, sentier, bastion, question gardent leur t (tête == t).
 
 2.5  S -> Z.
@@ -574,7 +578,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         t devant m (Montmartre) ; r devant l (Waterloo) ; c devant q (acquis
         -> aki) ; u après g/q devant voyelle (« guerre », « qui ») ; voyelle
         initiale muette (« alors » -> lɔʁ) ; voyelle après h muet élidé
-        (« au hasard » -> ozaʁ) ; t initial fondu dans la liaison du mot
+        (« au hasard » -> o-a-zaʁ) ; t initial fondu dans la liaison du mot
         précédent (« et toi » -> etwa).
      d) Mots particuliers : s/x de lesquels, desquels, auxquels, mesdames ;
         l final de L_FINAL_MUET (outil, fusil, gentil, sourcil…) ; l devant
@@ -600,15 +604,15 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         la paire précédente (aiguille -> ɛ-g-yi-j).
      d) Digramme + glide dans son propre segment, en milieu de mot seulement :
         « ay » -> ɛ+j (rayonner -> ʁɛ-jɔn) ; jamais en fin de mot (fou, tout)
-        ni avant -l (soleil -> sɔ-lɛj, 2.8 b).
+        ni avant -l (soleil -> so-lɛj, 2.8 b).
      e) Digramme en glide + voyelle (muette -> yɛ, tuer -> ye) : quand le run
         contient une PAIRE glide + voyelle, le digramme absorbe tout le run
         (« brisée, muette de souffrance »).
      f) Écho de la 2e lettre d'un digramme, que espeak-ng fait parfois
         suivre : avalé quand le mot se termine juste après, sauf devant un
         mot à initiale vocalique (« ou entendre » garde son ɑ̃). Mais « ay »
-        + i n'est pas un écho : le y se prononce i (pays -> pe-i, paysan ->
-        pe-i-zɑ̃, paysage -> pe-i-zaʒ ; ay_voyelle_i?).
+        + i n'est pas un écho : le y se prononce i (pays -> pɛ-i, paysan ->
+        pɛ-i-zɑ̃, paysage -> pɛ-i-zaʒ ; ay_voyelle_i?).
      g) « oe » en 2 voyelles (Noël -> nɔ-ɛl, canoë -> ka-nɔ-e, goélette ->
         ɡɔ-e-lɛt) ; run partagé avec le mot suivant : 2.10 d.
 
@@ -619,7 +623,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         vwa-jaʒ) ; voyelle avalée après glide si aucune voyelle ne suit
         (« feuilles »).
      b) -il/-ill après le glide absorbé (« œil », « soleil », « jaillisse ») ;
-        -ll- après voyelle rendu par j (« aiguille » -> ɛɡij).
+        -ll- après voyelle rendu par j (« fille » -> fij).
      c) « ou » rendu w devant un e non final (mouette -> m-w-ɛ-t) : le u fait
         partie du glide, la voyelle suivante est celle du e, aucun schwa
         restauré (mouette -> mwɛt, 1 ; alouette -> a-lwɛt, 2 ; diérèse en
@@ -641,7 +645,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         (moyen -> mwa-jɛ̃ ; moyenne, Troyenne, citoyenne -> mwa-jɛn). Le e
         qui suit un y n'est pas un e interne muet (2.6 e) quand le glide
         attend encore sa voyelle (moyenne). Un i après y face à deux glides
-        prend le premier (voyions, croyiez -> vwa-jjɔ̃).
+        prend le premier (voyions -> vwaj-jɔ̃, croyiez -> kʁwaj-je).
      g) Un glide ne mange jamais la voyelle NASALE qui le suit : elle
         appartient au n/m suivant (voyant -> vwa-j-ɑ̃-t, pas vwa-ja-nt).
      h) DIÉRÈSE OBLIGATOIRE après consonne + l/r, dans les deux régimes : un
@@ -709,7 +713,7 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         vocalique : si le mot suivant a dû scinder un run et que sa queue
         muette de 2+ lettres finit sur le segment suivant (c’ est -> se|ɛt),
         la voyelle restante du run lui revient : « c’est une danse
-        perpétuelle » -> sɛt-y-nə-dɑ̃-sə-pɛʁ-pe-tyɛl (9, classique).
+        perpétuelle » -> sɛ-ty-nə-dɑ̃-sə-pɛʁ-pe-tyɛl (9, classique).
 
 
 3. TIRAGES, GROUPES ET TEMPS (mètre et rythme)
@@ -718,10 +722,12 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      tirer_vers_metre, appelés par traiter_lignes) : un vers hors mètre
      [6,8,10,12] est re-scanné avec l'e caduc compté (sans diérèse) quand les
      vers voisins (fenêtre de 5 ; ni le vers lui-même, ni les lignes vides
-     ou non alignées) sont >= 70 % sur un même mètre M ; retenu
-     s'il fait exactement M — « les gouttes du dernier envol » -> 8 (gu-tə)
-     dans un poème d'octosyllabes. Un vers déjà sur un mètre n'est jamais
-     tiré (« mes pères criaient dessous mes pieds » -> 8, pɛʁ).
+     ou non alignées) sont >= 70 % sur un mètre pair, 6, 8, 10 et 12
+     comptés ensemble ; M est le plus fréquent de ces mètres chez les
+     voisins ; retenu s'il fait exactement M — « les gouttes du dernier
+     envol » -> 8 (gu-tə) dans un poème d'octosyllabes. Un vers déjà sur un mètre n'est jamais
+     tiré (« mes pères criaient dessous mes pieds » -> 8, pɛʁ, en
+     lecture de base ; 9 quand la règle 1.2 b compte le e).
 
 3.2  TIRAGE VERS LE MÈTRE DU POÈME (mode :contemporain ; Scansion::Rythme,
      rythme.rb) : avec une cible (mètre pair dominant du poème, Accents.
@@ -733,9 +739,10 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      1.2 b juge déjà chaque e avec ce même score).
      `signature` = tailles des groupes en syllabes ; `score` =
      tailles >= 2 répétées + paires adjacentes ([3,3,3,3]->6, [6,3,3]->2,
-     [8,3]->0). Appliqué dans Accents.analyser_ligne(s). La régularité
+     [8,3]->0). Appliqué dans Accents.analyser_lignes ; un vers
+     analysé seul (analyser_ligne) n'a pas de cible. La régularité
      rythmique est une caractéristique du vers ; sa QUANTIFICATION vit dans
-     le gem claudel (voir gems/claudel/docs/notes_claudel.txt).
+     le gem claudel (voir son README).
 
 3.3  GROUPES RYTHMIQUES (Accents, les deux régimes) : un groupe est un
      groupe de sens (Delattre) — un mot plein avec ce qui en dépend :
@@ -966,8 +973,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         suite de 4 syllabes inaccentuées ou plus, comptée depuis l'accent
         précédent (e final du groupe d'avant compris) et finie dans le
         groupe, en reçoit un, dans le groupe (3 seulement pour une négation
-        ou un mot d'insistance : très, trop, tant, tellement, toujours,
-        tout, jamais, rien ; 3 aussi dans un groupe de 4 syllabes ou plus
+        ou un mot d'insistance : très, trop, presque, assez, tant, tellement,
+        toujours, tout, jamais, rien ; 3 aussi dans un groupe de 4 syllabes ou plus
         jusqu'à son accent, sans e final après lui, SEUIL_DICTION_SANS_E :
         « nu-ˌza-tɑ̃-ˈdjɔ̃ », mais « le-si-ˈlɑ̃-sə »). Candidates :
         première syllabe d'un mot plein ou monosyllabe (2 ; +0,5 pour un mot
@@ -1048,7 +1055,7 @@ les marques combinantes restent avec leur phone, « ɑ̃ »), sa voyelle (premie
 phone voyelle ; j ɥ w sont des consonnes), la première consonne de son
 attaque (« bl » -> b), si elle ouvre un mot, et si c'est un E CADUC : une
 syllabe en schwa qui n'ouvre pas son mot (« les alouettes lestes » ->
-le-za-lwɛ-tə-lɛs-tə : tə et tə ; « le », « re- » n'en sont pas).
+le-za-lu-ɛ-tə-lɛst : le tə ; « le », « re- » n'en sont pas).
 Analyse#e_caducs donne leurs indices. Ce sont les positions de l'assonance
 et de l'allitération ; leur mesure vit dans le gem claudel.
 
@@ -1070,4 +1077,10 @@ lib/scansion/diction.rb           accents de diction, à l'essai (3.6)
 lib/scansion/syllabes.rb          noyaux, décompte et découpage en syllabes (5)
 lib/scansion/graphies.rb          phones -> lettres (5)
 lib/scansion/sons.rb              positions sonores, e caducs (5)
+lib/scansion/liaison_de_vers.rb   liaison d'un vers au suivant (1.13)
+lib/scansion/mots_outils.rb       listes de mots partagées (groupes, liaisons)
+lib/scansion/lecture_imposee.rb   lectures corrigées à la main
+lib/scansion/cache_lignes.rb      cache des vers lus (facultatif)
+lib/scansion/cli.rb               ligne de commande
+lib/scansion/version.rb           Scansion::VERSION
 spec/                             tests RSpec

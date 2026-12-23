@@ -90,10 +90,10 @@ module Scansion
       true
     end
 
-    # 2e lettre d'une consonne redoublée en fin de mot (telle, feuillette,
+    # 2e lettre d'une consonne redoublée en fin de mot (telle, belle,
     # celle) devant un mot qui commence par le même son : le phone en tête
-    # est l'attaque du mot suivant (telle la -> tɛl-la, feuillette-t-il ->
-    # fœ-jɛt-til), pas un écho de la consonne déjà émise.
+    # est l'attaque du mot suivant (telle la nuit ->
+    # tɛ-lə-la-nyi), pas un écho de la consonne déjà émise.
     def consonne_double_avant_meme_attaque(ch, head)
       return unless i.positive? && mot[i - 1] == ch && sortie.last && sortie.last[0] == head &&
                     mot_suivant && mot[(i + 1)..].to_s.match?(/\A(?:es?|ent)?\z/) &&
@@ -151,9 +151,9 @@ module Scansion
       true
     end
 
-    # « i » après y devant deux glides (voyions, essuyiez -> vwa-jjɔ̃,
-    # e-sɥi-jje) : le i prend le premier j ; la voyelle suivante prend le
-    # second avec sa voyelle (voyelle_apres_glide_y).
+    # « i » après y devant deux glides (voyions -> vwaj-jɔ̃,
+    # croyiez -> kʁwaj-je) : le i prend le premier j ; la voyelle suivante prend
+    # le second avec sa voyelle (voyelle_apres_glide_y).
     def voyelle_i_apres_y_double_j(ch, head)
       return unless ch == 'i' && i.positive? && mot[i - 1] == 'y' && head == 'j' &&
                     segs[curseur + 1] == 'j' && Scansion.lettre_voyelle?(mot[i + 1])
@@ -213,7 +213,7 @@ module Scansion
     end
 
     # « ay » suivi d'un i dans la suite d'espeak-ng n'est pas un écho du
-    # digramme : pays, paysan, paysage -> pe-i (le y se prononce i après la
+    # digramme : pays, paysan, paysage -> pɛ-i (le y se prononce i après la
     # voyelle) ; le a prend ɛ, le y prend ce i (règle 2.7 f)
     def ay_voyelle_i?(rest) = mot[i, 2] == 'ay' && rest == 'i'
 
@@ -252,7 +252,7 @@ module Scansion
     # final (-e, -es, -ent : voir e_final_apres_voyelle) ; seulement quand
     # espeak-ng n'en a pas fait une voyelle (tête consonne ; après « u », un
     # schwa seul est retiré : dénuement -> denyəmɑ̃ -> de-ny-mɑ̃ ; ailleurs le
-    # schwa d'espeak reste : Gnossienne -> ɲɔ-sjən).
+    # schwa d'espeak reste : Gnossienne -> njɔ-sjɛn).
     def e_interne_apres_voyelle(head)
       return unless i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) && !mot[i - 2, 2].to_s.match?(/[gq]u/) &&
                     # après y, le glide j attend sa voyelle (moyenne, Troyenne -> mwa-jɛn) :

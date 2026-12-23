@@ -24,7 +24,7 @@
 #      Aucune frontière ne tombe à l'intérieur d'un mot. Voir
 #      docs/scansion_rules.txt, 3.3.
 #      Un accent par groupe, sur sa dernière syllabe accentuable ; l'accent
-#      du dernier groupe est la rime. La césure (6//6, 4//4) ne force aucune
+#      du dernier groupe est la rime. La césure (6//6, 7//7, 4//4) ne force aucune
 #      frontière : un groupe peut la traverser (claudel ne la compte comme
 #      position que si un groupe s'y arrête).
 #
@@ -49,9 +49,8 @@ require 'phonemizer_ffi'
 module Scansion
   # Accents de phrase (groupes rythmiques, ˈ) et accents secondaires de mot
   # (ˌ) pour la poésie française, par-dessus la syllabification du gem.
-  # Points d'entrée : Accents.analyser_ligne, Accents.analyser_lignes,
-  # Accents.accents_mots. Voir le commentaire d'en-tête du fichier pour le
-  # modèle accentuel.
+  # Points d'entrée : Accents.analyser_ligne, Accents.analyser_lignes. Voir le
+  # commentaire d'en-tête du fichier pour le modèle accentuel.
   module Accents
     SCHWA = 'ə'
     GLIDES = 'yɥ'
@@ -107,12 +106,12 @@ module Scansion
     NEGATIONS = %w[pas guère point rien].freeze
     NEGATIONS_APRES_VERBE = %w[plus jamais moins].freeze
 
-    # Mode contemporain (mode: :contemporain) uniquement :
-    # « alors » se comporte comme une conjonction — frontière AVANT lui, mais
-    # le groupe ne se coupe pas après (« cerveau | alors que rien »).
+    # Mode contemporain (mode: :contemporain) uniquement : « alors » se comporte
+    # comme une conjonction — frontière AVANT lui, mais le groupe ne se coupe pas
+    # après (« cerveau | alors que rien »).
     CONTEMP_CONJONCTIONS = %w[alors].to_h { |w| [w, true] }.freeze
-    # Pronoms traités comme « pleins » côté PRÉCÉDENT (« qui | s'écoule »,
-    # « rien | qui jaillisse », « à jamais | opposés »).
+    # Mots traités comme « pleins » côté PRÉCÉDENT, dans les deux régimes
+    # (prec_plein? ; « rien | qui jaillisse », « à jamais | opposés »).
     CONTEMP_PRONOMS_PLEINS = %w[jamais rien leur leurs].freeze
 
     # Participes passés / adjectifs verbaux (terminaisons) — « la date choisie »,
@@ -274,7 +273,7 @@ module Scansion
     #   texte[t.char_debut..t.char_fin] == t.surface.
     # - +nature+ : :mot ou :ponct.
     Token = Struct.new(:surface, :nature, :debut, :fin, :char_debut, :char_fin, keyword_init: true)
-    # hard = true : la frontière après ce groupe vient d'une ponctuation
+    # dure = true : la frontière après ce groupe vient d'une ponctuation
     # (mode contemporain : la ponctuation est une frontière dure, on ne
     # recolle pas un groupe fonctionnel au suivant — « Après tout, | l'autre »)
     # force = force de la frontière APRÈS ce groupe (FORCE_*, ou
@@ -325,8 +324,8 @@ module Scansion
     #                    (diction.rb), nil hors de Scansion.avec_diction.
     Analyse = Struct.new(:texte, :syllabes, :tokens, :groupes, :accents_mots, :avertissements, :graphies, :temps,
                          :regime, :diction, keyword_init: true) do
-      # Accents de phrase (primaire, ˈ) : indice de la dernière syllabe de
-      # chaque groupe rythmique.
+      # Accents de phrase (primaire, ˈ) : indice de la dernière syllabe
+      # accentuable de chaque groupe rythmique.
       # @return [Array<Integer>]
       def accents
         groupes.filter_map(&:accent)
@@ -334,7 +333,7 @@ module Scansion
 
       # Transcription avec marques d'accent : « ˈ » = accent de phrase (fin de
       # groupe, séparée par « | »), « ˌ » = accent interne de mot.
-      # Ex. « me-ˌpɛʁ-kʁi-ˈɛ |-də-su-me-ˈpje ».
+      # Ex. « me-ˈpɛ-ʁə |-kʁi-ˈɛ |-də-su-me-ˈpje ».
       # @return [String]
       def notation
         syllabes.each_with_index.map do |s, i|
@@ -356,25 +355,46 @@ module Scansion
       # la mesure suivante (coupe enjambante : « ˈtʁu / blə-ˈpa ») sauf
       # devant une pause (coupe lyrique : « ˈʁo-zə, / »).
       # +diction+ : les accents de diction (diction.rb) comptent aussi comme
-      # temps (mesures fines, que claudel note à demi-poids).
+      # temps (mesures fines, que claudel compte en partie, poids_diction).
+      # Calculées une fois par analyse, comme #sons (tant que +syllabes+,
+      # +tokens+, +temps+ et +diction+ restent les mêmes objets), et gelées :
+      # qui note le rythme d'un poème les relit une dizaine de fois par vers.
       # @return [Array<Array(Integer, Integer)>]
       def mesures(diction: false)
-        t = diction ? (temps.to_a | self.diction.to_a).sort : temps.to_a
-        return [] if t.empty? || syllabes.empty?
-
-        coupes = t[0...-1].map { |i| coupe_de_mesure(i) }.uniq
-        ([-1] + coupes).zip(coupes + [syllabes.size - 1]).filter_map { |a, b| [a + 1, b] if b > a }
+        memo = @mesures
+        unless memo && memo[0].equal?(syllabes) && memo[1].equal?(tokens) && memo[2].equal?(temps) &&
+               memo[3].equal?(self.diction)
+          memo = [syllabes, tokens, temps, self.diction, *calculer_mesures].freeze
+          @mesures = memo unless frozen?
+        end
+        memo[diction ? 5 : 4]
       end
 
       private
+
+      # [mesures des groupes, mesures fines], les mêmes quand aucun accent de
+      # diction ne s'ajoute aux temps.
+      def calculer_mesures
+        forts = temps.to_a
+        fins = (forts | diction.to_a).sort
+        toks = nil # mots et ponctuation dans l'ordre du vers : triés une fois, au besoin
+        groupes, fines = [forts, fins].uniq.map do |t|
+          next [].freeze if t.empty? || syllabes.empty?
+
+          toks ||= tokens.each_with_index.sort_by { |tok, k| [tok.char_debut.to_i, k] }.map(&:first)
+          coupes = t[0...-1].map { |i| coupe_de_mesure(i, toks) }.uniq
+          ([-1] + coupes).zip(coupes + [syllabes.size - 1]).filter_map { |a, b| [a + 1, b].freeze if b > a }.freeze
+        end
+        [groupes, fines || groupes]
+      end
 
       # Dernière syllabe de la mesure qui finit sur le temps +i+ : le temps
       # lui-même, ou la fin de son mot si une pause suit et que le reste du
       # mot n'est que e posttoniques (coupe lyrique : « ˈʁo-zə, »). Un temps
       # plus tôt dans le mot (« e-ˈly-ti-li-ˈze), », accent d'insistance
       # marqué à la main) garde sa coupe.
-      def coupe_de_mesure(i)
-        toks = tokens.each_with_index.sort_by { |t, k| [t.char_debut.to_i, k] }.map(&:first)
+      # @param toks [Array<Token>] les tokens dans l'ordre du vers
+      def coupe_de_mesure(i, toks)
         k = toks.index { |t| t.debut && t.fin && t.debut <= i && i <= t.fin }
         return i if k.nil? || toks[k].fin == i
         return i unless syllabes[(i + 1)..toks[k].fin].all? { |s| s.end_with?(SCHWA) }
@@ -388,8 +408,8 @@ module Scansion
       # Transcription de lecture : « ˈ » sur chaque syllabe accentuée en
       # lisant (accents de groupe et autres temps), « | » entre les groupes.
       # Les mesures s'en déduisent (chacune finit sur son ˈ).
-      # Ex. « la-ˈmɛ-mə-ˈma-ti-ˈne |-dɑ̃-ˈfɑ̃s ». Avec les accents de
-      # diction (diction.rb), « ˌ » les marque : « la-ˌmɛ-mə-ma-ti-ˈne |… ».
+      # Ex. « la-mɛ-mə-ma-ti-ˈne |-dɑ̃-ˈfɑ̃s ». Avec les accents de
+      # diction (diction.rb), « ˌ » les marque : « la-ˌmɛ-mə-ˌma-ti-ˈne |… ».
       # @return [String]
       def notation_temps
         accentuees = temps.to_a | accents
@@ -413,6 +433,8 @@ module Scansion
       # appliqué à chaque vers.
       # @param lines [Array<String>] les vers
       # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
+      # @param registre [Symbol] :soutenu (défaut) ou :parle (vers contemporain
+      #   au ton de la conversation, règle 1.2 c)
       # @param transcriptions [Hash{Integer => String}] lectures imposées :
       #   indice du vers -> syllabes séparées par « - » ; sans tirage. Si la
       #   lecture porte des marques (Scansion.marques_lecture), « | » coupe
@@ -468,9 +490,9 @@ module Scansion
         end
       end
 
-      # Analyse accentuelle d'un seul vers. En mode :contemporain, applique
-      # d'abord le tirage accentuel 3.2 (Scansion::Rythme.attraction_accent) ;
-      # jamais en mode :classique. :auto détecte le régime sur le seul vers.
+      # Analyse accentuelle d'un seul vers, sans tirage vers le mètre : 3.1 et
+      # 3.2 demandent le poème (analyser_lignes). :auto détecte le régime sur le
+      # seul vers.
       # @param text [String] le vers
       # @param mode [Symbol] :auto (défaut), :classique ou :contemporain
       # @return [Scansion::Accents::Analyse]
@@ -555,8 +577,8 @@ module Scansion
       # @private
       def fonctionnel?(head) = MOTS_FONCTIONNELS.key?(head.to_s)
 
-      # le mot précédent est PLEIN (qui/jamais/rien/leur(s) comptent comme
-      # pleins côté précédent)
+      # le mot précédent est PLEIN (jamais/rien/leur(s) comptent comme pleins
+      # côté précédent)
       # @private
       def prec_plein?(ctx)
         ctx.prec.nature == :mot && ctx.tete_prec &&
@@ -1041,7 +1063,9 @@ module Scansion
         return garde[1] if garde && garde[0].equal?(res)
 
         analyse = calculer_analyse(res, text, contemporain, nil)
-        analyse.sons # avant le gel : calculées une fois, gardées avec l'analyse
+        # avant le gel : calculés une fois, gardés avec l'analyse
+        analyse.sons
+        analyse.mesures
         cache[cle] = [res, analyse]
         analyse
       end
@@ -1401,8 +1425,8 @@ module Scansion
         end
         acc.uniq
       end
-      # point d'entrée documenté (voir l'en-tête du module) : public, bien que
-      # défini parmi les méthodes privées
+      # public, bien que défini parmi les méthodes privées : appelé d'ailleurs
+      # (interne, voir spec/surface_spec.rb)
       public :accents_mots
 
       # Un groupe rythmique (groupe de sens) se termine à chaque frontière
@@ -1436,7 +1460,9 @@ module Scansion
       # de sens compte rarement une syllabe) : « un premier | fond » -> un
       # groupe, « tu deviens | vieux » -> un groupe, « goût | du sang » -> un
       # groupe. Il franchit la plus faible de ses deux frontières (jamais une
-      # ponctuation) ; à force égale, il rejoint le groupe suivant.
+      # ponctuation) ; à force égale, il rejoint le plus court, puis le suivant.
+      # Un mot qui ouvre la suite (« et », « que », « dans ») la rejoint toujours
+      # (fusion_cote).
       def fusionner_monosyllabes(groups)
         out = groups.dup
         loop do
@@ -1499,7 +1525,7 @@ module Scansion
         out = groups.dup
         i = 0
         while i < out.size - 1
-          # un groupe fermé par une ponctuation (hard) n'est jamais recollé
+          # un groupe fermé par une ponctuation (dure) n'est jamais recollé
           # au suivant : « Après tout, | l'autre », « donc, | me vautrant »,
           # « elle, | image obscure »
           if tout_fonctionnel?(out[i]) && !out[i].dure

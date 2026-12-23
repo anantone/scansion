@@ -24,9 +24,11 @@
 #      VIEUX »).
 #   5. Une MESURE finit sur son temps : la coupe de mesure tombe juste après
 #      chaque temps, y compris à l'intérieur d'un mot (« souf / fles »,
-#      « pa / radoxe »). Les coupes de mesure se déduisent donc des temps ;
-#      la transcription (Analyse#notation_temps) ne marque que les temps (ˈ)
-#      et les groupes (|).
+#      « pa / radoxe »), sauf devant une ponctuation, où elle attend la fin du e
+#      posttonique (coupe lyrique : « rose, / »). Les coupes de mesure se
+#      déduisent donc des temps ; la transcription (Analyse#notation_temps) marque
+#      les temps (ˈ), les groupes (|) et, sous avec_diction, les accents de
+#      diction (ˌ).
 #
 # Le choix se fait segment par segment (entre deux accents de groupe, ou
 # entre le début du vers et le premier accent) en minimisant

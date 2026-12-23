@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 #
-# sons.rb — positions sonores de chaque syllabe (règle 5 b) : ce sur quoi
-# reposent l'assonance et l'allitération.
+# sons.rb — positions sonores de chaque syllabe (docs/scansion_rules.txt, section
+# 5) : ce sur quoi reposent l'assonance et l'allitération.
 #
 # Pour chaque syllabe d'une Analyse :
 #   - +phones+   : ses phones ; un phone peut occuper plusieurs codepoints,

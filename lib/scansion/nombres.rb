@@ -17,9 +17,10 @@
 #   (souvent un « O » mal lu) ;
 # - :tous, pour un poème tapé par son auteur (l'atelier) : tout nombre est
 #   lu, appel de note, année et 0 compris ; seuls restent muets un titre
-#   markdown et un numéro de section.
-# Dans les deux, une fraction ou une date en chiffres (13/11, 7-13) reste
-# masquée.
+#   markdown, un numéro de section et ce que les deux lectures masquent.
+# Dans les deux restent masqués une fraction ou une date en chiffres (13/11,
+# 7-13), une suite (1,2,3), un nombre collé à des lettres et un nombre de
+# plus de 12 chiffres.
 module Scansion
   LECTURES_NOMBRES = %i[prudente tous].freeze
 
@@ -232,8 +233,8 @@ module Scansion
     end
 
     # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
-    private_class_method :lisible?, :pourcents_seuls, :simple_lu?, :lettres_de, :lettres_du_nombre, :entier, :decimales, :heure, :feminin, :appel_de_note?,
-                         :numero_de_section?, :ordinal, :grands, :milliers, :centaines, :dizaines,
-                         :soixante_dix_quatre_vingt
+    private_class_method :lisible?, :pourcents_seuls, :simple_lu?, :lettres_de, :lettres_du_nombre, :entier,
+                         :decimales, :heure, :feminin, :appel_de_note?, :numero_de_section?, :ordinal, :grands,
+                         :milliers, :centaines, :dizaines, :soixante_dix_quatre_vingt
   end
 end

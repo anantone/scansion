@@ -20,6 +20,10 @@
 #   liaison_de_vers.rb   liaison d'un vers au suivant (règle 1.13), posée une fois le poème lu
 #   mots_outils.rb       listes de mots partagées (prépositions, déterminants, nombres,
 #                        adjectifs placés avant le nom) : groupes (accents.rb), liaison en composé
+#   entree_espeak.rb, regles_alignement.rb, syllabes.rb, graphies.rb   entrée et sortie
+#                        d'espeak-ng, règles de l'aligneur, coupe en syllabes, lettres de
+#                        chaque son
+#   diction.rb           accents de diction ˌ, à l'essai (3.6, Scansion.avec_diction)
 #   cache_lignes.rb      Scansion::CacheLignes — cache des lignes partagé entre analyses (opt-in)
 #   cli.rb               Scansion.lancer (ligne de commande, via bin/scansion)
 #   version.rb           Scansion::VERSION

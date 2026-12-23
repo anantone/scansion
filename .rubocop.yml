@@ -19,8 +19,8 @@ Naming/MethodParameterName:
 Style/OptionalBooleanParameter:
   Enabled: false # API volontaire : dierese: false/true/:auto, drapeau interne big:
 
-# Le moteur de règles est découpé en une méthode par règle (Aligner#vowel_*,
-# #consonant_*, Accents.frontiere_*) : les plafonds par méthode sont serrés
+# Le moteur de règles est découpé en une méthode par règle (Aligneur#voyelle_*,
+# #consonne_*, Accents.frontiere_*) : les plafonds par méthode sont serrés
 # et servent de fil d'alarme ; les plafonds de module/classe reflètent le
 # nombre de règles (une règle = une méthode commentée).
 Metrics/BlockLength:

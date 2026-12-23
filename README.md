@@ -54,9 +54,9 @@ Au coin du feu, dans la langueur des rêveries!
 
 Options :
 
-- **par défaut (`:auto`)** — le régime est **détecté automatiquement** sur une 1re passe du texte (`Scansion.detecter_mode`) : si au moins 70 % des vers (e muet compté) tombent sur un mètre pair [6, 8, 10, 12] **et** participent à des rimes strictes de fin de vers (`Classique.cle_rime`) — la signature du vers classique rimé — tout le texte est traité en mode classique ; sinon en mode contemporain (comptes impairs, irrégularité de vers en vers). La décision est prise **une fois pour tout le poème/corpus**, jamais ligne à ligne.
-- `--classique` — force le **mode classique** : tout e muet est compté devant une consonne, même après une pause (« la table ronde » -> 3 syllabes ; « Dites, sans » -> di-tə-sɑ̃) ; un vers hors mètre pair [6, 8, 10, 12] est re-scanné vers ce mètre (diérèses, e des -re, ciblage mot à mot) ; priorité aux longueurs de vers classiques paires ; la césure ne force pas de frontière de groupe. Aucun tirage 3.2.
-- `--contemporain` — force le **mode contemporain** : l'e caduc final suit la règle 1.2 b (compté devant une voyelle, devant 3 consonnes ou une géminée, devant 2 consonnes sauf -re singulier ou rythme dégradé ; jamais devant une pause ni en fin de vers : « la table ronde » -> 4, « mon père dormait » -> pɛʁ) ; diérèse seulement pour « u » + a/e interne (actuel -> ak-ty-ɛl) ; le « e fixe » des monosyllabes grammaticaux (le, de, que, je…) reste compté. Un vers hors mètre est tiré vers le mètre de ses voisins (3.1) ou du poème (3.2).
+- **par défaut (`:auto`)** — le régime est **détecté automatiquement** sur une 1re passe du texte (`Scansion.detecter_mode`) : si au moins 70 % des vers (e muet compté) tombent sur un mètre pair [6, 8, 10, 12], ou si les longueurs suivent un motif qui se répète (strophes à mètres mêlés ou impairs : 4-4-3, 5-5-7), **et** si, à partir de 4 vers, au moins 70 % participent à une rime stricte de fin de vers (`Classique.cle_rime`) — la signature du vers classique rimé — tout le texte est traité en mode classique ; sinon en mode contemporain (comptes irréguliers, absence de rimes). La décision est prise **une fois pour tout le poème/corpus**, jamais ligne à ligne.
+- `--classique` — force le **mode classique** : tout e muet est compté devant une consonne, même après une pause (« mon père dormait » -> mɔ̃-pɛ-ʁə-dɔʁ-mɛ, 5 syllabes ; « Dites, sans » -> di-tə-sɑ̃) ; un vers hors mètre pair [6, 8, 10, 12] est re-scanné vers ce mètre (diérèses, e des -re, ciblage mot à mot) ; priorité aux longueurs de vers classiques paires ; la césure ne force pas de frontière de groupe. Aucun tirage 3.2.
+- `--contemporain` — force le **mode contemporain** : l'e caduc final suit la règle 1.2 b (compté devant une voyelle, devant 3 consonnes ou une géminée, devant 2 consonnes sauf -re singulier, nombre en -e (« trente jours ») ou rythme dégradé ; jamais devant une pause, en fin de vers, ni pour « elle(s) » : « la table ronde » -> 4, « mon père dormait » -> mɔ̃-pɛʁ-dɔʁ-mɛ, 4) ; diérèse seulement pour « u » + a/e interne (actuel -> ak-ty-ɛl) et « ou » + é/è/ê ou e qui sonne (jouer -> ʒu-e), ou + i après consonne + liquide (éblouir) ; le « e fixe » des monosyllabes grammaticaux (le, de, que, je…) reste compté. Un vers hors mètre est tiré vers le mètre de ses voisins (3.1) ou du poème (3.2).
 
 Les deux options ne servent que dans les cas limites ; par défaut, `:auto` suffit.
 - `-s`, `--syllabes` — n'afficher que le décompte des syllabes
@@ -69,12 +69,12 @@ Le CLI lit les vers comme l'atelier : `Scansion::Accents.analyser_lignes` (voir 
 Utilisation comme bibliothèque
 ----------------------------------------------------------------
 
-`require "scansion"` est sans effet de bord (pas d'OptionParser sur l'ARGV de l'hôte) ; le CLI vit dans `Scansion.lancer` et ne tourne que si `lib/scansion.rb` est exécuté comme script :
+`require "scansion"` est sans effet de bord (pas d'OptionParser sur l'ARGV de l'hôte) ; le CLI vit dans `Scansion.lancer` et ne tourne que par `bin/scansion` (ou `lib/scansion/cli.rb` exécuté comme script) :
 
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "4.12.0"
+Scansion::VERSION                      # => "5.1.0"
 res = Scansion.traiter_ligne("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllabes                          # => 6
@@ -115,7 +115,7 @@ couches d'accentuation sur une scansion (règles de Delattre) :
   syllabe accentuable ;
 - **temps** : la pulsation du vers. Pour l'instant, ce sont les accents de
   phrase : les temps intercalés (toutes les deux syllabes environ) sont
-  désactivés pour l'instant. Une **mesure** finit
+  désactivés. Une **mesure** finit
   sur son temps (règles : 3.5).
 
 Une syllabe au noyau schwa (e caduc restauré) ne porte jamais l'accent.
@@ -179,6 +179,9 @@ Structure
 ├── lib/scansion/nombres.rb       Scansion::Nombres — nombres lus en lettres (2.1 f)
 ├── lib/scansion/accents.rb       Scansion::Accents — accents de phrase (ˈ) et de mot (ˌ)
 ├── lib/scansion/temps.rb         temps et mesures de Scansion::Accents (3.5)
+├── lib/scansion/diction.rb       accents de diction ˌ, à l'essai (3.6)
+├── lib/scansion/liaison_de_vers.rb  liaison d'un vers au suivant (1.13)
+├── lib/scansion/mots_outils.rb   listes de mots partagées (prépositions, déterminants, nombres…)
 ├── lib/scansion/sons.rb          positions sonores (voyelle, attaque) et e caducs de chaque syllabe (5)
 ├── lib/scansion/cli.rb           Scansion.lancer (ligne de commande)
 ├── lib/scansion/version.rb       Scansion::VERSION
@@ -196,7 +199,7 @@ L'API tient en peu de méthodes : `Scansion.traiter_lignes`,
 `Scansion.avec_diction` et `Scansion.diction?` (accents de diction, à l'essai),
 `Scansion.cache_lignes`, `Scansion.phones_de`, `Scansion.espeak` et
 `Scansion.lancer` ; `Scansion::Accents.analyser_lignes` et `.analyser_ligne` ;
-`Scansion::Rythme.signature_mesures` et `.score` ; `Scansion::Nombres.lecture` ;
+`Scansion::Rythme.signature_mesures`, `.score` et `.echos_diction` ; `Scansion::Nombres.lecture` ;
 et les objets rendus (`Scansion::Resultat`, `Scansion::Accents::Analyse` avec
 ses `Token`, `Groupe` et `Son`, `Scansion::Graphie`). Les autres méthodes
 restées publiques servent d'un module du gem à l'autre, aux specs ou à

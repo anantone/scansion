@@ -45,7 +45,7 @@ module Scansion
     #    À la première frontière (la consonne finale du mot précédent devient
     #    coda : mer en -> mɛʁ-ɑ̃, par moi -> paʁ-mwa, l'envol est -> vɔl-ɛ...);
     #  - exception : une lettre de liaison devant un mot à initiale vocalique
-    #    reste l'attaque (les amis -> lɛ-za-mi), sauf si une pause la bloque
+    #    reste l'attaque (les amis -> le-za-mi), sauf si une pause la bloque
     #    (inutiles, enfant -> til-ɑ̃), et les articles élidés l'/j' fusionnent
     #    (l'abstinente -> lab-sti...);
     #  - sinon, le tiret va devant le plus long cluster d'attaque VALIDE

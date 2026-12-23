@@ -3,7 +3,7 @@
 # Tests RSpec pour lib/scansion/accents.rb (Scansion::Accents).
 #
 # La couche espeak-ng (Scansion.espeak) est bouchonnée comme dans
-# scansion_spec.rb : la suite est déterministe et tourne sans espeak-ng.
+# syllabification_spec.rb : la suite est déterministe et tourne sans espeak-ng.
 # Les bouchons enregistrent ce que le vrai espeak-ng produit pour chaque
 # ligne ; les résultats alignés portent des etendues_mots, donc le repli sur
 # mot isolé (Phonemizer.phonemize) n'est jamais appelé ici.

@@ -2062,6 +2062,15 @@ RSpec.describe Scansion do
       expect(described_class.lettres_ordinaires('℃ №')).to eq('℃ №')
     end
 
+    it 'lit les traits d’union typographiques (U+2010, U+2011 insécable) comme celui du clavier' do
+      expect(described_class.lettres_ordinaires("dit\u2011il, peut\u2010être")).to eq('dit-il, peut-être')
+      clavier = described_class.traiter_ligne('dit-il, peut-être, vas-y', mode: :contemporain)
+      insecable = described_class.traiter_ligne("dit\u2011il, peut\u2011être, vas\u2010y", mode: :contemporain)
+      expect(insecable.phones).to eq(clavier.phones)
+      expect(insecable.aligne).to be(true)
+      expect(insecable.etendues_mots).to eq(clavier.etendues_mots) # positions inchangées
+    end
+
     it 'lit un accent tapé comme diacritique séparé (« e » + U+0302) comme la lettre accentuée' do
       decompose = described_class.traiter_ligne("C’est peut-e\u0302tre la me\u0302me chose", mode: :contemporain)
       compose = described_class.traiter_ligne('C’est peut-être la même chose', mode: :contemporain)
