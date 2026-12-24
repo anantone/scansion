@@ -74,7 +74,7 @@ Utilisation comme bibliothèque
 ```ruby
 require "scansion"
 
-Scansion::VERSION                      # => "5.1.0"
+Scansion::VERSION                      # => "5.3.0"
 res = Scansion.traiter_ligne("la belle table ronde")                    # mode :auto -> classique (6, pair)
 res.phones                             # => "la-bɛ-lə-ta-blə-ʁɔ̃d"
 res.syllabes                          # => 6

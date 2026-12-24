@@ -30,6 +30,11 @@ CAS_ALIGNES = [
   ['acquis', 'aki', 'a-ki'],
   ['lesquels', 'lekɛl', 'le-kɛl'],
   ['Eschyle', 'ɛʃil', 'ɛ-ʃil'],
+  # q final qu'espeak-ng ne dit pas (devant « mille » seulement) ; dit, il reste un k
+  ['toi cinq mille', 'twasɛ̃mil', 'twa-sɛ̃-mil'],
+  ['vingt-cinq mille livres', 'vɛ̃sɛ̃millivʁ', 'vɛ̃-sɛ̃-mil-livʁ'],
+  ['cinq amis', 'sɛ̃kami', 'sɛ̃k-a-mi'],
+  ['le coq chante', 'ləkɔkʃɑ̃t', 'lə-kɔk-ʃɑ̃t'],
   # s sonorisé au contact d'une consonne voisée
   ['disgrâce', 'dizgʁas', 'diz-gʁas'],
   # « ue » -> yɛ suivi d'une consonne : la suite reste au mot
@@ -289,6 +294,15 @@ RSpec.describe Scansion do
     it 'ramène əʊ, ʊ et ɜ à des voyelles françaises (Mohammed lu à l’anglaise)' do
       expect(described_class.nettoyer_ipa('(en)məʊhamɪd(fr)')).to eq('mohamid')
       expect(described_class.nettoyer_ipa('fʊtbɜːd')).to eq('futbœd')
+    end
+
+    it 'ramène ɐ à a : le a faible d’un mot lu à l’anglaise fait une syllabe' do
+      expect(described_class.nettoyer_ipa('(en)pˌɪkɐdˈɪli(fr)')).to eq('pikadili')
+      # Scansion.espeak rend la sortie d'espeak-ng nettoyée : celle du vers, telle qu'il la donne
+      stub_espeak('Je redescends Piccadilly' => described_class.nettoyer_ipa('ʒə- ʁədɛsˈɑ̃ (en)pˌɪkɐdˈɪli(fr)'))
+      r = plain('Je redescends Piccadilly')
+      expect(r.aligne).to be true
+      expect(r.phones).to eq('ʒə-ʁə-dɛ-sɑ̃-pi-ka-di-li')
     end
   end
 
@@ -1270,6 +1284,104 @@ RSpec.describe Scansion do
         'vis-à-vis' => 'vizavi', 'peut-être' => 'pøtɛtʁ' }.each do |mot, ipa|
         expect(described_class.espeak(mot)).to eq(ipa), mot
       end
+    end
+
+    # Mots français qu'espeak-ng lit à l'anglaise (LUS_EN_FRANCAIS) et
+    # pluriels d'emprunts : vrai backend, car tout tient à ce qu'il lit.
+    it 'lit en français les mots français qu’espeak-ng lit à l’anglaise' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'Le dos au mur' => 'lə-do-o-myʁ', 'dos à dos' => 'do-a-do',
+        'les embruns' => 'le-zɑ̃-bʁœ̃', 'des cheveux bruns' => 'de-ʃə-vø-bʁœ̃', 'les emprunts' => 'le-zɑ̃-pʁœ̃',
+        'elle coud, il moud' => 'ɛl-ku-il-mu', 'tu recouds' => 'ty-ʁə-ku',
+        'les semailles' => 'le-sə-maj',
+        'nous traversons' => 'nu-tʁa-vɛʁ-sɔ̃', 'versons, valsons' => 'vɛʁ-sɔ̃-val-sɔ̃',
+        'il vécut, elle survécut' => 'il-ve-ky-ɛl-syʁ-ve-ky',
+        'le pontife' => 'lə-pɔ̃-tif', 'les califes' => 'le-ka-lif',
+        'un goût insipide' => 'œ̃-gu-ɛ̃-si-pid', 'des bipèdes' => 'de-bi-pɛd',
+        'le spleen' => 'lə-splin', 'un oued' => 'œ̃-nwɛd', 'un lied' => 'œ̃-lid',
+        'le puzzle' => 'lə-pœzl' }.each do |vers, phones|
+        r = plain(vers)
+        expect([r.aligne, r.phones]).to eq([true, phones]), vers
+      end
+    end
+
+    it 'garde les majuscules de la réécriture (Dos, DOS, PONTIFE)' do
+      expect(described_class.send(:lire_en_francais, 'Dos, DOS, dos')).to eq('Dau, DAU, dau')
+      expect(described_class.send(:lire_en_francais, 'PONTIFE, Emprunts')).to eq('PONTIFFE, Emprhunts')
+    end
+
+    it 'ne touche pas les mots voisins (ados, brun, life, pensons)' do
+      texte = 'les ados, un brun, life, knife, nous pensons, il vécu, le cou'
+      expect(described_class.send(:lire_en_francais, texte)).to eq(texte)
+    end
+
+    it 'lit le pluriel d’un emprunt comme son singulier (parkings, halls, tramways)' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'les parkings' => 'le-pɑʁ-kiŋ', 'des halls' => 'de-hɔl', 'des pulls' => 'de-pul',
+        'des tanks' => 'de-taŋk', 'les tramways' => 'le-tʁa-mwɛ', 'des oueds' => 'de-zwɛd',
+        'les spleens' => 'le-splin' }.each do |vers, phones|
+        r = plain(vers)
+        expect([r.aligne, r.phones]).to eq([true, phones]), vers
+      end
+    end
+
+    it 'garde le s de « blues », des mots courts et des mots en -ss' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      expect(described_class.espeak('le blues')).to eq('ləbluz')
+      expect(described_class.espeak('les news')).to eq('lenjuz')
+      expect(described_class.espeak('un express')).to eq('œ̃ɛkspʁɛs')
+    end
+
+    it 'lit les emprunts en -er, -nk et « ee » à la française (bunker, tank, week-end)' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'un bunker' => 'œ̃-baŋ-kœʁ', 'le poker' => 'lə-po-kœʁ', 'un tank' => 'œ̃-taŋk',
+        'le tweed' => 'lə-twid', 'la banque' => 'la-bɑ̃k',
+        'aimer et chanter' => 'ɛ-meʁ-e-ʃɑ̃-te' }.each do |vers, phones|
+        r = plain(vers)
+        expect([r.aligne, r.phones]).to eq([true, phones]), vers
+      end
+    end
+
+    it 'lit à la française toundra, les noms en -y, -old, -fred, « gh »' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'la toundra' => 'la-tun-dʁa', 'Valéry et Rémy' => 'va-le-ʁi-e-ʁe-mi',
+        'Henry à Nancy' => 'ɑ̃-ʁi-a-nɑ̃-si', 'Neuilly, Chantilly' => 'nœ-ji-ʃɑ̃-ti-ji',
+        'mon papy' => 'mɔ̃-pa-pi', 'les dandys' => 'le-dɑ̃-di',
+        'Léopold et Alfred' => 'le-o-pɔl-de-al-fʁɛd', 'un maghrébin' => 'œ̃-ma-gʁe-bɛ̃' }.each do |vers, phones|
+        r = plain(vers)
+        expect([r.aligne, r.phones]).to eq([true, phones]), vers
+      end
+      expect(described_class.send(:lire_en_francais, 'my, by, why, Vichy')).to eq('my, by, why, Vichi')
+    end
+
+    it 'dit en une syllabe les diphtongues d’un mot lu à l’anglaise (steak, bye, wifi, Facebook)' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'un steak et un cake' => 'œ̃-stɛk-e-œ̃-kɛk', 'bye-bye' => 'baj-baj', 'le wifi' => 'lə-waj-faj',
+        'Simone Weil' => 'si-mɔn-wajl', 'sur Facebook' => 'syʁ-fɛs-buk', 'Broadway' => 'bʁɔ-dwɛ',
+        # a + j d'un mot français : « oy », et le e final devant « ailleurs »
+        'voyez le foyer' => 'vwa-je-lə-fwa-je',
+        'Son âme ailleurs éprise' => 'sɔ̃-nam-a-jœʁ-ze-pʁiz' }.each do |vers, phones|
+        r = plain(vers)
+        expect([r.aligne, r.phones]).to eq([true, phones]), vers
+      end
+    end
+
+    it 'lit à la française les noms en -med, Saint-Cloud, solder, Lear et « aʊ »' do
+      phones = ->(vers) { Scansion.scander_ligne(vers).phones }
+      expect(phones.call('Mohammed')).to eq('mo-a-mɛd')
+      expect(phones.call('Ahmed')).to eq('a-mɛd')
+      expect(phones.call('à Saint-Cloud')).to eq('a-sɛ̃-klu')
+      expect(phones.call('il faut solder')).to eq('il-fo-sɔl-de')
+      expect(phones.call('Shakespeare et Lear')).to eq('ʃɛk-spiʁ-e-liʁ')
+      expect(phones.call('Ezra Pound')).to eq('ə-zʁa-pawnd')
+      expect(phones.call('le cloud')).to eq('lə-klawd')
+      expect(phones.call('le premier cavalier')).to eq('lə-pʁə-mje-ka-va-lje')
+      expect(phones.call('sur Wikipédia on lit')).to eq('syʁ-wi-ki-pɛ-dja-ɔ̃-li')
+      expect(phones.call('il cria')).to eq('il-kʁi-a')
+    end
+
+    it 'ne touche aux diphtongues que dans un passage lu à l’anglaise' do
+      expect(described_class.nettoyer_ipa('(en)steɪk(fr) kʁeə (en)laɪt')).to eq('stɛkkʁeəlajt')
     end
 
     context 'quand le backend FFI lève une erreur' do

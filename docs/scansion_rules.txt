@@ -405,7 +405,13 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         invisibles (BOM, espaces fines), espaces, ˈ ˌ, ‿, ː ˑ, toute
         ponctuation ([[:punct:]]) ; ɡ (U+0261) -> g.
      c) Dé-anglicisation de l’IPA anglais renvoyé pour certains mots
-        (rythme, macbeth, punch) : ɹ->ʁ, θ->t, ð->d, ɪ->i, ʌ->a, æ->a, ɒ->ɔ.
+        (rythme, macbeth, punch) : diphtongues, dans les passages lus à
+        l’anglaise seulement, eɪ->ɛ, aɪ->aj, ɔɪ->ɔj (steak -> stɛk, bye ->
+        baj, boy -> bɔj : une syllabe), aʊ->aw (Pound -> pawnd ; iə : voir
+        2.6 f) ; puis
+        ɹ->ʁ, θ->t, ð->d, ɪ->i, ʌ->a, æ->a, ɒ->ɔ,
+        əʊ->o, ʊ->u, ɜ->œ, ɐ->a (Piccadilly -> pi-ka-di-li ; sans cela ɐ,
+        qui n’est pas une voyelle du français, ne faisait pas de syllabe).
      d) Réécritures GÉNÉRALES pour espeak seulement (les mots du vers ne
         changent pas) :
         - t euphonique : « a-t-il » -> « a til » (un t isolé se lisait « té ») ;
@@ -488,6 +494,39 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         « amer(s) » (AMER) -> « amère(s) » : espeak-ng le lisait sans r,
         comme un infinitif (a-me) ; a-mɛʁ, « des fruits amers et doux » ->
         a-mɛʁ-ze-du. « amertume », « ramer » ne changent pas.
+        Mots français qu’espeak-ng lit à l’anglaise (LUS_EN_FRANCAIS) : sa
+        voix française bascule en anglais sur certaines suites de lettres.
+        Un vers qui bascule est relu (en même temps que « th », 2.1 d) avec
+        ces mots écrits d’une graphie qui le garde en français : « dos »
+        (dɔs) -> « dau » (do, sans liaison) ; r + « un(t)s » (bruns,
+        embruns, emprunts) -> « rhun(t)s » (bʁœ̃) ; « coud(s) »,
+        « moud(s) », recoud, découd -> « cou », « mou » ; e + « maill »
+        (semailles, remailler) -> « mâill » (sə-maj) ; l ou r + « sons »
+        (traversons, versons, valsons) -> « çons » ; « -écut » (vécut,
+        survécut) -> « -écu » ; « -ife(s) » après trois lettres au moins
+        (pontife, calife) -> « -iffe » (life, knife restent anglais) ;
+        i + p + voyelle + d (insipide, bipède, vélocipède) -> « pp ». Ce
+        sont des motifs d’écriture ; cinq emprunts sont des mots seuls,
+        lus à la française : spleen -> « spline » (splin), oued -> « ouèd »
+        (wɛd), lied -> « lide » (lid), puzzle -> « pœuzle » (pœzl), et
+        toundra -> « toûndra » (tun-dʁa). Noms : « -y(s) » final après une
+        consonne, dans un mot qui a déjà une voyelle -> « -i » (Valéry,
+        Rémy, Henry, Nancy, Neuilly -> nœ-ji, papy, dandys ; les mots
+        anglais en -y se lisent alors à la française : city, whisky, et
+        lady -> la-di ; my, by, why restent anglais) ; « -old » après trois
+        lettres -> « -olde » (Léopold, Hérold) ; « -fred » -> « -frèd »
+        (Alfred) ; « gh » après a, o devant r, d -> « g » (maghrébin,
+        Baghdad) ; nom à majuscule en « -med » -> « -mèd » (Mohammed ->
+        mo-a-mɛd, Ahmed ; « timed » reste anglais). Deux autres mots seuls :
+        Saint-Cloud -> « Saint-Clou » (sɛ̃-klu), solder -> « soldé »
+        (sɔl-de).
+        Pluriel d’un emprunt (relire_au_singulier) : dans un vers qui
+        bascule encore, un mot en minuscules d’au moins cinq lettres
+        terminé par un seul s, qui bascule lu seul, est lu sans son s
+        (parkings -> pɑʁ-kiŋ, halls, pulls, tanks, tramways -> tʁa-mwɛ) ;
+        pas « is », « news », « express » ; « blues » est le seul mot
+        excepté (S_FINAL_DIT). Limite : un pluriel anglais dans un vers
+        anglais perd aussi son s.
      f) NOMBRES (nombres.rb) : un nombre en chiffres est lu en lettres,
         ordinal compris (« depuis 30 ans » -> trente, « le 17è » ->
         dix-septième, « 1er », « 2nde », « 9 ans » -> nœ-vɑ̃), comme les
@@ -525,7 +564,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         dezabije ; gentilshommes : l muet, s lu z, h muet, voir 2.1 e), ph->f, th->t, qu->k, ss->s, ck->k, sch->ʃ (Eschyle, Porsche),
         gn->ɲ (ou n, parfois n+j : « éteignent » -> etɛnj), ng->ŋ quand
         espeak-ng dit ŋ (emprunts en -ing : « camping » -> kam-piŋ ; le n
-        n'est pas absorbé en nasale).
+        n'est pas absorbé en nasale) ; de même n seul devant k (tank ->
+        taŋk, punk, Frank).
      b) Lettres doublées prononcées une fois (« belle », « bonne »,
         « pierre ») ; en fin de mot devant le même son, voir 2.10 c.
      c) X -> ks, s/z (« six », « dix »), ɡz (« existe » -> ɛɡzist), ou muet en
@@ -576,7 +616,8 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      c) Silences lexicaux : h muet ; g après n devant consonne (« longtemps »
         -> lɔ̃tɑ̃) ; p après m (« compte » -> kɔ̃t) et devant t (sept -> sɛt) ;
         t devant m (Montmartre) ; r devant l (Waterloo) ; c devant q (acquis
-        -> aki) ; u après g/q devant voyelle (« guerre », « qui ») ; voyelle
+        -> aki) ; q final qu’espeak-ng ne dit pas (« cinq mille » -> sɛ̃-mil,
+        seul cas : ailleurs il dit sɛ̃k) ; u après g/q devant voyelle (« guerre », « qui ») ; voyelle
         initiale muette (« alors » -> lɔʁ) ; voyelle après h muet élidé
         (« au hasard » -> o-a-zaʁ) ; t initial fondu dans la liaison du mot
         précédent (« et toi » -> etwa).
@@ -586,6 +627,22 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
      e) E interne devant une lettre voyelle, face à une tête consonne ou
         glide : muet, il ne fait qu’écrire la voyelle suivante (asseoir ->
         a-swaʁ, surseoir -> syʁ-swaʁ ; et non a-sə-waʁ).
+     f) Emprunts lus à l’anglaise par espeak-ng. Un e après une lettre
+        voyelle, devant la ou les consonnes finales du mot et sans voyelle
+        en face, écrit un seul son avec elle (week -> wik, tweed -> twid,
+        lied -> lid ; et non wi-ək) : un mot français y a toujours une
+        voyelle (pied, ciel, duel). « -er(s) » final face à un schwa, après
+        une consonne, se lit œʁ (bunker -> baŋ-kœʁ, poker -> po-kœʁ,
+        scooter) : espeak-ng ne rend jamais ainsi le -er d’un mot français.
+        « aj » se lit sous e, i, u, y, une lettre ou deux (bye, Weil, wifi),
+        sauf « oy » (voyez -> vwa-je) et un e final (« âme ailleurs ») ; le
+        e qui suit a + consonne lu ɛ, ou i, y + consonne lu aj, est le e
+        muet de l’anglais (Facebook -> fɛs-buk). « aw » se lit sous « ou »,
+        « ow » (Pound, Brown, cloud). « -ear(e) », « -eer », « -ier »,
+        « -ere » finals face à « iə » : le r écrit se dit, i + ʁ (Lear ->
+        liʁ, Shakespeare -> ʃɛk-spiʁ, Vermeer). « -ia(s) » final face à
+        « iə » se dit ja, comme espeak-ng le rend pour un mot français
+        (média -> me-dja) : Wikipédia -> wi-ki-pɛ-dja.
 
 2.7  DIGRAMMES VOCALIQUES (DIGRAPHE_UN_PHONEME : ai, au, ou, où, oû, eu, ei,
      ay, ey, ue valent UNE voyelle ; ui et oe en valent DEUX — le nom de la

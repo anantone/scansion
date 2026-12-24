@@ -27,11 +27,16 @@ module Scansion
       # l'aligneur ne peut pas suivre : on relit alors le vers réécrit pour
       # espeak seulement (voir relectures), si cela réduit les bascules.
       if changements_de_langue(raw).positive?
+        lu = line
         relectures(line).each do |respelled|
           raw2 = espeak_brut(respelled)
-          raw = raw2 if changements_de_langue(raw2) < changements_de_langue(raw)
+          next unless changements_de_langue(raw2) < changements_de_langue(raw)
+
+          raw = raw2
+          lu = respelled
           break if changements_de_langue(raw).zero?
         end
+        raw = relire_au_singulier(lu, raw)
       end
       nettoyer_ipa(raw.to_s, frontieres: frontieres)
     end
@@ -308,10 +313,115 @@ module Scansion
     # codé en dur.
     # @private
     def relectures(line)
-      th = reecrire_th(line)
+      th = reecrire_th(lire_en_francais(line))
       sans = th.gsub(/\b(qu)['’](?=h)/i, '\\1’ ')
                .gsub(/(?<=[[:alpha:]])['’](?=[^\W\d_aeiouyàâäéèêëîïôöùûüœæ])/i, '')
       [th, sans].uniq - [line]
+    end
+
+    # Mots français qu'espeak-ng lit à l'anglaise, par une règle de sa voix
+    # française qui bascule sur une suite de lettres (« do » + s, r + « un »,
+    # « -cut »…) : réécrits pour lui seul, d'une graphie qui le garde en
+    # français et donne les mêmes sons. Appliqué aux seuls vers qui basculent
+    # (relectures) ; les mots du vers gardent leurs lettres. Des motifs
+    # d'écriture, sauf huit mots seuls (2.1 e) :
+    # - « dos » (dɒs) -> « dau » (do, sans liaison : dos à dos -> do-a-do) ;
+    # - r + « un(t)s » (bruns, embruns, emprunts : bɹʌnz) -> « rhun(t)s » (bʁœ̃) ;
+    # - « coud(s) », « moud(s) » et leurs composés (kaʊd) -> « cou » (ku) ;
+    # - e + « maill » (semailles, remailler : sɪmeɪlz) -> « mâill » (səmaj) ;
+    # - l ou r + « sons » (traversons, versons, valsons : vɜːsənz) -> « çons » ;
+    # - « -écut » (vécut, survécut : veɪkʌt) -> « -écu » ;
+    # - « -ife(s) » après une première syllabe (pontife, calife : pɒntaɪf) ->
+    #   « -iffe » ; life, knife, wife restent lus à l'anglaise ;
+    # - i + p + voyelle + d (insipide, bipède, vélocipède : ɪnsɪpaɪd) -> « pp » ;
+    # - emprunts lus à la française : spleen -> « spline » (splin), oued ->
+    #   « ouèd » (wɛd), lied -> « lide » (lid), puzzle -> « pœuzle » (pœzl),
+    #   toundra -> « toûndra » (tun-dʁa) ;
+    # - « -y(s) » final après une consonne, dans un mot qui a déjà une voyelle
+    #   (Valéry, Rémy, Henry, Nancy, Neuilly, papy : valeɪɹi) -> « -i » ; les
+    #   mots anglais en -y se lisent alors à la française eux aussi (city,
+    #   whisky, dandys ; lady -> la-di) ; my, by, why restent anglais ;
+    # - « -old » après trois lettres (Léopold, Hérold, Arnold) -> « -olde » ;
+    #   « -fred » (Alfred, Manfred) -> « -frèd » ; « gh » après a, o devant
+    #   r, d (maghrébin, Baghdad) -> « g » ; nom à majuscule en « -med »
+    #   (Mohammed, Ahmed : məʊhamɪd) -> « -mèd » ;
+    # - deux autres mots seuls : Saint-Cloud (klaʊd) -> « Saint-Clou »,
+    #   solder (sɒldə) -> « soldé ».
+    LUS_EN_FRANCAIS = [
+      [/\bdos\b/i, 'dau'],
+      [/(?<=r)un(?=t?s\b)/i, 'hun'],
+      [/\b((?:re|dé)?[cm]ou)ds?\b/i, nil], # le mot sans son d : 1er groupe
+      [/(?<=e)mail(?=l)/i, 'mâil'],
+      [/(?<=[lr])s(?=ons\b)/i, 'ç'],
+      [/(?<=(?-i:[éÉ]))cut\b/i, 'cu'],
+      [/(?<=(?-i:[[:alpha:]]{3}))ife(?=s?\b)/i, 'iffe'],
+      [/(?<=i)p(?=[ieèéo]d)/i, 'pp'],
+      [/\bspleen(?=s?\b)/i, 'spline'],
+      [/\boued(?=s?\b)/i, 'ouèd'],
+      [/\blied(?=s?\b)/i, 'lide'],
+      [/\bpuzzle(?=s?\b)/i, 'pœuzle'],
+      [/(?<=t)ou(?=ndra)/i, 'oû'],
+      [/\b[[:alpha:]]*[aeiouéèêëàâîïôûœ][[:alpha:]]*[b-df-hj-np-tv-xz]\Ky(?=s?\b)/i, 'i'],
+      [/(?<=(?-i:[[:alpha:]]{3}))old\b/i, 'olde'],
+      [/(?<=fr)ed\b/i, 'èd'],
+      [/\b[[:upper:]][[:alpha:]]*m\Ked\b/, 'èd'], # noms seulement : pas « timed »
+      [/(?<=saint[- ]clou)d\b/i, ''],
+      [/\bsolder\b/i, 'soldé'],
+      [/(?<=[ao])gh(?=[rd])/i, 'g']
+    ].freeze
+
+    # @private
+    def lire_en_francais(line)
+      LUS_EN_FRANCAIS.reduce(line) do |texte, (motif, graphie)|
+        texte.gsub(motif) { |m| graphie ? casse_de(m, graphie) : Regexp.last_match(1) }
+      end
+    end
+
+    # +graphie+ dans la casse de +ecrit+ (DOS -> DAU, Dos -> Dau).
+    # @private
+    def casse_de(ecrit, graphie)
+      return graphie if ecrit == ecrit.downcase
+      return graphie.upcase if ecrit.length > 1 && ecrit == ecrit.upcase
+
+      graphie.sub(/\A./, &:upcase)
+    end
+
+    # Pluriel d'un emprunt lu à l'anglaise (parkings, halls, pulls, tanks,
+    # tramways) : espeak-ng en dit le s (pɑːkɪŋz), que le français ne dit pas
+    # — le pluriel se lit comme le singulier. Dans un vers qui bascule encore
+    # après les relectures, chaque mot en minuscules d'au moins cinq lettres
+    # terminé par un seul s, et qui bascule lu seul, est lu sans son s. Pas
+    # les mots plus courts (is, has, news) ni ceux en -ss (express, stress) ;
+    # « blues », dont le s se dit, est le seul mot excepté (2.1 e). Gardé si
+    # le vers bascule moins ou si le s final lu a disparu.
+    PLURIEL_D_EMPRUNT = /\b[[:lower:]]{3,}[^s\W\d_]s\b/
+    S_FINAL_DIT = %w[blues].freeze
+
+    # @private
+    def relire_au_singulier(line, raw)
+      return raw unless changements_de_langue(raw).positive? && line.match?(PLURIEL_D_EMPRUNT)
+
+      singulier = line.gsub(PLURIEL_D_EMPRUNT) do |mot|
+        next mot if S_FINAL_DIT.include?(mot) || changements_de_langue(espeak_brut(mot)).zero?
+
+        mot.chop
+      end
+      singulier == line ? raw : espeak_brut(singulier)
+    end
+
+    # Diphtongues d'un mot lu à l'anglaise par espeak-ng, dites à la
+    # française, en une syllabe : steak -> stɛk (et non ste-ik), mail -> mɛl,
+    # bye -> baj, wifi -> waj-faj, boy -> bɔj, Pound -> pawnd. « iə » (Lear)
+    # s'écrit comme i + ə de deux syllabes (Wikipedia) : c'est l'aligneur
+    # qui en dit le r écrit ou le « -ia » (voyelle_ir_final_d_emprunt,
+    # voyelle_ia_final_d_emprunt). Dans les passages
+    # « (en) » seulement.
+    DIPHTONGUES_ANGLAISES = { 'eɪ' => 'ɛ', 'aɪ' => 'aj', 'ɔɪ' => 'ɔj', 'aʊ' => 'aw' }.freeze
+    DIPHTONGUE_ANGLAISE = Regexp.union(DIPHTONGUES_ANGLAISES.keys)
+
+    # @private
+    def diphtongues_a_la_francaise(raw)
+      raw.gsub(/\(en\).*?(?=\([a-z]{2,3}\)|\z)/m) { |lu| lu.gsub(DIPHTONGUE_ANGLAISE, DIPHTONGUES_ANGLAISES) }
     end
 
     # « th » se lit t en français (Mithridate, éther, Parthe) : réécrit pour
@@ -328,5 +438,6 @@ module Scansion
   end
 
   # Méthodes internes à ce module : aucune n'est appelée d'ailleurs (voir spec/surface_spec.rb).
-  private_class_method :mots_composes, :sans_liaison_en_compose?, :mot_repete_lu, :mot_liant?
+  private_class_method :mots_composes, :sans_liaison_en_compose?, :mot_repete_lu, :mot_liant?, :casse_de,
+                       :lire_en_francais, :relire_au_singulier, :diphtongues_a_la_francaise
 end

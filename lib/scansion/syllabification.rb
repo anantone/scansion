@@ -317,7 +317,7 @@ module Scansion
     # sont essayées dans l'ordre, la première qui s'applique gagne. false :
     # aucune règle ne s'applique, l'alignement du vers échoue.
     def avancer_voyelle(ch, head, head_vowel)
-      voyelle_liaison_pluriel_es(ch, head_vowel) ||
+      voyelle_liaison_pluriel_es(ch, head_vowel) || voyelle_d_emprunt(ch, head) ||
         voyelle_finale_muette(head, head_vowel) ||
         voyelle_u_muet_apres_gq(ch) ||
         voyelle_e_final_elide(head) ||
@@ -686,7 +686,7 @@ module Scansion
       if mot[j].to_s.match?(/[nm]/) &&
          !Scansion.lettre_voyelle?(mot[j + 1]) &&
          !(nxt == mot[j] && %w[n m].include?(nxt)) && # hymne : le phone m est encore en attente
-         !(nxt == 'ŋ' && mot[j + 1] == 'g') # parking : le digramme ng attend son ŋ
+         !(nxt == 'ŋ' && %w[g k].include?(mot[j + 1])) # parking, tank : ng, n + k attendent leur ŋ
         eat = j - i + 1
         absorbed_nasal = true
       end
@@ -775,7 +775,7 @@ module Scansion
     def voyelle_e(ch, head)
       return unless ch == 'e'
 
-      e_final_apres_voyelle || e_interne_apres_voyelle(head) || e_apres_groupe_cr || e_apres_glide_y(head) ||
+      e_final_apres_voyelle || e_apres_voyelle(head) || e_apres_groupe_cr || e_apres_glide_y(head) ||
         e_pluriel_es_ignore || e_avant_lettre_voyelle(head) || restaurer_schwa
     end
 
@@ -877,7 +877,7 @@ module Scansion
       self.voyelle_prec = false
       exp = phone_attendu(ch, head)
       consonne_sc_muet(ch) ||
-        consonne_sch(ch, head) ||
+        consonne_sch(ch, head) || consonne_n_velaire(ch, head) ||
         consonne_h_muet(ch, head, exp) ||
         consonne_finale_avant_attaque_suivante(head) ||
         consonne_muette_dans_groupe(ch, head) ||
@@ -1428,19 +1428,22 @@ module Scansion
     # segment « , » parasite casserait l'alignement. Supprime aussi les
     # caractères de largeur nulle/BOM, normalise U+0261 en g ASCII, et
     # « dé-anglicise » l'API anglaise d'espeak (ɹ→ʁ, θ→t, ð→d, ɪ→i, ʌ→a,
-    # æ→a, ɒ→ɔ : rythme, macbeth, punch).
+    # æ→a, ɒ→ɔ, ɐ→a : rythme, macbeth, punch, Piccadilly ; diphtongues :
+    # voir diphtongues_a_la_francaise).
     # @private
     def nettoyer_ipa(raw, frontieres: false)
-      ipa = raw.to_s.gsub(/\([a-z]{2,3}\)/i, '')
-               .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
+      ipa = diphtongues_a_la_francaise(raw.to_s).gsub(/\([a-z]{2,3}\)/i, '')
+                                                .gsub(/[\uFEFF\u200B-\u200D\u00AD]/, '')
       ipa = ipa.strip.gsub(/\s+/, FRONTIERE) if frontieres
       # voyelles anglaises (mot lu à l'anglaise par espeak) ramenées à des
       # voyelles françaises : « əʊ » (Mohammed -> məʊhamɪd) se dit o, « ʊ » u,
       # « ɜ » œ — sans quoi la lecture affichée portait un « ʊ » que l'atelier
-      # refuse dans une lecture corrigée.
+      # refuse dans une lecture corrigée. « ɐ » (a faible : Piccadilly ->
+      # pɪkɐdɪli) se dit a ; laissé, il n'est pas une voyelle pour le compte
+      # (pikɐ-di-li, une syllabe de moins) et le vers ne s'aligne pas.
       ipa.gsub(/[\sˈˌːˑ[[:punct:]]]/, '') # " ( ) _ | ‿ sont dans [[:punct:]]
          .gsub('əʊ', 'o')
-         .tr('ɡɹθðɪʌæɒʊɜ', 'gʁtdiaaɔuœ')
+         .tr('ɡɹθðɪʌæɒʊɜɐ', 'gʁtdiaaɔuœa')
     end
 
     # Marque d'une frontière de mot d'espeak (espeak(…, frontieres: true)).

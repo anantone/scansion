@@ -78,12 +78,15 @@ module Scansion
     #  - c devant q (acquis -> aki)
     #  - c après x devant e/i/y : le s est déjà dans x -> ks (excès -> ɛksɛ)
     #  - s/x de lesquels, desquels, auxquels, mesdames (le-kɛl, me-dam)
+    #  - q final qu'espeak-ng ne dit pas : « cinq mille » -> sɛ̃-mil (seul cas :
+    #    ailleurs il dit sɛ̃k, et kɔk pour « coq »)
     def consonne_lettre_muette(ch, head)
       silent = (ch == 'c' && mot[i + 1] == 'q' && head[0] == 'k') ||
                (ch == 'c' && i.positive? && mot[i - 1] == 'x' &&
                 VOYELLES_ADOUCISSANTES.include?(mot[i + 1].to_s) && head[0] != 's') ||
                (i == 2 && mot.match?(/\A(?:[ldm]es|aux)[qd]/) && %w[s x].include?(ch) &&
-                !%w[s z].include?(head[0]))
+                !%w[s z].include?(head[0])) ||
+               (ch == 'q' && i == n - 1 && head[0] != 'k')
       return unless silent
 
       self.i += 1
@@ -101,6 +104,96 @@ module Scansion
 
       self.i += 1
       self.cons_prec = ch
+      true
+    end
+
+    # n dit ŋ devant k, dans un emprunt (tank -> taŋk, punk, bunker) ; le n
+    # n'a pas été absorbé en nasale (absorber_nasale_fermante).
+    def consonne_n_velaire(ch, head)
+      return unless ch == 'n' && mot[i + 1] == 'k' && head[0] == 'ŋ'
+
+      sortie << [head, false]
+      self.curseur += 1
+      self.i += 1
+      self.cons_prec = ch
+      true
+    end
+
+    # Les voyelles d'un mot lu à l'anglaise.
+    def voyelle_d_emprunt(ch, head)
+      voyelle_er_final_d_emprunt(ch, head) || voyelle_aj(ch, head) || voyelle_aw(ch, head) ||
+        voyelle_ir_final_d_emprunt(ch, head) || voyelle_ia_final_d_emprunt(ch, head)
+    end
+
+    # « -er(s) » final face à un schwa : la finale d'un emprunt lu à l'anglaise
+    # (bunker -> bʌŋkə, poker, scooter, steamer), qu'espeak-ng ne rend jamais
+    # ainsi pour un mot français (e ou ɛʁ). Dite à la française, œʁ :
+    # baŋ-kœʁ, po-kœʁ — laissé, ce schwa tombait comme un e muet final, et
+    # le mot perdait une syllabe (pok). Pas après une lettre voyelle.
+    def voyelle_er_final_d_emprunt(ch, head)
+      return unless ch == 'e' && head == SCHWA && i.positive? && mot[i..].match?(/\Aers?\z/) &&
+                    !mot[i - 1].match?(LETTRE_VOYELLE) && # Vermeer : voir e_apres_voyelle_avant_finale
+                    segs[curseur + 1].to_s[0] != 'ʁ' # le r est déjà dit
+
+      sortie << ['œ', false] << ['ʁ', false]
+      self.curseur += 1
+      self.i = n
+      self.voyelle_prec = false
+      true
+    end
+
+    # e, i, u ou y face à « aj » : la diphtongue d'un mot lu à l'anglaise
+    # (bye -> baj, wifi -> waj-faj, Weil -> wajl), qu'écrivent une lettre ou
+    # deux (ye, ie, ei, uy). Aucun mot français n'écrit a + j ainsi (paille :
+    # la lettre est a), sauf « oy » (voyez -> vwa-je), exclu.
+    def voyelle_aj(ch, head)
+      return unless %w[e i u y].include?(ch) && head == 'a' && segs[curseur + 1] == 'j' &&
+                    !(i.positive? && mot[i - 1] == 'o') && # voyez, foyer : « oy » -> wa-j
+                    !mot[i..].match?(/\Ae(?:s|nt)?\z/) # e final devant « ailleurs » : a-j est au mot suivant
+
+      sortie << ['a', false] << ['j', false]
+      self.curseur += 2
+      self.i += %w[e i y].include?(mot[i + 1]) ? 2 : 1
+      self.voyelle_prec = true
+      true
+    end
+
+    # « ou », « ow » face à « aw » : la diphtongue d'un mot lu à l'anglaise
+    # (Pound -> pawnd, Brown -> bʁawn, cloud -> klawd).
+    def voyelle_aw(ch, head)
+      return unless ch == 'o' && head == 'a' && segs[curseur + 1] == 'w' && %w[u w].include?(mot[i + 1])
+
+      sortie << ['a', false] << ['w', false]
+      self.curseur += 2
+      self.i += 2
+      self.voyelle_prec = true
+      true
+    end
+
+    # « -ear(e) », « -eer », « -ier », « -ere » finals face à « iə » : le r
+    # écrit d'un mot lu à l'anglaise se dit en français (Lear -> liʁ,
+    # Shakespeare -> ʃɛk-spiʁ). Sans r écrit : voyelle_ia_final_d_emprunt.
+    def voyelle_ir_final_d_emprunt(_ch, head)
+      return unless head.start_with?("i#{SCHWA}") && mot[i..].match?(/\A(?:(?:e[ae]|ie)re?|ere)s?\z/)
+
+      sortie << ['i', false] << ['ʁ', false]
+      head.length > 2 ? segs[curseur] = head[2..] : self.curseur += 1
+      self.i = n
+      self.voyelle_prec = false
+      true
+    end
+
+    # « -ia(s) » final face à « iə » : la finale d'un mot lu à l'anglaise
+    # (Wikipédia -> wɪkipeɪdiə), dite à la française, ja, comme espeak-ng la
+    # rend pour un mot français (média -> me-dja) — laissé, ce schwa tombait
+    # comme un e muet final (wi-ki-pɛ-di).
+    def voyelle_ia_final_d_emprunt(ch, head)
+      return unless ch == 'i' && head.start_with?("i#{SCHWA}") && mot[i..].match?(/\Aias?\z/)
+
+      sortie << ['j', false] << ['a', false]
+      head.length > 2 ? segs[curseur] = head[2..] : self.curseur += 1
+      self.i = n
+      self.voyelle_prec = true
       true
     end
 
@@ -263,6 +356,41 @@ module Scansion
                     mot[(i + 1)..].to_s.match?(/\A[^aeiouyàâäéèêëîïôöùûüœ]+[aeiouyàâäéèêëîïôöùûüœ]/)
 
       self.curseur += 1 if head == SCHWA
+      e_muet
+    end
+
+    # e muet après une lettre voyelle, dans le mot ou devant sa finale, ou
+    # après la diphtongue d'un mot lu à l'anglaise.
+    def e_apres_voyelle(head)
+      e_interne_apres_voyelle(head) || e_apres_voyelle_avant_finale(head) || e_apres_diphtongue_anglaise
+    end
+
+    # e après « a » + consonne lu ɛ, ou « i », « y » + consonne lu aj : le e
+    # muet de l'anglais, qui a fait la diphtongue (Facebook -> fɛs-buk,
+    # Shakespeare, pacemaker, timed ; et non fɛ-sə-buk). Un a seul n'est
+    # jamais ɛ en français, ni un i « aj ».
+    def e_apres_diphtongue_anglaise
+      return unless i >= 2 && !mot[i - 1].match?(LETTRE_VOYELLE) && sortie.size >= 3
+
+      sons = sortie.last(3).map(&:first)
+      return unless (mot[i - 2] == 'a' && sons[1] == 'ɛ') || (%w[i y].include?(mot[i - 2]) && sons[0, 2] == %w[a j])
+
+      e_muet
+    end
+
+    # e après une lettre voyelle, devant la ou les consonnes finales du mot,
+    # quand espeak-ng n'en a pas fait une voyelle : il écrit avec elle un seul
+    # son, dans un emprunt (spleen -> splin, tweed -> twid, week -> wik, lied
+    # -> lid ; et non spli-ən, li-əd). Un mot français y a toujours une
+    # voyelle en face (pied, ciel, duel, Noël), ou finit en -e, -es, -ent
+    # (voir e_final_apres_voyelle).
+    def e_apres_voyelle_avant_finale(head)
+      return unless i.positive? && mot[i - 1].match?(LETTRE_VOYELLE) && !mot[i - 2, 2].to_s.match?(/[gq]u/) &&
+                    !(mot[i - 1] == 'y' && head == 'j') &&
+                    !Scansion.finale_e_muet?(mot, i) && !Scansion.finale_ent?(mot, i) &&
+                    !head[0].to_s.match?(PHONEME_VOYELLE) &&
+                    mot[(i + 1)..].to_s.match?(/\A[^aeiouyàâäéèêëîïôöùûüœ]+\z/)
+
       e_muet
     end
   end
