@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 5.3.1 - 2026-12-25
+
+- **« Piccadilly », « Billy » : le l revient** (règle 2.1 e). Depuis 5.3.0, « -y » final après une consonne est relu « -i » dans un vers qu'espeak-ng lit en partie à l'anglaise ; « Piccadilli », « Billi » se lisaient alors comme Chantilly : pi-ka-di-ji, bi-ji (le compte de syllabes était juste, le son non). Ces deux mots, et les composés « hillbilly », « rockabilly », sont relus « -ili » : pi-ka-di-li, bi-li. Chantilly, Gentilly, Neuilly gardent ʃɑ̃-ti-ji, ʒɑ̃-ti-ji, nœ-ji ; Willy, Lilly, Milly se lisaient déjà avec l. Limite : les autres mots anglais en « -illy » après une consonne (Philly, silly, chilly) se lisent encore « -iji », et la commune de Billy (bi-ji) se lit comme le prénom.
+
 ## 5.3.0 - 2026-12-24
 
 - **Mots lus à l'anglaise : « ɐ » ramené à a** (règle 2.1 c). espeak-ng lit à l'anglaise des mots et des noms (« Piccadilly », « tomahawk », « saloon », « about »), et rend leur a faible par ɐ. Ce son n'est pas une voyelle du français : il ne faisait pas de syllabe (« Piccadilly » -> pikɐ-di-li, 3 syllabes), le vers ne s'alignait pas, et la lecture portait un signe qu'on ne peut pas renvoyer dans une lecture corrigée. Il se lit a, comme ʌ et æ : pi-ka-di-li. Sur les 487 779 vers des textes modernes et contemporains préparés, 64 portent ce son : 27 s'alignent désormais, 59 changent de compte (une syllabe de plus presque toujours), aucun vers aligné ne cesse de l'être.

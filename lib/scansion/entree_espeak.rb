@@ -324,7 +324,7 @@ module Scansion
     # « -cut »…) : réécrits pour lui seul, d'une graphie qui le garde en
     # français et donne les mêmes sons. Appliqué aux seuls vers qui basculent
     # (relectures) ; les mots du vers gardent leurs lettres. Des motifs
-    # d'écriture, sauf huit mots seuls (2.1 e) :
+    # d'écriture, sauf dix mots seuls (2.1 e) :
     # - « dos » (dɒs) -> « dau » (do, sans liaison : dos à dos -> do-a-do) ;
     # - r + « un(t)s » (bruns, embruns, emprunts : bɹʌnz) -> « rhun(t)s » (bʁœ̃) ;
     # - « coud(s) », « moud(s) » et leurs composés (kaʊd) -> « cou » (ku) ;
@@ -341,6 +341,9 @@ module Scansion
     #   (Valéry, Rémy, Henry, Nancy, Neuilly, papy : valeɪɹi) -> « -i » ; les
     #   mots anglais en -y se lisent alors à la française eux aussi (city,
     #   whisky, dandys ; lady -> la-di) ; my, by, why restent anglais ;
+    #   avant cela, deux mots seuls en « -illy », où « -illi » se lirait
+    #   comme Chantilly (ʃɑ̃-ti-ji) : Piccadilly, et Billy avec ses composés
+    #   hillbilly, rockabilly -> « -ili » (pi-ka-di-li, bi-li) ;
     # - « -old » après trois lettres (Léopold, Hérold, Arnold) -> « -olde » ;
     #   « -fred » (Alfred, Manfred) -> « -frèd » ; « gh » après a, o devant
     #   r, d (maghrébin, Baghdad) -> « g » ; nom à majuscule en « -med »
@@ -361,6 +364,7 @@ module Scansion
       [/\blied(?=s?\b)/i, 'lide'],
       [/\bpuzzle(?=s?\b)/i, 'pœuzle'],
       [/(?<=t)ou(?=ndra)/i, 'oû'],
+      [/\b(?:piccadi|(?:hill|rocka)?bi)\Klly(?=s?\b)/i, 'li'],
       [/\b[[:alpha:]]*[aeiouéèêëàâîïôûœ][[:alpha:]]*[b-df-hj-np-tv-xz]\Ky(?=s?\b)/i, 'i'],
       [/(?<=(?-i:[[:alpha:]]{3}))old\b/i, 'olde'],
       [/(?<=fr)ed\b/i, 'èd'],

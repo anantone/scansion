@@ -1354,6 +1354,18 @@ RSpec.describe Scansion do
       expect(described_class.send(:lire_en_francais, 'my, by, why, Vichy')).to eq('my, by, why, Vichi')
     end
 
+    it 'garde le l de Piccadilly et de Billy, que « -illi » ferait lire comme Chantilly' do
+      skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
+      { 'Je redescends Piccadilly à pied' => 'ʒə-ʁə-dɛ-sɑ̃-pi-ka-di-li-a-pje',
+        'Billy et Willy' => 'bi-li-e-wi-li', 'un air de rockabilly' => 'œ̃-nɛʁ-də-ʁɔ-ka-bi-li',
+        'de Gentilly à Chantilly' => 'də-ʒɑ̃-ti-ji-a-ʃɑ̃-ti-ji' }.each do |vers, phones|
+        r = plain(vers)
+        expect([r.aligne, r.phones]).to eq([true, phones]), vers
+      end
+      expect(described_class.send(:lire_en_francais, 'BILLY, Piccadillys, hillbilly, Debilly'))
+        .to eq('BILI, Piccadilis, hillbili, Debilli')
+    end
+
     it 'dit en une syllabe les diphtongues d’un mot lu à l’anglaise (steak, bye, wifi, Facebook)' do
       skip 'ffi/libespeak-ng indisponible' if backend_output(:ffi).nil?
       { 'un steak et un cake' => 'œ̃-stɛk-e-œ̃-kɛk', 'bye-bye' => 'baj-baj', 'le wifi' => 'lə-waj-faj',
