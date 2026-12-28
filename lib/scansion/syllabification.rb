@@ -96,9 +96,10 @@ module Scansion
   # 2e lettre ; ne pas la laisser manger la voyelle du mot suivant :
   # ou entendre ; ui -> yi)
   # (où, goût : le ù, le û ne prennent pas la voyelle du mot suivant, où il ->
-  # u-il, goût amer -> gu-a-mɛʁ)
-  DIGRAPHE_UN_PHONEME = { 'ai' => 1, 'au' => 1, 'ou' => 1, 'où' => 1, 'oû' => 1, 'eu' => 1,
-                          'ei' => 1, 'ay' => 1, 'ey' => 1, 'ui' => 2,
+  # u-il, goût amer -> gu-a-mɛʁ ; de même aî, eû : plaît, et -> plɛ-e,
+  # eût un -> y-œ̃)
+  DIGRAPHE_UN_PHONEME = { 'ai' => 1, 'aî' => 1, 'au' => 1, 'ou' => 1, 'où' => 1, 'oû' => 1, 'eu' => 1,
+                          'eû' => 1, 'ei' => 1, 'ay' => 1, 'ey' => 1, 'ui' => 2,
                           'ue' => 1, 'oe' => 2 }.freeze # boeufs -> b-øo
 
   # « ui » en deux voyelles après consonne + l/r (règle 2.8 h, lexicale) :

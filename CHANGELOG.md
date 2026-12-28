@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 5.3.2 - 2026-12-28
+
+- **« tous deux », « tous ceux », « de tous côtés » : le s ne se dit plus** (règle 2.1 e). espeak-ng y disait le s du pronom (tus-dø, tus-sø, də-tus-ko-te). « tous » s'écrit « tou », pour lui seul, devant « deux », « trois », « quatre », « ceux » et une liste de noms sans article (`NOMS_APRES_TOUS` : côtés, propos, moments, coups, temps, pays…) : tu-dø, tu-sø, də-tu-ko-te. Le pronom garde son s (« offert à tous », « soyons tous frères »), et « tous les », « tous ces » étaient déjà justes. Sur 6 000 vers qui portent « tous », 790 changent de sons, aucun de compte de syllabes. « tous autres » se lie en z (tu-zotʁ), et non plus en s. Limites : les noms hors de la liste, et « tous cinq » et au-delà, gardent le s.
+- **« plaît, et », « eût armé » : une syllabe de trop ou de moins** (règle 2.7). « aî » et « eû » manquaient aux digrammes de l'aligneur (`DIGRAPHE_UN_PHONEME`) : le î, le û prenaient la voyelle du mot suivant (plɛ-e-ə-nu, yaʁ-me). Ils se lisent comme « ai », « eu » : plɛ-e-nu, y-aʁ-me. Sur 3 000 vers où l'un d'eux est suivi d'une voyelle, 593 changent de sons en régime classique et 449 de compte (59 tombaient sur 8, 10 ou 12 syllabes, 400 désormais) ; 153 de plus s'alignent, aucun de moins. Sur 4 500 autres vers, rien ne change.
+
 ## 5.3.1 - 2026-12-25
 
 - **« Piccadilly », « Billy » : le l revient** (règle 2.1 e). Depuis 5.3.0, « -y » final après une consonne est relu « -i » dans un vers qu'espeak-ng lit en partie à l'anglaise ; « Piccadilli », « Billi » se lisaient alors comme Chantilly : pi-ka-di-ji, bi-ji (le compte de syllabes était juste, le son non). Ces deux mots, et les composés « hillbilly », « rockabilly », sont relus « -ili » : pi-ka-di-li, bi-li. Chantilly, Gentilly, Neuilly gardent ʃɑ̃-ti-ji, ʒɑ̃-ti-ji, nœ-ji ; Willy, Lilly, Milly se lisaient déjà avec l. Limite : les autres mots anglais en « -illy » après une consonne (Philly, silly, chilly) se lisent encore « -iji », et la commune de Billy (bi-ji) se lit comme le prénom.

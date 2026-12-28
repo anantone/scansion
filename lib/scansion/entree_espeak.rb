@@ -219,6 +219,19 @@ module Scansion
     # s'écrit « amère(s) » pour lui seul (a-mɛʁ ; pluriel lié comme tout
     # pluriel : amers et -> a-mɛʁ-ze). Règle lexicale d'exception (2.1 e).
     AMER = /\bamers?\b/i
+    # « tous » dont le s ne se dit pas (tou deux, trois, quatre, tou ceux, de
+    # tou côtés) : espeak-ng y dit le s du pronom (tus-dø). Il s'écrit « tou »
+    # pour lui seul. Devant un nom sans article, une liste : le pronom, dont
+    # le s se dit, précède aussi des noms et des adverbes (« soyons tous
+    # frères », « tous vers le ciel »), et ces mots-là n'y sont pas. Règle
+    # lexicale d'exception (2.1 e).
+    NOMS_APRES_TOUS = %w[côtés cotés costés costez propos moments coups points temps pays cas
+                         vents maux biens moyens climats chemins métiers soins bords rivages degrés
+                         charmes plaisirs secours vêtements liens bruits regards].freeze
+    TOUS_S_MUET = /\b(tou)s(?=\s+(?:deux|trois|quatre|ceux|#{NOMS_APRES_TOUS.join('|')})\b)/i
+    # « tous autres » : espeak-ng y lie le s du pronom (tu-sotʁ) ; écrit
+    # « toux », il se lie en z (tu-zotʁ). Même statut.
+    TOUS_AUTRES = /\b(tou)s(?=\s+autres\b)/i
     # Réécriture d'une correspondance de S_H_LU_Z : genti|males|tran + z
     # (Z en capitales).
     S_H_EN_Z = ->(m) { [m[1], m[2]&.chop, m[3]].compact.join + (m[0].end_with?('H') ? 'Z' : 'z') }
@@ -238,6 +251,7 @@ module Scansion
           .gsub(/(?<=[sxzSXZ]-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'zi' : 'ZI' }
           .gsub(/(?<=-)([yY])(?![[:alpha:]])/) { Regexp.last_match(1) == 'y' ? 'i' : 'I' }
           .gsub(AMER) { |mot| mot.sub(/er/i) { |er| er == 'ER' ? 'ÈRE' : 'ère' } }
+          .gsub(TOUS_S_MUET, '\1').gsub(TOUS_AUTRES, '\1x')
           .gsub(MOT_REPETE_EN_COMPOSE) { mot_repete_lu(Regexp.last_match) }
           .gsub(TRAIT_UNION_AVANT_VOYELLE) { sans_liaison_en_compose?(Regexp.last_match) ? '-' : ' ' }
           .gsub(DE_SON_AVANT_VOYELLE, '\1,')

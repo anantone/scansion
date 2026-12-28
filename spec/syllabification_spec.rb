@@ -2107,6 +2107,23 @@ RSpec.describe Scansion do
       expect(described_class.entree_espeak('l’amertume, ramer')).to eq('l’amertume, ramer')
     end
 
+    it 'écrit « tou » pour « tous » devant deux, trois, quatre, ceux et les noms de locutions' do
+      expect(described_class.entree_espeak('Tous deux, tous quatre, TOUS ceux-là, de tous côtés'))
+        .to eq('Tou deux, tou quatre, TOU ceux-là, de tou côtés')
+    end
+
+    it 'écrit « toux » pour « tous » devant autres (liaison en z)' do
+      expect(described_class.entree_espeak('à tous autres plaisirs')).to eq('à toux autres plaisirs')
+      expect(described_class.entree_espeak('tous les autres')).to eq('tous les autres')
+    end
+
+    it 'laisse « tous » pronom, ou séparé de la suite par une ponctuation' do
+      ['offert à tous', 'soyons tous frères', 'tous vers le ciel', 'pour tous, deux mots',
+       'tous les deux'].each do |vers|
+        expect(described_class.entree_espeak(vers)).to eq(vers)
+      end
+    end
+
     it 'sépare « de » de « son » devant une voyelle ou un h, pour espeak seulement' do
       expect(described_class.entree_espeak('loin de son âme')).to eq('loin de, son âme')
       expect(described_class.entree_espeak('De son hypothétique existence')).to eq('De, son hypothétique existence')
@@ -2147,6 +2164,15 @@ RSpec.describe Scansion do
       stub_espeak('le fluide dort' => 'ləflyiddɔʁ', 'le bruyant dort' => 'ləbʁyijɑ̃dɔʁ')
       expect(plain('le fluide dort').phones).to eq('lə-fly-id-dɔʁ')
       expect(plain('le bruyant dort').phones).to eq('lə-bʁyi-jɑ̃-dɔʁ')
+    end
+
+    it 'aî, eû : un seul son, la voyelle du mot suivant reste au mot suivant' do
+      stub_espeak('Il me plaît, et nous partons' => 'ilməplɛenupaʁtɔ̃',
+                  'Ma main eût armé la tienne' => 'mamɛ̃yaʁmelatjɛn')
+      expect(described_class.traiter_ligne('Il me plaît, et nous partons', mode: :contemporain))
+        .to have_attributes(phones: 'il-mə-plɛ-e-nu-paʁ-tɔ̃', aligne: true, syllabes: 7)
+      expect(described_class.traiter_ligne('Ma main eût armé la tienne', mode: :contemporain))
+        .to have_attributes(phones: 'ma-mɛ̃-y-aʁ-me-la-tjɛn', aligne: true, syllabes: 7)
     end
 
     it 'lit « pays » en deux syllabes : le i après « ay » n’est pas un écho' do

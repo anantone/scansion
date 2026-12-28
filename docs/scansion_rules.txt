@@ -494,6 +494,12 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         « amer(s) » (AMER) -> « amère(s) » : espeak-ng le lisait sans r,
         comme un infinitif (a-me) ; a-mɛʁ, « des fruits amers et doux » ->
         a-mɛʁ-ze-du. « amertume », « ramer » ne changent pas.
+        « tous » devant « deux », « trois », « quatre », « ceux » et une
+        liste de noms sans article (TOUS_S_MUET : de tous côtés, à tous propos) ->
+        « tou » : espeak-ng y disait le s du pronom ; tu-dø, də-tu-ko-te.
+        Le pronom garde son s (« offert à tous », « soyons tous frères »).
+        « tous autres » (TOUS_AUTRES) -> « toux autres » : lié en z
+        (tu-zotʁ), non en s.
         Mots français qu’espeak-ng lit à l’anglaise (LUS_EN_FRANCAIS) : sa
         voix française bascule en anglais sur certaines suites de lettres.
         Un vers qui bascule est relu (en même temps que « th », 2.1 d) avec
@@ -647,11 +653,13 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         « iə » se dit ja, comme espeak-ng le rend pour un mot français
         (média -> me-dja) : Wikipédia -> wi-ki-pɛ-dja.
 
-2.7  DIGRAMMES VOCALIQUES (DIGRAPHE_UN_PHONEME : ai, au, ou, où, oû, eu, ei,
-     ay, ey, ue valent UNE voyelle ; ui et oe en valent DEUX — le nom de la
+2.7  DIGRAMMES VOCALIQUES (DIGRAPHE_UN_PHONEME : ai, aî, au, ou, où, oû, eu,
+     eû, ei, ay, ey, ue valent UNE voyelle ; ui et oe en valent DEUX — le nom de la
      constante est trompeur pour ces deux-là). Sans où et oû, le ù ou le û
      prenait la voyelle du mot suivant (« où il » -> u-i-l…, « où elle »
      en 4 syllabes) : où il -> u-il, où elle dort -> u-ɛl-dɔʁ.
+     De même aî et eû : « plaît, et nous » -> plɛ-e-nu (et non
+     plɛ-e-ə-nu), « eût armé » -> y-aʁ-me (et non yaʁ-me).
      a) La 2e lettre est absorbée ; elle l'est aussi quand il ne reste plus
         de voyelle à consommer (« chair », « faite », « souvenir »,
         « coups »). « ui » -> yi (« qui » -> ki) ; « ue » de -ueille -> œ
