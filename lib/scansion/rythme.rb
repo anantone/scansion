@@ -59,8 +59,12 @@ module Scansion
     # gardent la signature des groupes (.signature).
     # « Comme le vent d'automne bercent mon cœur » (classique) : groupes
     # [4, 3, 4], mesures [4, 2, 5].
+    # En vers contemporain (règle 3.5 f, à l'essai), le e posttonique va à
+    # la plus courte de ses deux mesures voisines : « la porte qui se ferme
+    # en bas », [3, 3, 2] et non [2, 4, 2].
     # +diction+ : les accents de diction ˌ coupent aussi les mesures
-    # (règle 3.6 ; identique sans accent de diction).
+    # (règle 3.6 ; identique sans accent de diction). Ces mesures fines
+    # vont toujours d'accent à accent : la règle 3.5 f ne les touche pas.
     # @param analysis [Scansion::Accents::Analyse] analyse du vers
     # @return [Array<Integer>]
     def signature_mesures(analysis, diction: false)
@@ -88,7 +92,9 @@ module Scansion
     def echos_diction(analysis, taille_min: ECHO_TAILLE_MIN)
       return 0 if analysis.diction.to_a.empty?
 
-      groupes = analysis.mesures
+      # d'accent à accent, comme les mesures fines, pour que chacune de
+      # celles-ci tombe dans une mesure de groupe (règle 3.5 f à part)
+      groupes = analysis.mesures(equilibre: false)
       fines = analysis.mesures(diction: true)
       return 0 if fines == groupes
 

@@ -78,6 +78,50 @@ RSpec.describe Scansion::Accents, 'temps et mesures' do
     end
   end
 
+  describe 'mesures du vers contemporain : le e va à la mesure la plus courte (règle 3.5 f)' do
+    def lu(texte, ipa, lecture)
+      stub_espeak(texte => ipa)
+      described_class.analyser_lignes([texte], mode: :contemporain, transcriptions: { 0 => lecture }).first
+    end
+
+    it 'reste avec son mot quand la mesure d’avant est la plus courte : la-ˈpɔʁ-tə / ki-sə-ˈfɛʁm' do
+      a = lu('la porte qui se ferme en bas', 'lapɔʁtkisəfɛʁmɑ̃ba', 'la-ˈpɔʁ-tə |-ki-sə-ˈfɛʁm |-ɑ̃-ˈba')
+      expect(a.mesures).to eq([[0, 2], [3, 5], [6, 7]])
+      expect(Scansion::Rythme.signature_mesures(a)).to eq([3, 3, 2])
+      expect(a.mesures(equilibre: false)).to eq([[0, 1], [2, 5], [6, 7]])
+    end
+
+    it 'ouvre la mesure suivante quand elle est la plus courte : də-la-ˈta / blə-ˈʁɔ̃d' do
+      a = lu('au milieu de la table ronde', 'omiljødəlatablʁɔ̃d', 'o-mi-ˈljø |-də-la-ˈta-blə |-ˈʁɔ̃d')
+      expect(a.mesures).to eq([[0, 2], [3, 5], [6, 7]])
+      expect(a.mesures).to equal(a.mesures(equilibre: false))
+    end
+
+    it 'reste avec son mot à égalité : la-ˈlɑ̃-pə / dy-ˈswaʁ' do
+      a = lu('la lampe du soir', 'lalɑ̃pdyswaʁ', 'la-ˈlɑ̃-pə |-dy-ˈswaʁ')
+      expect(a.mesures).to eq([[0, 2], [3, 4]])
+    end
+
+    it 'compte la mesure d’avant depuis la coupe précédente : ˈvi-də reste après ˈʃɑ̃ / bʁə' do
+      a = lu('dans la chambre vide du matin', 'dɑ̃laʃɑ̃bʁviddymatɛ̃', 'dɑ̃-la-ˈʃɑ̃-bʁə |-ˈvi-də |-dy-ma-ˈtɛ̃')
+      expect(Scansion::Rythme.signature_mesures(a)).to eq([3, 3, 3])
+      expect(Scansion::Rythme.signature_mesures(a)).not_to eq(a.mesures(equilibre: false).map { |d, f| f - d + 1 })
+    end
+
+    it 'garde la coupe lyrique devant une pause, et la fin de groupe mise à la main avant le e' do
+      a = lu('la rose, qui s’en va', 'laʁozkisɑ̃va', 'la-ˈʁo-zə |-ki-sɑ̃-ˈva')
+      expect(a.mesures).to eq([[0, 2], [3, 5]])
+      b = lu('notre maison de campagne', 'nɔtʁmɛzɔ̃dəkɑ̃paɲ', 'ˈno |-tʁə-mɛ-ˈzɔ̃ |-də-kɑ̃-ˈpaɲ')
+      expect(b.mesures).to eq([[0, 0], [1, 3], [4, 6]])
+    end
+
+    it 'ne change rien au vers classique' do
+      stub_espeak('la porte qui se ferme en bas' => 'lapɔʁtkisəfɛʁmɑ̃ba')
+      a = described_class.analyser_ligne('la porte qui se ferme en bas', mode: :classique)
+      expect(a.mesures).to equal(a.mesures(equilibre: false))
+    end
+  end
+
   it 'ne met pas de temps sur un mot fonctionnel qui mène à son groupe (« il n’a pas »)' do
     a = analyse('il n’a pas convenu', 'ilnapakɔ̃vəny')
     expect(a.notation_temps).to eq('il-na-ˈpa |-kɔ̃-və-ˈny')

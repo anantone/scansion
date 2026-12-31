@@ -1017,6 +1017,25 @@ des cas d'un même principe ; les lettres a), b)… sont des sous-cas.
         les marque pas. Leurs tailles font la signature par mesures
         (Rythme.signature_mesures), que note claudel ; tirage 3.2 et e
         caducs 1.2 b gardent la signature des groupes.
+     f) VERS CONTEMPORAIN, À L'ESSAI (2026-12-31) : le e posttonique ne
+        suit plus toujours la coupe enjambante. Il va à la plus courte de
+        ses deux mesures voisines, celle d'avant (de la coupe précédente
+        au temps) ou celle d'après (du e au temps suivant), le e non
+        compté ; à égalité il reste avec son mot. « la-ˈpɔʁ-tə / ki-sə-ˈfɛʁm »
+        (2 avant, 3 après : il reste), « də-la-ˈta / blə-ˈʁɔ̃d » (3 avant,
+        1 après : il ouvre la suivante), « la-ˈlɑ̃-pə / dy-ˈswaʁ » (2 et 2 :
+        il reste). La coupe lyrique devant une ponctuation, et une fin de
+        groupe mise à la main avant le e (« ˈno | tʁə »), passent avant.
+        Le vers classique garde la coupe enjambante partout.
+        Les MESURES FINES (3.6 d) ne suivent pas cette règle : elles vont
+        d'accent à accent, le e en tête de la suivante. Là où un e reste
+        avec son mot, une mesure fine chevauche donc deux mesures de
+        groupes (« il-ˈpaʁ-lə / ˌdi-fe-ʁa-ˈmɑ̃ » : mesures 3 + 4, mesures
+        fines 2 + 2 + 3). Analyse#mesures(equilibre: false) rend les
+        mesures des groupes d'accent à accent, celles où les mesures fines
+        s'emboîtent ; Rythme.echos_diction compte sur elles.
+        Origine : les jugements d'écoute d'un lecteur sur 55 vers ; le
+        départage à égalité est provisoire.
      Choix segment par segment (entre deux accents de groupe) : le jeu de
      temps qui minimise le coût des écarts (1 : 4, 2 : 0, 3 : 1, 4 : 3)
      moins le poids des syllabes choisies (négation, ˌ : 3 ; initiale : 2 ;

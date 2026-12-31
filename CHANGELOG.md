@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié
+
+- **Mesures du vers contemporain : le e posttonique va à la mesure la plus courte** (règle 3.5 f, à l'essai). Jusqu'ici le e dit après l'accent ouvrait toujours la mesure suivante (coupe enjambante) : « la porte qui se ferme en bas » se comptait 2 + 4 + 2. En vers contemporain, il va à la plus courte de ses deux mesures voisines, et reste avec son mot à égalité : « la-ˈpɔʁ-tə / ki-sə-ˈfɛʁm / ɑ̃-ˈba », 3 + 3 + 2. Devant une ponctuation il reste comme avant (coupe lyrique), et une fin de groupe mise à la main avant le e est gardée. Le vers classique ne change pas. Les mesures fines (`mesures(diction: true)`) ne changent pas non plus : elles vont d'accent à accent, et là où un e reste avec son mot elles ne tombent plus dans les mesures des groupes. `Analyse#mesures(equilibre: false)` rend les mesures des groupes d'accent à accent ; `Rythme.echos_diction` compte sur elles et rend les mêmes valeurs qu'avant. Change `Rythme.signature_mesures` d'environ un vers contemporain sur huit, donc le critère rythmique de claudel et ses calibrations contemporaines. Le départage à égalité est provisoire.
+
 ## 5.3.2 - 2026-12-28
 
 - **« tous deux », « tous ceux », « de tous côtés » : le s ne se dit plus** (règle 2.1 e). espeak-ng y disait le s du pronom (tus-dø, tus-sø, də-tus-ko-te). « tous » s'écrit « tou », pour lui seul, devant « deux », « trois », « quatre », « ceux » et une liste de noms sans article (`NOMS_APRES_TOUS` : côtés, propos, moments, coups, temps, pays…) : tu-dø, tu-sø, də-tu-ko-te. Le pronom garde son s (« offert à tous », « soyons tous frères »), et « tous les », « tous ces » étaient déjà justes. Sur 6 000 vers qui portent « tous », 790 changent de sons, aucun de compte de syllabes. « tous autres » se lie en z (tu-zotʁ), et non plus en s. Limites : les noms hors de la liste, et « tous cinq » et au-delà, gardent le s.

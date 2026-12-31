@@ -354,53 +354,99 @@ module Scansion
       # suivent le dernier temps (e final). Le e posttonique d'un mot ouvre
       # la mesure suivante (coupe enjambante : « ˈtʁu / blə-ˈpa ») sauf
       # devant une pause (coupe lyrique : « ˈʁo-zə, / »).
+      # En vers contemporain (règle 3.5 f, à l'essai), ce e va à la plus
+      # courte de ses deux mesures voisines, et reste avec son mot à
+      # égalité : « la-ˈpɔʁ-tə / ki-sə-ˈfɛʁm » (2 avant, 3 après : il reste),
+      # « də-la-ˈta / blə-ˈʁɔ̃d » (3 avant, 1 après : il ouvre la suivante).
+      # +equilibre: false+ rend les mesures d'accent à accent, sans cette
+      # règle (celles du vers classique).
       # +diction+ : les accents de diction (diction.rb) comptent aussi comme
       # temps (mesures fines, que claudel compte en partie, poids_diction).
+      # Les mesures fines vont toujours d'accent à accent (la règle 3.5 f
+      # ne les touche pas) : là où un e reste avec son mot, elles ne
+      # tombent plus dans les mesures des groupes. Sans accent de diction
+      # dans le vers, ce sont les mesures des groupes.
       # Calculées une fois par analyse, comme #sons (tant que +syllabes+,
       # +tokens+, +temps+ et +diction+ restent les mêmes objets), et gelées :
       # qui note le rythme d'un poème les relit une dizaine de fois par vers.
       # @return [Array<Array(Integer, Integer)>]
-      def mesures(diction: false)
+      def mesures(diction: false, equilibre: true)
         memo = @mesures
         unless memo && memo[0].equal?(syllabes) && memo[1].equal?(tokens) && memo[2].equal?(temps) &&
                memo[3].equal?(self.diction)
           memo = [syllabes, tokens, temps, self.diction, *calculer_mesures].freeze
           @mesures = memo unless frozen?
         end
-        memo[diction ? 5 : 4]
+        return memo[5] if diction
+
+        memo[equilibre ? 4 : 6]
       end
 
       private
 
-      # [mesures des groupes, mesures fines], les mêmes quand aucun accent de
-      # diction ne s'ajoute aux temps.
+      # [mesures des groupes, mesures fines, mesures des groupes d'accent à
+      # accent]. Les premières et les dernières sont les mêmes hors du vers
+      # contemporain, ou quand la règle 3.5 f ne déplace aucun e ; les
+      # mesures fines sont celles des groupes quand aucun accent de diction
+      # ne s'ajoute aux temps.
       def calculer_mesures
         forts = temps.to_a
         fins = (forts | diction.to_a).sort
         toks = nil # mots et ponctuation dans l'ordre du vers : triés une fois, au besoin
-        groupes, fines = [forts, fins].uniq.map do |t|
+        decouper = lambda do |t, equilibre|
           next [].freeze if t.empty? || syllabes.empty?
 
           toks ||= tokens.each_with_index.sort_by { |tok, k| [tok.char_debut.to_i, k] }.map(&:first)
-          coupes = t[0...-1].map { |i| coupe_de_mesure(i, toks) }.uniq
+          coupes = (equilibre ? coupes_equilibrees(t, toks) : t[0...-1].map { |i| coupe_de_mesure(i, toks) }).uniq
           ([-1] + coupes).zip(coupes + [syllabes.size - 1]).filter_map { |a, b| [a + 1, b].freeze if b > a }.freeze
         end
-        [groupes, fines || groupes]
+        d_accent = decouper.call(forts, false)
+        groupes = regime == :contemporain ? decouper.call(forts, true) : d_accent
+        groupes = d_accent if groupes == d_accent
+        [groupes, fins == forts ? groupes : decouper.call(fins, false), d_accent]
+      end
+
+      # Le e posttonique du temps +i+ : [fin du mot, une pause suit ?] quand
+      # le reste du mot n'est que e posttoniques, nil sinon (le temps est la
+      # dernière syllabe de son mot, ou tombe plus tôt dans le mot :
+      # « e-ˈly-ti-li-ˈze), », accent d'insistance marqué à la main).
+      # @param toks [Array<Token>] les tokens dans l'ordre du vers
+      def e_posttonique(i, toks)
+        k = toks.index { |t| t.debut && t.fin && t.debut <= i && i <= t.fin }
+        return if k.nil? || toks[k].fin == i
+        return unless syllabes[(i + 1)..toks[k].fin].all? { |s| s.end_with?(SCHWA) }
+
+        suivant = toks[k + 1]
+        [toks[k].fin, suivant&.nature == :ponct && suivant.surface.match?(PAUSE_LYRIQUE)]
       end
 
       # Dernière syllabe de la mesure qui finit sur le temps +i+ : le temps
-      # lui-même, ou la fin de son mot si une pause suit et que le reste du
-      # mot n'est que e posttoniques (coupe lyrique : « ˈʁo-zə, »). Un temps
-      # plus tôt dans le mot (« e-ˈly-ti-li-ˈze), », accent d'insistance
-      # marqué à la main) garde sa coupe.
-      # @param toks [Array<Token>] les tokens dans l'ordre du vers
+      # lui-même, ou la fin de son mot si une pause suit un e posttonique
+      # (coupe lyrique : « ˈʁo-zə, »).
       def coupe_de_mesure(i, toks)
-        k = toks.index { |t| t.debut && t.fin && t.debut <= i && i <= t.fin }
-        return i if k.nil? || toks[k].fin == i
-        return i unless syllabes[(i + 1)..toks[k].fin].all? { |s| s.end_with?(SCHWA) }
+        fin, pause = e_posttonique(i, toks)
+        pause ? fin : i
+      end
 
-        suivant = toks[k + 1]
-        suivant&.nature == :ponct && suivant.surface.match?(PAUSE_LYRIQUE) ? toks[k].fin : i
+      # Règle 3.5 f (vers contemporain, à l'essai depuis le 2026-12-31) :
+      # dernière syllabe de chaque mesure, sauf la dernière du vers. Devant
+      # une pause le e reste (coupe lyrique) ; une fin de groupe mise à la
+      # main avant le e (« ˈno | tʁə ») est gardée ; sinon le e va à la plus
+      # courte des deux mesures, celle d'avant (de la coupe précédente au
+      # temps) ou celle d'après (du e au temps suivant), et reste avec son
+      # mot à égalité.
+      def coupes_equilibrees(temps, toks)
+        debut = 0
+        temps.each_cons(2).map do |i, suivant|
+          fin, pause = e_posttonique(i, toks)
+          coupe = if fin.nil? then i
+                  elsif pause then fin
+                  elsif groupes.any? { |g| g.fin == i } then i
+                  else i - debut + 1 <= suivant - fin ? fin : i
+                  end
+          debut = coupe + 1
+          coupe
+        end
       end
 
       public

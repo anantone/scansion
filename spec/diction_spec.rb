@@ -69,8 +69,19 @@ RSpec.describe Scansion::Accents, 'accents de diction' do
 
   it 'coupe les mesures fines aux accents de diction, pas les mesures des groupes' do
     a = Scansion.avec_diction { analyse('la sociale démesurée') }
-    expect(Scansion::Rythme.signature_mesures(a)).to eq([3, 5])
-    expect(Scansion::Rythme.signature_mesures(a, diction: true)).to eq([3, 2, 3])
+    # le e de « sociale » reste avec son mot (3 avant, 4 après : règle 3.5 f)
+    expect(Scansion::Rythme.signature_mesures(a)).to eq([4, 4])
+    expect(Scansion::Rythme.signature_mesures(a, diction: true)).to eq([3, 2, 3]) # d'accent à accent
+  end
+
+  it 'laisse les mesures fines d’accent à accent quand le e reste avec son mot (règle 3.5 f)' do
+    stub_espeak('il parle différemment' => 'ilpaʁldifeʁamɑ̃')
+    lecture = 'il-ˈpaʁ-lə |-ˌdi-fe-ʁa-ˈmɑ̃'
+    a = Scansion.avec_diction { analyse('il parle différemment', transcriptions: { 0 => lecture }) }
+    expect(Scansion::Rythme.signature_mesures(a)).to eq([3, 4])
+    expect(Scansion::Rythme.signature_mesures(a, diction: true)).to eq([2, 2, 3])
+    expect(a.mesures(equilibre: false)).to eq([[0, 1], [2, 6]])
+    expect(Scansion::Rythme.echos_diction(a)).to eq(0)
   end
 
   it 'une lecture marquée donne ses accents de diction, et l’accent de groupe reste automatique' do
